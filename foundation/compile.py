@@ -349,6 +349,9 @@ def textures(root, s, cache, maps, atlas):
         from foundation.materials import probes
 
         count = probes.render(s, cache, folder)
+    area = s.covered()
+    for name in known:
+        known[name]["area"] = round(area.get(name, 0.0), 2)
     s.spec["maps"], s.spec["heroes"] = known, s.heroes()
     return count
 

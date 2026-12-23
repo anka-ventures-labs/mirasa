@@ -36,7 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from foundation.habitat import pack as light  # noqa: E402
 from foundation.kit import pack, privacy  # noqa: E402
-from foundation.kit.budgets import MEMORY  # noqa: E402
+from foundation.kit.budgets import MB, MEMORY, TRANSFER  # noqa: E402
 from foundation.materials import surface  # noqa: E402
 
 ENGINE = {
@@ -196,7 +196,7 @@ def flag(value):
     return str(bool(value)).lower()
 
 
-def project(tier):
+def project(tier, softer=()):
     """A clean project for one pack. Return the names of its textures."""
     plan = surface.TIERS[tier]
     s3tc, etc2 = plan["vram"] == "s3tc", plan["vram"] == "etc2"
@@ -212,7 +212,7 @@ def project(tier):
                 sky.save(dest / name, "WEBP", quality=90, method=6)
     heroes = list(frame["heroes"])
     while True:
-        made = surface.stage(root / "tex", dest / "tex", frame["maps"], heroes, tier)
+        made = surface.stage(root / "tex", dest / "tex", frame["maps"], heroes, tier, softer)
         if "lightmap" in frame:
             # Every pack takes the Web tier: its own pages, and the scene whose UV2 fits them.
             made |= light.stage(root / "light/web", dest / "tex")
@@ -261,9 +261,9 @@ progressive_web_app/enabled=false
     return {f"tex/{name}" for name in made}
 
 
-def export(tier, folder):
+def export(tier, folder, softer=()):
     """Export one pack with its page and engine, and check everything Godot wrote."""
-    textures = project(tier)
+    textures = project(tier, softer)
     folder.mkdir()
     for cmd in [["--import"], ["--export-release", "Web", str(folder / "index.html")]]:
         subprocess.run(["godot", "--headless", "--path", str(dest), *cmd], check=True)
@@ -287,6 +287,57 @@ def export(tier, folder):
     if wrong:
         raise ValueError(f"Unexpected texture formats in the {tier} pack: {wrong}")
     print(f"{tier}: {used['total'] / 1e6:.1f} MB of textures in graphics memory")
+    return used["textures"]
+
+
+def compress(path):
+    """Write path.br and prove that it decodes to the same bytes. Nothing is compressed twice."""
+    packed = path.with_name(path.name + ".br")
+    known = Path(work.name) / f"{digest(path)}.br"
+    if known.is_file():
+        shutil.copyfile(known, packed)
+        packed.chmod(0o644)
+        return packed
+    subprocess.run(
+        ["brotli", f"--quality={QUALITY}", f"--lgwin={WINDOW}"]
+        + ["--no-copy-stat", "-o", packed, path],
+        check=True,
+    )
+    with subprocess.Popen(["brotli", "-dc", packed], stdout=subprocess.PIPE) as run:
+        h = sha256()
+        while block := run.stdout.read(1 << 20):
+            h.update(block)
+    if run.returncode or h.hexdigest() != digest(path):
+        raise ValueError(f"Brotli round trip failed: {path.name}")
+    # brotli leaves the file readable by its owner alone, which a web server is not.
+    packed.chmod(0o644)
+    shutil.copyfile(packed, known)
+    return packed
+
+
+def fitted(tier, folder):
+    """Export a pack that keeps its transfer budget.
+
+    Relief compresses worst, about 1.3 MB for each large map. A home with many finishes gives up
+    half the size of it, first where a finish covers least. What is still too large fails in G2."""
+    softer = []
+    while True:
+        textures = export(tier, folder, softer)
+        # Only a delivery carries Brotli files, and only they tell what a visit transfers.
+        if args.profile == "standalone":
+            return
+        over = compress(folder / "index.pck").stat().st_size - TRANSFER[tier][0] * MB
+        spare = sorted((n for n, known in frame["maps"].items() if known["normal"] and n not in softer),
+                       key=lambda n: (frame["maps"][n].get("area", 0), n))  # fmt: skip
+        if over <= 0 or not spare:
+            return
+        while over > 0 and spare:
+            name = spare.pop(0)
+            softer.append(name)
+            # Three quarters of its texels go, and what is left compresses a little.
+            over -= 0.6 * next(t["bytes"] for n, t in textures.items() if n.split(".")[0] == f"{name}N")
+            print(f"{tier}: the relief of {name} keeps half its size, or the pack would pass its {TRANSFER[tier][0]} MB")
+        shutil.rmtree(folder)
 
 
 ALLOWED = {
@@ -297,10 +348,11 @@ ALLOWED = {
 
 work = tempfile.TemporaryDirectory(dir=root, prefix=".export-")
 stage = Path(work.name) / "godot"
-export("portable", stage)
+fitted("portable", stage)
+(stage / "index.pck.br").unlink(missing_ok=True)
 for name, tier in PACKS.items():
     if tier != "portable":
-        export(tier, Path(work.name) / tier)
+        fitted(tier, Path(work.name) / tier)
         (Path(work.name) / tier / "index.pck").rename(stage / name)
         shutil.rmtree(Path(work.name) / tier)
 # The last project is a cache of what is now inside the packs.
@@ -383,25 +435,6 @@ for photo in photos:
         raise ValueError("Original photo digest mismatch")
     (stage / "photos").mkdir(exist_ok=True)
     shutil.copyfile(original, stage / photo["src"])
-
-
-def compress(path):
-    """Write path.br and prove that it decodes to the same bytes."""
-    packed = path.with_name(path.name + ".br")
-    subprocess.run(
-        ["brotli", f"--quality={QUALITY}", f"--lgwin={WINDOW}"]
-        + ["--no-copy-stat", "-o", packed, path],
-        check=True,
-    )
-    with subprocess.Popen(["brotli", "-dc", packed], stdout=subprocess.PIPE) as run:
-        h = sha256()
-        while block := run.stdout.read(1 << 20):
-            h.update(block)
-    if run.returncode or h.hexdigest() != digest(path):
-        raise ValueError(f"Brotli round trip failed: {path.name}")
-    # brotli leaves the file readable by its owner alone, which a web server is not.
-    packed.chmod(0o644)
-    return packed
 
 
 def version(*cmd):

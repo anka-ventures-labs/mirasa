@@ -663,11 +663,11 @@ def plain_mb(folder):
     return total / 2**20
 
 
-def stage(source, target, maps, heroes, tier=None):
+def stage(source, target, maps, heroes, tier=None, softer=()):
     """Write one project's textures with explicit import settings. Return what was made.
 
     ``source`` holds the full-size originals. Without a tier they are copied as they are,
-    for the native player."""
+    for the native player. The relief of the maps in ``softer`` keeps half its size."""
     plan = TIERS[tier] if tier else dict(size=1024, hero=1024, orm=True, vram=None, exterior=2048)
     target.mkdir(parents=True, exist_ok=True)
     made = {}
@@ -686,7 +686,7 @@ def stage(source, target, maps, heroes, tier=None):
         size = plan["hero" if name in heroes else "size"]
         put(source / f"{name}.jpg", size, plan["vram"])
         if known["normal"]:
-            put(source / f"{name}N.jpg", size, plan["vram"])
+            put(source / f"{name}N.jpg", size // 2 if name in softer else size, plan["vram"])
         if "rough" in known and plan["orm"] and not known["flat"]:
             put(source / f"{name}ORM.jpg", size, plan["vram"])
     if (source / "exterior.png").exists():

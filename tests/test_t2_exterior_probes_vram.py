@@ -316,6 +316,10 @@ class PackTests(unittest.TestCase):
                 probe = (target / "probe0.png.import").read_text()
                 self.assertIn("compress/mode=0\n", probe)
                 self.assertIn("mipmaps/generate=false", probe)
+            surface.stage(source, target, maps, [], "desktop", softer=["oak"])
+            for name, size in (("oak", 1024), ("oakN", 512), ("oakORM", 1024)):
+                with Image.open(target / f"{name}.png") as im:
+                    self.assertEqual(im.size, (size, size), "only the relief gives way")
 
 
 class GateTests(unittest.TestCase):

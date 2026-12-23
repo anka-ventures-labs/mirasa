@@ -727,17 +727,21 @@ class Scene:
 
     def heroes(self, count=3):
         """The maps that cover most of the floors and joinery. They keep more detail."""
+        area = self.covered(("emulsion", "film"))
+        return sorted(area, key=area.get, reverse=True)[:count]
+
+    def covered(self, but=()):
+        """Square metres that each map covers indoors, without the finishes of some kinds."""
         area = defaultdict(float)
         for group, mats in self.parts.items():
             for m, pieces in mats.items():
                 t = self.materials[m][3]
-                kind = self.look(m).get("name")
-                if not t or not lit(group) or kind in ("emulsion", "film"):
+                if not t or not lit(group) or self.look(m).get("name") in but:
                     continue
                 for piece in pieces:
                     a, b, c = (piece[0][piece[3][k::3]] for k in range(3))
-                    area[t] += float(np.linalg.norm(np.cross(b - a, c - a), axis=1).sum())
-        return sorted(area, key=area.get, reverse=True)[:count]
+                    area[t] += float(np.linalg.norm(np.cross(b - a, c - a), axis=1).sum()) / 2
+        return area
 
     def preview(self, m, pieces):
         """Vertex shade for a build without a bake, or None."""
