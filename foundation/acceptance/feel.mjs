@@ -324,7 +324,8 @@ async function walking(tour) {
     await tour.jump(index)
     const from = await tour.read('at')
     await tour.tap(seat.at)
-    await tour.page.waitForTimeout(900)
+    // Sitting down takes a moment, and longer where frames are slow. A walk to the floor would take longer still.
+    for (let i = 0; i < 10 && await tour.moved(900) > .01; i++);
     const sat = await tour.read('at')
     assert(Math.hypot(sat.x - from.x, sat.z - from.z) < .02 || Math.hypot(sat.x - seat.eye[0], sat.z - seat.eye[2]) < .1, 'A tap on a seat started a walk')
   }

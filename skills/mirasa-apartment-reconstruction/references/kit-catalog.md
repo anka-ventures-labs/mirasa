@@ -801,7 +801,7 @@ Window over a sill: fixed, with a sliding sash, or with a top-hung sash over a f
 
 - Styles: `slide_sill`, `fixed`, `sash_over_fixed`
 - Handed features (low or high end of the wall): `active` (high by default)
-- Finish slots: `frame` = metal.black, `pelmet` = joinery.trim, `wall` = wall.paint, `frost` = sheer
+- Finish slots: `frame` = metal.black, `pelmet` = joinery.trim, `wall` = wall.paint, `frost` = frosted
 
 | Parameter | Default | Allowed | Meaning |
 |---|---|---|---|
@@ -812,7 +812,7 @@ Window over a sill: fixed, with a sliding sash, or with a top-hung sash over a f
 | `split` | 0.38 | 0.15 to 0.6 | sash_over_fixed: width of the column with the sash. |
 | `transom` | 0.5 | 0.25 to 0.8 | sash_over_fixed: height of the bar under the sash, as a share. |
 | `wires` | false | true or false | sash_over_fixed: thin safety wires behind the sash. |
-| `frosted` | false | true or false | A translucent film over the glass, as in a bathroom. |
+| `frosted` | false | true or false | Obscured glass, as in a bathroom. It glows by day, lets daylight in and goes dark at night. |
 
 ## Props
 

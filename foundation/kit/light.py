@@ -83,9 +83,11 @@ class Space:
         from embreex.rtcore_scene import EmbreeScene
 
         faces = []
+        # What daylight comes through, as in the bake.
+        self.panes = {"glass", "sheer", *(m for m, known in frame["materials"].items() if known.get("class") == "frosted")}
         for name, prims in nodes.items():
             if name.startswith(("Apartment", "Landing")):
-                faces += [q["p"][q["i"]] for m, q in prims.items() if m not in ("glass", "sheer")]
+                faces += [q["p"][q["i"]] for m, q in prims.items() if m not in self.panes]
         self.strips = frame.get("strips", [])
         self.scene = EmbreeScene()
         self.mesh = TriangleMesh(self.scene, np.concatenate(faces).astype("f4"))
@@ -129,7 +131,7 @@ class Space:
             if name.startswith(("Apartment", "Landing")):
                 at = frame["lightmap"]["pages"].get(name.rstrip("0123456789"), 0)
                 for m, q in prims.items():
-                    if m in ("glass", "sheer"):
+                    if m in self.panes:
                         continue
                     lit = q["light"] is not None
                     uv.append(q["light"][q["i"]] if lit else np.zeros((len(q["i"]), 3, 2)))

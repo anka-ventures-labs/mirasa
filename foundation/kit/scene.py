@@ -509,6 +509,10 @@ class Scene:
         glazing = self.look(m).get("name") in ("glazing", "mirror")
         return m not in CLEAR and m != "mirror" and self.materials[m][5] >= 1 and not self.materials[m][6] and not glazing
 
+    def passes(self, m):
+        """Whether daylight comes through a finish. Nobody sees through obscured glass, but the light does."""
+        return m in CLEAR or self.look(m).get("name") == "frosted"
+
     def settle(self, rects, loose=()):
         """Set aside faces that provably never show. They still stop and return light.
 
@@ -560,11 +564,11 @@ class Scene:
 
         for group, mats in self.parts.items():
             for m, pieces in mats.items():
-                if lit(group) and m not in CLEAR:
+                if lit(group) and not self.passes(m):
                     for piece in pieces:
                         take(group, m, piece, True)
         for group, m, piece in self.buried:
-            if m not in CLEAR:
+            if not self.passes(m):
                 take(group, m, piece, False)
         spec = self.spec
         return bake.lightmap(

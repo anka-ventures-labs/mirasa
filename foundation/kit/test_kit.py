@@ -421,6 +421,17 @@ class Kit(unittest.TestCase):
             far, hit, _ = cast(start, d, p.reshape(-1, 3), np.arange(p.size // 3).reshape(-1, 3))
             np.testing.assert_allclose(far, [0.3] * (2 * len(inside)) + [0.21] * 3, atol=1e-4)
 
+    def test_obscured_glass_glows_and_lets_the_daylight_in(self):
+        """Out of the box: a unit that only says ``frosted`` got a black window and a room without daylight."""
+        unit = smoke()
+        next(o for o in unit["openings"] if o["kind"] == "window")["frosted"] = True
+        s, _, _ = compiler.draw(unit, None)
+        worn = {m for mats in s.parts.values() for m, pieces in mats.items() if any(q.owner == "window" for q in pieces)}
+        pane = next(m for m in worn if s.look(m).get("name") == "frosted")
+        self.assertGreater(s.materials[pane][6], 0, "it has a light of its own")
+        self.assertTrue(s.passes(pane) and s.passes("glass") and not s.passes("wall.paint"))
+        self.assertFalse(s.shaded(pane))
+
     def test_a_curtain_hangs_from_the_box_over_its_window(self):
         unit = smoke()
         pane = next(o for o in unit["openings"] if o["kind"] == "window")

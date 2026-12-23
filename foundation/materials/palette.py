@@ -129,7 +129,7 @@ CLASSES = {
     # Obscured window glass. It glows with the daylight behind it and goes dark at night.
     "frosted": dict(rough=0.4, chroma=0.3),
 }
-SYSTEM = ("glass", "sheer", "mirror", "light", "display", "film")
+SYSTEM = ("glass", "sheer", "frosted", "mirror", "light", "display", "film")
 DEFAULT = Path(__file__).with_name("default_palette.json")
 ROLE_KEYS = {
     "class",
