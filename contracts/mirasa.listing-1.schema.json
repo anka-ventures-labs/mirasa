@@ -1,0 +1,385 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mirasa.atumplatform.com/schemas/mirasa.listing-1.schema.json",
+  "title": "Mirasa Canonical Listing Dossier (mirasa.listing/1)",
+  "description": "Language-neutral canonical public listing dossier enforcing RESO DD 2.0 core semantics, Vietnam portal extensions, explicit confirmed/excluded/unknown/withheld fact states with provenance, unit precision privacy guarantees, and strict separation from private identity.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "listing_key",
+    "slug",
+    "version",
+    "standard_status",
+    "property_type",
+    "unit_precision",
+    "fields",
+    "calc",
+    "media",
+    "tour",
+    "caveats",
+    "faq"
+  ],
+  "properties": {
+    "schema": {
+      "const": "mirasa.listing/1"
+    },
+    "listing_key": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "description": "RESO ListingKey (opaque listing UUID)."
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{2,62}$",
+      "description": "RESO ListingId / public URL slug. Must be opaque when unit_precision is not exact."
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Monotonic dossier snapshot version."
+    },
+    "standard_status": {
+      "type": "string",
+      "enum": ["Incomplete", "Active", "Hold", "Closed", "Withdrawn"],
+      "description": "RESO StandardStatus lookup value."
+    },
+    "property_type": {
+      "type": "string",
+      "enum": ["ResidentialLease", "Residential"],
+      "description": "RESO PropertyType lookup value."
+    },
+    "property_sub_type": {
+      "type": ["string", "null"],
+      "enum": ["Apartment", "Condominium", "Townhouse", "SingleFamilyResidence", null],
+      "description": "RESO PropertySubType lookup value."
+    },
+    "unit_precision": {
+      "type": "string",
+      "enum": ["exact", "floor_band", "building_only", "hidden"],
+      "description": "Public precision level for unit/floor disclosure. Exact unit is only allowed when set to 'exact'."
+    },
+    "title": {
+      "$ref": "#/$defs/i18nText",
+      "description": "Public display title derived from confirmed fields and respecting unit_precision."
+    },
+    "published_at": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "modification_timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RESO ModificationTimestamp."
+    },
+    "noindex": {
+      "type": "boolean",
+      "default": false
+    },
+    "coordinates": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "description": "Building-level coordinates only (never unit-level); null until building is confirmed.",
+      "required": ["latitude", "longitude"],
+      "properties": {
+        "latitude": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "longitude": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        }
+      }
+    },
+    "fields": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]{1,63}$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/factEntry"
+      }
+    },
+    "calc": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "move_in_total": {
+          "$ref": "#/$defs/calcEntry"
+        },
+        "monthly_total": {
+          "$ref": "#/$defs/calcEntry"
+        }
+      }
+    },
+    "media": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/mediaEntry"
+      }
+    },
+    "tour": {
+      "$ref": "#/$defs/tourSummary"
+    },
+    "caveats": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dimensions"],
+      "properties": {
+        "dimensions": {
+          "$ref": "#/$defs/i18nText"
+        },
+        "floor_plan": {
+          "$ref": "#/$defs/i18nText"
+        }
+      }
+    },
+    "faq": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/faqEntry"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "unit_precision": {
+            "not": { "const": "exact" }
+          }
+        },
+        "required": ["unit_precision"]
+      },
+      "then": {
+        "properties": {
+          "fields": {
+            "properties": {
+              "unit_number": {
+                "properties": {
+                  "state": { "const": "withheld" }
+                },
+                "required": ["state"]
+              },
+              "floor_level": {
+                "properties": {
+                  "state": { "enum": ["withheld", "unknown"] }
+                },
+                "required": ["state"]
+              },
+              "plan_status": {
+                "not": {
+                  "required": ["stack"]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "i18nText": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["vi", "en"],
+      "properties": {
+        "vi": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "en": { "type": "string", "minLength": 1, "maxLength": 1000 }
+      }
+    },
+    "provenance": {
+      "type": "string",
+      "enum": [
+        "owner_intake",
+        "owner_qa_reply",
+        "verified_plan",
+        "media_observed",
+        "operator",
+        "system_default"
+      ]
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "itemEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["item"],
+      "properties": {
+        "item": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "quantity": { "type": "integer", "minimum": 1, "maximum": 99 },
+        "note": { "type": "string", "maxLength": 240 }
+      }
+    },
+    "confirmedValue": {
+      "oneOf": [
+        { "type": "number" },
+        { "type": "string", "minLength": 1, "maxLength": 500 },
+        { "const": true },
+        { "$ref": "#/$defs/i18nText" },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              { "type": "string", "minLength": 1, "maxLength": 120 },
+              { "$ref": "#/$defs/itemEntry" }
+            ]
+          }
+        }
+      ]
+    },
+    "factEntry": {
+      "oneOf": [
+        {
+          "title": "ConfirmedFact",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["state", "value", "provenance"],
+          "properties": {
+            "state": { "const": "confirmed" },
+            "value": { "$ref": "#/$defs/confirmedValue" },
+            "provenance": { "$ref": "#/$defs/provenance" },
+            "display": { "$ref": "#/$defs/i18nText" },
+            "note": {
+              "oneOf": [
+                { "type": "string", "minLength": 1, "maxLength": 500 },
+                { "$ref": "#/$defs/i18nText" }
+              ]
+            },
+            "note_ref": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,63}$" },
+            "confirmed_at": { "type": "string", "format": "date" },
+            "source_ref": { "type": "string", "minLength": 1, "maxLength": 256 },
+            "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+            "frequency": { "type": "string", "enum": ["Monthly", "OneTime", "Quarterly", "Annually"] },
+            "units": { "type": "string", "enum": ["SquareMeters", "SquareFeet"] },
+            "stack": { "type": "string", "minLength": 1, "maxLength": 32 },
+            "source": { "type": "string", "minLength": 1, "maxLength": 500 }
+          }
+        },
+        {
+          "title": "ExcludedFact",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["state", "provenance"],
+          "properties": {
+            "state": { "const": "excluded" },
+            "value": { "enum": [false, null] },
+            "provenance": { "$ref": "#/$defs/provenance" },
+            "display": { "$ref": "#/$defs/i18nText" },
+            "note": {
+              "oneOf": [
+                { "type": "string", "minLength": 1, "maxLength": 500 },
+                { "$ref": "#/$defs/i18nText" }
+              ]
+            },
+            "note_ref": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,63}$" },
+            "confirmed_at": { "type": "string", "format": "date" },
+            "source_ref": { "type": "string", "minLength": 1, "maxLength": 256 }
+          }
+        },
+        {
+          "title": "UnknownFact",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["state"],
+          "properties": {
+            "state": { "const": "unknown" }
+          }
+        },
+        {
+          "title": "WithheldFact",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["state"],
+          "properties": {
+            "state": { "const": "withheld" }
+          }
+        }
+      ]
+    },
+    "calcEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["inputs", "value", "currency"],
+      "properties": {
+        "inputs": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,63}$" }
+        },
+        "value": { "type": "number", "minimum": 0 },
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+        "display": { "$ref": "#/$defs/i18nText" },
+        "note_ref": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,63}$" }
+      }
+    },
+    "mediaEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["media_key", "media_category", "order", "path"],
+      "properties": {
+        "media_key": { "type": "string", "minLength": 4, "maxLength": 128 },
+        "media_category": {
+          "type": "string",
+          "enum": ["Photo", "Video", "FloorPlan", "UnbrandedVirtualTour"]
+        },
+        "order": { "type": "integer", "minimum": 1 },
+        "short_description": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "short_description_vi": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "media_type": { "type": "string", "minLength": 3, "maxLength": 100 },
+        "image_width": { "type": "integer", "minimum": 1 },
+        "image_height": { "type": "integer", "minimum": 1 },
+        "path": {
+          "type": "string",
+          "pattern": "^(?!/)(?!.*\\.\\.)[A-Za-z0-9_./-]+$"
+        },
+        "photo_id": { "$ref": "#/$defs/sha256" },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "view_id": { "type": ["string", "null"], "pattern": "^[a-z0-9_]+$" }
+      }
+    },
+    "tourSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bundle_sha256", "views"],
+      "properties": {
+        "bundle_sha256": { "$ref": "#/$defs/sha256" },
+        "initial_bytes": { "type": "integer", "minimum": 0 },
+        "views": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "label"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+              "label": { "$ref": "#/$defs/i18nText" }
+            }
+          }
+        }
+      }
+    },
+    "faqEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "question", "answer", "answered_at"],
+      "properties": {
+        "id": { "type": "string", "minLength": 4, "maxLength": 128 },
+        "field_key": { "type": ["string", "null"], "pattern": "^[a-z][a-z0-9_]{1,63}$" },
+        "question": { "$ref": "#/$defs/i18nText" },
+        "answer": { "$ref": "#/$defs/i18nText" },
+        "answered_at": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}

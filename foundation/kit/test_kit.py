@@ -1,0 +1,503 @@
+"""The unit data, the kit and the B and H gates must bite, and only on real faults.
+
+Run: python -m unittest discover -s foundation/kit -t .
+"""
+
+import json
+import re
+import tempfile
+import unittest
+from copy import deepcopy
+from pathlib import Path
+
+import numpy as np
+
+from foundation import compile as compiler
+from foundation.assets import fetch
+from foundation.kit import ARCHETYPES, blueprint, catalog, gates, schema, shell
+from foundation.materials import palette as colours
+from foundation.tools import new_unit
+from pipeline import trace_plan
+
+ROOT = Path(__file__).resolve().parents[2]
+UNITS = sorted(p.parent for p in (ROOT / "units").glob("*/blueprint.json"))
+SMOKE = ROOT / "units/_smoke"
+
+
+def smoke():
+    return json.loads((SMOKE / "blueprint.json").read_text())
+
+
+def named(items, id):
+    return next(i for i in items if i["id"] == id)
+
+
+def row(unit, owner, feature):
+    return next(
+        r
+        for r in unit["evidence"]["handedness"]
+        if owner in (r.get("fixture"), r.get("opening")) and r["feature"] == feature
+    )
+
+
+def lay_out(unit):
+    """A dry layout of a unit that may be broken: the frame and the feature lookup."""
+    s, rects, _ = compiler.draw(unit, None)
+    compiler.project_frame(s, unit, rects)
+
+    def points(owner, feature):
+        found = [q[0] for _, _, q, _ in s.walk() if (q.owner, q.part) == (owner, feature)]
+        return np.concatenate(found) if found else None
+
+    return s.spec, points
+
+
+class Data(unittest.TestCase):
+    def refuse(self, unit, text):
+        with self.assertRaisesRegex(ValueError, text):
+            blueprint.validate(unit)
+
+    def test_units_are_valid(self):
+        self.assertGreaterEqual(len(UNITS), 2)
+        for folder in UNITS:
+            with self.subTest(folder.name):
+                blueprint.load(folder)
+
+    def test_shape(self):
+        changes = [
+            lambda u: u.update(schema="mirasa.unit-blueprint/1"),
+            lambda u: u.update(extra=1),
+            lambda u: u["rooms"][0].update(extra=1),
+            lambda u: u["fixtures"][0].update(yaw_deg=45),
+            lambda u: u["fixtures"][0].update(pos=[1, "2"]),
+            lambda u: u["fixtures"][0].update(pos=[1, True]),
+            lambda u: u["fixtures"][0].update(type="throne"),
+            lambda u: u["fixtures"][0].update(style="gilded"),
+            lambda u: u["fixtures"][2]["params"].update(hob_at="left"),
+            lambda u: u["openings"][0].update(kind="hatch"),
+            lambda u: u["rooms"][0].pop("name"),
+        ]
+        for n, change in enumerate(changes):
+            unit = smoke()
+            change(unit)
+            with self.subTest(n), self.assertRaises(schema.Invalid):
+                blueprint.validate(unit)
+
+    def test_references(self):
+        unit = smoke()
+        unit["fixtures"][0]["room"] = "attic"
+        self.refuse(unit, "attic|room")
+        unit = smoke()
+        unit["fixtures"][1]["id"] = unit["fixtures"][0]["id"]
+        self.refuse(unit, "Duplicate")
+        unit = smoke()
+        unit["props"][0]["on"] = "table.cellar"
+        self.refuse(unit, "cellar|table")
+        unit = smoke()
+        unit["rooms"][0]["finishes"]["floor"] = "floor.lava"
+        self.refuse(unit, "floor.lava")
+
+    def test_empty_assembly(self):
+        unit = smoke()
+        unit["props"] = [dict(id="it", type="assembly", room="studio", pos=[13.6, 22.4])]
+        self.refuse(unit, "it: give its parts")
+
+    def test_only_data_in_a_unit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = new_unit.create("home-1", tmp)
+            (folder / "build.py").write_text("")
+            with self.assertRaisesRegex(ValueError, "data files only"):
+                blueprint.load(folder)
+
+    def test_duplicate_keys_and_nan(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "blueprint.json"
+            for text in ('{"a": 1, "a": 2}', '{"a": NaN}'):
+                path.write_text(text)
+                with self.subTest(text), self.assertRaises(ValueError):
+                    blueprint.read(path)
+
+
+class Emitter(unittest.TestCase):
+    def test_verified_needs_evidence(self):
+        unit = smoke()
+        unit["evidence"]["plan"]["status"] = "verified"
+        with self.assertRaisesRegex(blueprint.UnitError, "confirmed identity"):
+            blueprint.validate(unit)
+
+    def test_traced_units_follow_their_trace(self):
+        """Emitting again from the trace gives the committed file, so neither has drifted."""
+        # Join on the private evidence, since a public ID must not repeat the trace's unit number.
+        def identity(site):
+            return (site["building"], site["unit"]) if site.get("building") and site.get("unit") else site["id"]
+
+        committed = {identity(json.loads((f / "blueprint.json").read_text())["unit"]): f for f in UNITS}
+        checked = 0
+        for path in sorted((ROOT / "data").glob("*.trace.json")):
+            plan = trace_plan.compile_trace(json.loads(path.read_text()))
+            folder = committed.get(identity(plan["site"]))
+            if folder is None:
+                continue
+            text = (folder / "blueprint.json").read_text()
+            with self.subTest(path.name):
+                self.assertEqual(trace_plan.dump(trace_plan.emit(plan, json.loads(text))), text)
+            checked += 1
+        self.assertTrue(checked)
+
+
+class Handedness(unittest.TestCase):
+    """H1 to H3: one change at a time, on each kind of handed feature."""
+
+    def refuse(self, unit, text):
+        with self.assertRaisesRegex(blueprint.UnitError, text):
+            blueprint.validate(unit)
+
+    def test_mirror_must_be_explicit(self):
+        for id in ("wardrobe", "kitchen", "shower"):
+            unit = smoke()
+            named(unit["fixtures"], id).pop("mirror_x")
+            with self.subTest(id):
+                self.refuse(unit, "H1")
+
+    def test_hinge_and_active_must_be_explicit(self):
+        for id, field in (("bath_door", "hinge"), ("bath_door", "swing_dir"), ("window", "active")):
+            unit = smoke()
+            named(unit["openings"], id).pop(field)
+            with self.subTest(id, field=field), self.assertRaises(ValueError):
+                blueprint.validate(unit)
+
+    def test_flipped_mirror(self):
+        for id in ("wardrobe", "kitchen", "basin", "shower"):
+            unit = smoke()
+            fx = named(unit["fixtures"], id)
+            fx["mirror_x"] = not fx["mirror_x"]
+            with self.subTest(id):
+                self.refuse(unit, "H2")
+
+    def test_one_shower_feature_alone(self):
+        for field in ("drain_side", "handset_side", "door_side"):
+            unit = smoke()
+            p = named(unit["fixtures"], "shower")["params"]
+            p[field] = {"left": "right", "right": "left"}[p[field]]
+            with self.subTest(field):
+                self.refuse(unit, "H2")
+
+    def test_flipped_hinge(self):
+        unit = smoke()
+        named(unit["openings"], "bath_door")["hinge"] *= -1
+        self.refuse(unit, "H3")
+
+    def test_missing_anchor(self):
+        unit = smoke()
+        named(unit["fixtures"], "shower")["anchors"].pop()
+        self.refuse(unit, "H1")
+
+    def test_evidence(self):
+        unit = smoke()
+        unit["evidence"]["handedness"].remove(row(unit, "shower", "drain"))
+        self.refuse(unit, "H3")
+        unit = smoke()
+        row(unit, "shower", "drain")["confidence"] = "high"
+        self.refuse(unit, "H3")
+
+    def test_geometry_is_measured(self):
+        """H2 on the exported side: a kit that ignores the data must not pass."""
+        unit = smoke()
+        frame, points = lay_out(unit)
+        self.assertEqual(list(gates.sides(unit, frame, points)), [])
+        for id in ("wardrobe", "shower", "basin", "kitchen"):
+            wrong = deepcopy(unit)
+            fx = named(wrong["fixtures"], id)
+            fx["mirror_x"] = not fx["mirror_x"]
+            with self.subTest(id):
+                found = list(gates.sides(wrong, frame, points))
+                self.assertTrue(found and all(id in f for f in found), found)
+        wrong = deepcopy(unit)
+        named(wrong["openings"], "bath_door")["hinge"] *= -1
+        self.assertEqual(len(list(gates.sides(wrong, frame, points))), 1)
+
+    def test_every_handed_archetype_at_every_yaw(self):
+        """The side the data promises is the side the geometry has, turned and mirrored."""
+        tried = 0
+        for item in ARCHETYPES.values():
+            if item.kind != "fixture":
+                continue
+            features = item.features(item.fill())
+            if not features:
+                continue
+            for yaw in (0, 90, 180, -90):
+                for mirror in (False, True):
+                    unit = smoke()
+                    fx = dict(id="it", type=item.id, room="studio", pos=[14, 22], yaw_deg=yaw,
+                              mirror_x=mirror)  # fmt: skip
+                    fx["size"] = blueprint.nominal_size(fx)
+                    unit.update(fixtures=[fx], openings=[], props=[])
+                    frame, points = lay_out(unit)
+                    with self.subTest(item.id, yaw=yaw, mirror=mirror):
+                        self.assertEqual(list(gates.sides(unit, frame, points)), [])
+                    tried += 1
+        self.assertGreaterEqual(tried, 8 * 5)
+
+
+class Walking(unittest.TestCase):
+    def setUp(self):
+        self.unit = smoke()
+        self.frame, _ = lay_out(self.unit)
+
+    def block(self, x, z, w, d):
+        self.frame["colliders"].append(dict(kind="crate", at=[x, 1, z], size=[w, 2, d]))
+
+    def test_clear(self):
+        self.assertEqual(list(gates.passages(self.unit, self.frame)), [])
+        self.assertEqual(list(gates.reach(self.frame)), [])
+        self.assertEqual(list(gates.walks(self.frame)), [])
+
+    def test_blocked_door(self):
+        self.block(15.75, 23, 0.6, 0.3)
+        self.assertIn("bath_door", list(gates.passages(self.unit, self.frame))[0])
+        self.assertTrue(any(t.startswith("bath") for t in gates.reach(self.frame)))
+        self.assertEqual(len(list(gates.walks(self.frame))), 1)
+
+    def test_an_arch_behind_a_counter_is_no_passage(self):
+        arch = next(op for op in self.unit["openings"] if op["id"] == "bath_door")
+        arch["kind"] = "arch"
+        x, z = (arch["wall_coord"], arch["center"])[:: 1 if arch["wall_axis"] == "x" else -1]
+        self.block(x, z, *((0.3, arch["width"] + 1) if arch["wall_axis"] == "x" else (arch["width"] + 1, 0.3)))
+        self.assertIn(arch["id"], " ".join(gates.passages(self.unit, self.frame)))
+        arch["passage"] = False
+        self.assertNotIn(arch["id"], " ".join(gates.passages(self.unit, self.frame)))
+
+    def test_view_inside_furniture(self):
+        x, _, z = self.frame["views"][1][1]
+        self.block(x, z, 0.3, 0.3)
+        self.assertTrue(any("inside something" in t for t in gates.reach(self.frame)))
+
+
+class Agnostic(unittest.TestCase):
+    def plant(self, name, text):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "foundation").mkdir()
+            home = root / "units/tower9-0412"
+            home.mkdir(parents=True)
+            about = dict(id="xx-tower9-0412", building="Harbour Tower9", unit="0412")
+            plan = dict(plan=dict(status="estimated"))
+            (home / "blueprint.json").write_text(json.dumps(dict(unit=about, evidence=plan)))
+            path = root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+            return list(gates.lint(root))
+
+    def test_engine_is_clean(self):
+        self.assertEqual(list(gates.lint()), [])
+
+    def test_planted_names(self):
+        private = "/" + "Users/someone/kit"
+        for text in ("# tower9", 'x = "0412"', "HARBOUR = 1", gates.BRANDS.split()[0], private):
+            for name in ("foundation/kit/a.py", "foundation/godot/b.gd", "foundation/c.json"):
+                with self.subTest(text, name=name):
+                    self.assertEqual(len(self.plant(name, text)), 1)
+        self.assertEqual(self.plant("foundation/a.py", "tower = 90412"), [])
+
+    def test_code_in_a_unit(self):
+        self.assertEqual(len(self.plant("units/tower9-0412/extra.py", "")), 1)
+
+    def test_catalog_is_current(self):
+        self.assertEqual(catalog.PATH.read_text(), catalog.render())
+
+
+class Kit(unittest.TestCase):
+    def test_every_style_builds(self):
+        """Each fixture and prop, in each style, draws only roles that the palette has."""
+        roles = set(colours.merge(None)[0]["roles"])
+        for item in ARCHETYPES.values():
+            if item.kind not in ("fixture", "prop"):
+                continue
+            for style in [None, *item.styles]:
+                unit = smoke()
+                fixed = dict(id="it", type=item.id, room="studio", pos=[13.6, 22.4])
+                if style:
+                    fixed["style"] = style
+                unit.update(openings=[], fixtures=[], props=[])
+                if item.kind == "fixture":
+                    fixed.update(yaw_deg=0, mirror_x=False)
+                    fixed["size"] = blueprint.nominal_size(fixed)
+                    unit["fixtures"] = [fixed]
+                else:
+                    if item.id == "assembly":
+                        cube = dict(shape="box", role="joinery.white", size=[0.1, 0.1, 0.1])
+                        fixed["params"] = dict(parts=[cube])
+                    unit["props"] = [fixed]
+                with self.subTest(item.id, style=style):
+                    s, _, _ = compiler.draw(unit, None)
+                    mine = [q for _, _, q, _ in s.walk() if q.owner == "it"]
+                    self.assertTrue(mine)
+                    self.assertTrue(all(np.isfinite(q[0]).all() for q in mine))
+                    used = {m for mats in s.parts.values() for m in mats}
+                    self.assertLessEqual(used, roles | set(s.materials))
+
+    def draw_one(self, **fixed):
+        unit = smoke()
+        fx = dict(dict(id="it", room="studio", pos=[13.6, 22.4], yaw_deg=0, mirror_x=False), **fixed)
+        fx["size"] = blueprint.nominal_size(fx)
+        unit.update(openings=[], fixtures=[fx], props=[])
+        s, _, _ = compiler.draw(unit, None)
+        return s
+
+    def test_ends_follow_their_parameters(self):
+        """The round end, the hob, the niche and the round corner sit where the parameter says."""
+        for type_, field, feature, opposite in (
+            ("peninsula", "round_side", "round", "hob"),
+            ("cupboard_wall", "niche_side", "niche", None),
+        ):
+            for side, at in (("left", -1), ("right", 1)):
+                s = self.draw_one(type=type_, params={field: side})
+                with self.subTest(type_, side=side):
+                    self.assertGreater(at * (s.centre("it", feature)[0] - 13.6), 0.2)
+                    if opposite:
+                        self.assertLess(at * (s.centre("it", opposite)[0] - 13.6), -0.2)
+
+    def test_open_wardrobe_bay_reaches_the_floor(self):
+        boards = {}
+        for base in ("cupboard", "open"):
+            s = self.draw_one(type="wardrobe", style="sliding", params=dict(shelf_base=base))
+            boards[base] = sum(0.2 < q[0][:, 1].max() < 0.6 and q[0][:, 0].min() > 14.2
+                               for _, m, q, _ in s.walk() if q.owner == "it" and m == "joinery.light")
+        self.assertGreater(boards["open"], boards["cupboard"])
+
+    def test_no_archetype_draws_empty_triangles(self):
+        for id in ("low_cabinet", "peninsula", "cupboard_wall", "dining_table", "console", "wall_panel"):
+            for style in (ARCHETYPES[id].styles or [None]):
+                s = self.draw_one(type=id, **({"style": style} if style else {}))
+                for _, _, q, _ in s.walk():
+                    t = np.asarray(q[0], "f8")[np.asarray(q[3]).reshape(-1, 3)]
+                    area = np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1)
+                    self.assertGreater(area.min(), 1e-9, (id, style))
+
+    def test_a_chair_back_shows_its_outside(self):
+        """Every point of the closed back faces away from the middle of its own slice."""
+        s = self.draw_one(type="chair", style="shell")
+        back = max((q for _, m, q, _ in s.walk() if m == "textile.light"), key=lambda q: np.ptp(q[0][:, 1]))
+        at, out = np.asarray(back[0], "f8"), np.asarray(back[1], "f8")
+        ring = np.abs(at[:, 1] - np.median(at[:, 1])) < 0.02
+        middle = at[ring].mean(0)
+        self.assertGreater(((at[ring] - middle)[:, [0, 2]] * out[ring][:, [0, 2]]).sum(1).mean(), 0)
+
+    def test_a_ceiling_may_differ_from_the_walls(self):
+        unit = smoke()
+        unit["shell"]["ceiling_finish"] = "joinery.white"
+        s, _, _ = compiler.draw(unit, None)
+        h = unit["shell"]["ceiling_height"]
+        soffits = {m for _, m, q, _ in s.walk() if abs(q[0][:, 1].min() - h) < 1e-3 and np.ptp(q[0][:, 1]) < 1e-3 and np.asarray(q[1])[:, 1].max() < 0}
+        self.assertIn("joinery.white", soffits)
+        self.assertNotIn("wall.paint", soffits)
+
+    def test_an_opening_that_ends_in_a_corner_leaves_no_speck_of_wall(self):
+        room = dict(floor_y=0, wall_tile=None, walls="wall.paint", indoors=True)
+        rects = [dict(room, id="a", min=[0, 0], max=[2, 1.2]), dict(room, id="b", min=[2, 0], max=[4, 1.2])]
+        arch = dict(wall_axis="x", wall_coord=2, center=0.6, width=1.2 - 4e-6)
+        base = dict(wall_thickness=0.14, baseboard=dict(height=0.09, finish="joinery.trim"))
+        s = compiler.Scene()
+        s.paint(*colours.resolve(colours.merge(None)[0])[:2])
+        shell.boundaries(s, rects, [arch], 2.7, base)
+        for _, role, q, *_ in s.walk():
+            at = np.asarray(q[0])
+            if (np.abs(at[:, 0] - 2) < 0.1).all():
+                self.assertGreater(np.ptp(at[:, 2]), 1e-3, role)
+
+    def test_no_sliver_of_wall_is_left_between_openings(self):
+        unit = smoke()
+        pane = next(o for o in unit["openings"] if o["kind"] == "window")
+        other = dict(pane, id="beside", width=0.4)
+        other["center"] = pane["center"] - pane["width"] / 2 - 0.2 - 0.014
+        unit["openings"] = [pane, other]
+        with self.assertRaisesRegex(blueprint.UnitError, "leave a post"):
+            blueprint.walls(unit)
+        other["center"] += 0.014
+        blueprint.walls(unit)
+
+    def test_opening_options(self):
+        """A sash stands at its own end, and safety wires reach the ceiling."""
+        unit = smoke()
+        pane = next(o for o in unit["openings"] if o["kind"] == "window")
+        for active in (-1, 1):
+            pane.update(style="sash_over_fixed", active=active, wires=True)
+            frame, points = lay_out(unit)
+            found = points(pane["id"], "active")
+            axis = 2 if pane["wall_axis"] == "x" else 0
+            self.assertGreater(active * (gates.centre_of(found)[axis] - pane["center"]), 0)
+        pane.update(active=0)
+        lay_out(unit)
+        self.assertNotIn(pane["id"], [item["id"] for _, item, _, _ in blueprint.handed(unit)])
+        pane.update(style="slide_sill")
+        with self.assertRaisesRegex(blueprint.UnitError, "single column"):
+            blueprint.handedness(unit)
+        rail = {k: pane[k] for k in ("id", "wall_axis", "wall_coord", "center", "width", "from_room")}
+        rail.update(kind="balcony_rail", top_gap=0.15, wires=0.1)
+        unit["openings"] = [rail]
+        s, _, _ = compiler.draw(unit, None)
+        tall = max(q[0][:, 1].max() for _, _, q, _ in s.walk() if q.owner == rail["id"])
+        self.assertAlmostEqual(tall, unit["shell"]["ceiling_height"], 2)
+
+    def test_loose_props_and_floors_are_labelled(self):
+        for folder in UNITS:
+            unit, chosen, _ = blueprint.load(folder)
+            s, rects, _ = compiler.draw(unit, chosen)
+            compiler.project_frame(s, unit, rects)
+            with self.subTest(folder.name):
+                self.assertTrue(all(type(p["loose"]) is bool for p in s.spec["props"]))
+                self.assertTrue(any(p["loose"] for p in s.spec["props"]))
+                floors = {r["audio"]["floor"] for r in s.spec["rooms"]}
+                self.assertLessEqual(floors, {"wood", "tile", "balcony", "carpet"})
+
+    def test_public_frame_is_private(self):
+        """No address, evidence, media name or source leaves the unit."""
+        for folder in UNITS:
+            unit, chosen, photos = blueprint.load(folder)
+            s, rects, _ = compiler.draw(unit, chosen)
+            compiler.project_frame(s, unit, rects)
+            text = json.dumps(s.spec, ensure_ascii=False)
+            with self.subTest(folder.name):
+                self.assertNotIn("sources", text)
+                self.assertNotIn("handedness", text)
+                self.assertEqual(list(gates.private_text(unit, s.spec)), [])
+                self.assertIsNone(re.search(r"https?://", text))
+                for photo in (photos or {}).get("photos", []):
+                    self.assertNotIn(photo["file"], text)
+
+
+class Tools(unittest.TestCase):
+    def test_new_unit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = new_unit.create("home-1", tmp)
+            before = {p.name: p.read_bytes() for p in folder.iterdir()}
+            self.assertEqual(gates.static(folder)["problems"], [])
+            with self.assertRaises(FileExistsError):
+                new_unit.create("home-1", tmp)
+            self.assertEqual(before, {p.name: p.read_bytes() for p in folder.iterdir()})
+            for bad in ("../evil", "Home", "a", "", "-x", "a/b"):
+                with self.subTest(bad), self.assertRaises(ValueError):
+                    new_unit.create(bad, tmp)
+
+    def test_pinned_assets(self):
+        """A mirror is checked against the pins, and offline never reaches the network."""
+        name, item = next(iter(fetch.MANIFEST.items()))
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            (tmp / "mirror").mkdir()
+            with self.assertRaisesRegex(fetch.MissingAsset, "downloads are off"):
+                fetch.ensure([name], cache=tmp / "cache", offline=True)
+            for key in ("file", "sha256"):
+                path = tmp / "mirror" / item[key]
+                path.write_bytes(b"not the asset")
+                with self.subTest(key), self.assertRaisesRegex(fetch.MissingAsset, "digest"):
+                    fetch.ensure([name], cache=tmp / "cache", source=tmp / "mirror", offline=True)
+                path.unlink()
+            self.assertFalse(list(tmp.glob("cache/*")))
+
+    def test_stride_matches_its_lock(self):
+        self.assertEqual(fetch.stride().name, "stride.gd")
+
+
+if __name__ == "__main__":
+    unittest.main()

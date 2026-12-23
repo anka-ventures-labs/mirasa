@@ -1,0 +1,402 @@
+{
+ "schema": "mirasa.palette/1",
+ "note": "Migrated from the reviewed v10 finishes. No role has been sampled from a photo region yet, so none claims a sample. The stream positions keep every map identical to v10.",
+ "maps": {
+  "oak": {
+   "recipe": "plank",
+   "source": "oak_wood_planks",
+   "tone": [116, 92, 73],
+   "gain": [0.95, 0.99, 1.08],
+   "stream": "pcg64:1bc1fc55d606f08bbb390768686f6574:1e37857ae6fddbfa4c0fbf31c802466f",
+   "wear_stream": "pcg64:4312faa537f3adf2e3ed6fb98320ee52:79631d71c948bcd95494b49cfe77736d"
+  },
+  "wood": {
+   "recipe": "scan",
+   "source": "natural_walnut_veneer",
+   "gain": [0.61, 0.46, 0.38],
+   "stream": "pcg64:a74783271e00d73490b33b07354018ad:1e37857ae6fddbfa4c0fbf31c802466f"
+  },
+  "cloth": {
+   "recipe": "scan",
+   "source": "cotton_jersey",
+   "gain": [1.14, 1.23, 1.31],
+   "stream": "pcg64:404e5b2069e6f80cd1e699f0b52ac00f:1e37857ae6fddbfa4c0fbf31c802466f"
+  },
+  "teak": {
+   "recipe": "scan",
+   "source": "natural_walnut_veneer",
+   "gain": [1.04, 0.74, 0.5],
+   "contrast": 0.8,
+   "rough": [214, 8],
+   "stream": "pcg64:4047d169438a88ca19a290ee6e8e7a58:79631d71c948bcd95494b49cfe77736d"
+  },
+  "calacatta": {
+   "recipe": "stone",
+   "base": [239, 237, 231],
+   "figure": "vein",
+   "tiles": 0,
+   "stream": "pcg64:bb9cb5291ac707b4079d369741926b96:1e37857ae6fddbfa4c0fbf31c802466f",
+   "field_stream": "pcg64:a114a718d1437c0f4e5c879354bd7d8f:1e37857ae6fddbfa4c0fbf31c802466f"
+  },
+  "stone": {
+   "recipe": "stone",
+   "base": [163, 146, 128],
+   "stream": "pcg64:a19d7853509ab96b12ccfacfcd19baf4:1e37857ae6fddbfa4c0fbf31c802466f",
+   "field_stream": "pcg64:a114a718d1437c0f4e5c879354bd7d8f:1e37857ae6fddbfa4c0fbf31c802466f"
+  },
+  "slate": {
+   "recipe": "stone",
+   "base": [160, 162, 164],
+   "stream": "pcg64:8bb5686e538381a63be53e79f6d50a75:1e37857ae6fddbfa4c0fbf31c802466f",
+   "field_stream": "pcg64:a114a718d1437c0f4e5c879354bd7d8f:1e37857ae6fddbfa4c0fbf31c802466f"
+  },
+  "porcelain": {
+   "recipe": "stone",
+   "base": [195, 189, 181],
+   "stream": "pcg64:57dbf6db37918b42aaa084d8f3162b77:1e37857ae6fddbfa4c0fbf31c802466f",
+   "field_stream": "pcg64:a114a718d1437c0f4e5c879354bd7d8f:1e37857ae6fddbfa4c0fbf31c802466f"
+  },
+  "paint": {
+   "recipe": "emulsion",
+   "stream": "pcg64:5ffa9885e7d6acaf7859fd89c4c758c6:79631d71c948bcd95494b49cfe77736d"
+  },
+  "canvas": {
+   "recipe": "canvas",
+   "stream": "pcg64:fe044a3edc8304afcc25b877f463acf5:79631d71c948bcd95494b49cfe77736d"
+  },
+  "quilt": {
+   "recipe": "quilt",
+   "stream": "pcg64:91ea58502247bc9888c00ba098f9ce2b:1e37857ae6fddbfa4c0fbf31c802466f"
+  },
+  "travel": {
+   "recipe": "panorama",
+   "source": "illovo_beach_balcony",
+   "longitude": 0.769
+  }
+ },
+ "roles": {
+  "joinery.white": {
+   "class": "lacquer",
+   "base_rgb": [243, 237, 226],
+   "roughness": 0.27,
+   "metallic": 0,
+   "sample": null,
+   "confidence": "migrated"
+  },
+  "joinery.light": {
+   "class": "laminate",
+   "base_rgb": [226, 214, 196],
+   "roughness": 0.16,
+   "metallic": 0,
+   "sample": null,
+   "confidence": "migrated"
+  },
+  "joinery.trim": {
+   "class": "laminate",
+   "base_rgb": [180, 166, 152],
+   "roughness": 0.34,
+   "metallic": 0,
+   "sample": null,
+   "confidence": "migrated"
+  },
+  "joinery.mid": {
+   "class": "laminate",
+   "base_rgb": [143, 131, 119],
+   "roughness": 0.3,
+   "metallic": 0,
+   "sample": null,
+   "confidence": "migrated"
+  },
+  "accent.splash": {
+   "class": "lacquer",
+   "base_rgb": [159, 183, 178],
+   "roughness": 0.155,
+   "metallic": 0.22,
+   "sample": null,
+   "confidence": "migrated"
+  },
+  "metal.black": {
+   "class": "coated_metal",
+   "base_rgb": [37, 39, 43],
+   "roughness": 0.33,
+   "metallic": 0.5,
+   "sample": null,
+   "confidence": "migrated"
+  },
+  "panel.black": {
+   "class": "gloss_panel",
+   "base_rgb": [19, 24, 28],
+   "roughness": 0.09,
+   "metallic": 0.38,
+   "sample": null,
+   "confidence": "migrated"
+  },
+  "metal.chrome": {
+   "class": "polished_metal",
+   "base_rgb": [215, 215, 213],
+   "roughness": 0.18,
+   "metallic": 0.93,
+   "sample": null,
+   "confidence": "migrated"
+  },
+  "metal.steel": {
+   "class": "brushed_metal",
+   "base_rgb": [153, 152, 151],
+   "roughness": 0.31,
+   "metallic": 0.79,
+   "sample": null,
+   "confidence": "migrated"
+  },
+  "metal.brass": {
+   "class": "brushed_metal",
+   "base_rgb": [194, 147, 85],
+   "roughness": 0.26,
+   "metallic": 0.82,
+   "sample": null,
+   "confidence": "migrated"
+  },
+  "accent.cool": {
+   "class": "ceramic",
+   "base_rgb": [36, 81, 123],
+   "roughness": 0.14,
+   "metallic": 0.25,
+   "sample": null,
+   "confidence": "migrated"
+  },
+  "accent.warm": {
+   "class": "ceramic",
+   "base_rgb": [100, 54, 55],
+   "roughness": 0.15,
+   "metallic": 0.12,
+   "sample": null,
+   "confidence": "migrated"
+  },
+  "ceramic.white": {
+   "class": "ceramic",
+   "base_rgb": [251, 249, 245],
+   "roughness": 0.15,
+   "metallic": 0,
+   "sample": null,
+   "confidence": "migrated"
+  },
+  "metal.graphite": {
+   "class": "coated_metal",
+   "base_rgb": [68, 68, 73],
+   "roughness": 0.36,
+   "metallic": 0.62,
+   "sample": null,
+   "confidence": "migrated"
+  },
+  "appliance.steel": {
+   "class": "brushed_metal",
+   "base_rgb": [77, 85, 98],
+   "roughness": 0.38,
+   "metallic": 0.2,
+   "sample": null,
+   "confidence": "migrated"
+  },
+  "mirror": {
+   "class": "mirror",
+   "base_rgb": [217, 224, 226],
+   "roughness": 0.05,
+   "metallic": 1
+  },
+  "wall.paint": {
+   "class": "emulsion",
+   "base_rgb": [238, 236, 230],
+   "map": "paint",
+   "scale_m": 0.9,
+   "roughness": 0.86,
+   "metallic": 0,
+   "sample": null,
+   "confidence": "migrated"
+  },
+  "floor.main": {
+   "class": "plank",
+   "base_rgb": [255, 255, 255],
+   "map": "oak",
+   "scale_m": 1.09,
+   "roughness": 0.4,
+   "metallic": 0,
+   "sample": null,
+   "confidence": "migrated"
+  },
+  "timber.frame": {
+   "class": "timber",
+   "base_rgb": [255, 255, 255],
+   "map": "teak",
+   "scale_m": 1.3,
+   "roughness": 0.42,
+   "metallic": 0,
+   "sample": null,
+   "confidence": "migrated"
+  },
+  "joinery.dark": {
+   "class": "veneer",
+   "base_rgb": [255, 255, 255],
+   "map": "wood",
+   "scale_m": 1.45,
+   "roughness": 0.36,
+   "metallic": 0,
+   "sample": null,
+   "confidence": "migrated"
+  },
+  "joinery.deep": {
+   "class": "veneer",
+   "base_rgb": [172, 154, 146],
+   "map": "wood",
+   "scale_m": 1.2,
+   "roughness": 0.34,
+   "metallic": 0,
+   "sample": null,
+   "confidence": "migrated"
+  },
+  "textile.seat": {
+   "class": "canvas",
+   "base_rgb": [98, 106, 76],
+   "map": "canvas",
+   "scale_m": 0.55,
+   "roughness": 0.96,
+   "metallic": 0,
+   "sample": null,
+   "confidence": "migrated"
+  },
+  "textile.light": {
+   "class": "fabric",
+   "base_rgb": [199, 199, 200],
+   "map": "cloth",
+   "scale_m": 0.55,
+   "roughness": 0.87,
+   "metallic": 0,
+   "sample": null,
+   "confidence": "migrated"
+  },
+  "textile.curtain": {
+   "class": "fabric",
+   "base_rgb": [119, 122, 125],
+   "map": "cloth",
+   "scale_m": 0.5,
+   "roughness": 0.9,
+   "metallic": 0,
+   "sample": null,
+   "confidence": "migrated"
+  },
+  "textile.throw": {
+   "class": "fabric",
+   "base_rgb": [134, 112, 95],
+   "map": "cloth",
+   "scale_m": 0.35,
+   "roughness": 0.93,
+   "metallic": 0,
+   "sample": null,
+   "confidence": "migrated"
+  },
+  "textile.sheet": {
+   "class": "quilt",
+   "base_rgb": [230, 229, 226],
+   "map": "quilt",
+   "scale_m": 0.64,
+   "roughness": 0.87,
+   "metallic": 0,
+   "sample": null,
+   "confidence": "migrated"
+  },
+  "textile.mattress": {
+   "class": "quilt",
+   "base_rgb": [85, 82, 79],
+   "map": "quilt",
+   "scale_m": 1.35,
+   "roughness": 0.87,
+   "metallic": 0,
+   "sample": null,
+   "confidence": "migrated"
+  },
+  "stone.counter": {
+   "class": "polished_stone",
+   "base_rgb": [255, 255, 255],
+   "map": "calacatta",
+   "scale_m": 1.4,
+   "roughness": 0.25,
+   "metallic": 0,
+   "sample": null,
+   "confidence": "migrated"
+  },
+  "tile.warm": {
+   "class": "honed_tile",
+   "base_rgb": [222, 223, 228],
+   "map": "stone",
+   "scale_m": 1.8,
+   "roughness": 0.43,
+   "metallic": 0,
+   "sample": null,
+   "confidence": "migrated"
+  },
+  "tile.cool": {
+   "class": "honed_tile",
+   "base_rgb": [255, 255, 255],
+   "map": "slate",
+   "scale_m": 1.8,
+   "roughness": 0.47,
+   "metallic": 0,
+   "sample": null,
+   "confidence": "migrated"
+  },
+  "accent.kerb": {
+   "class": "honed_tile",
+   "base_rgb": [128, 104, 94],
+   "map": "porcelain",
+   "scale_m": 1.8,
+   "roughness": 0.5,
+   "metallic": 0,
+   "sample": null,
+   "confidence": "medium"
+  },
+  "tile.floor": {
+   "class": "honed_tile",
+   "base_rgb": [255, 255, 255],
+   "map": "porcelain",
+   "scale_m": 1.8,
+   "roughness": 0.51,
+   "metallic": 0,
+   "sample": null,
+   "confidence": "migrated"
+  },
+  "glass": {
+   "class": "glass",
+   "base_rgb": [181, 217, 228],
+   "roughness": 0.065,
+   "metallic": 0,
+   "opacity": 0.115
+  },
+  "sheer": {
+   "class": "sheer",
+   "base_rgb": [255, 253, 250],
+   "roughness": 0.86,
+   "metallic": 0,
+   "opacity": 0.46
+  },
+  "light": {
+   "class": "light",
+   "base_rgb": [255, 229, 190],
+   "roughness": 0.5,
+   "metallic": 0,
+   "emission": 1
+  },
+  "display": {
+   "class": "light",
+   "base_rgb": [155, 218, 202],
+   "roughness": 0.5,
+   "metallic": 0,
+   "emission": 0.9
+  },
+  "film": {
+   "class": "film",
+   "base_rgb": [255, 255, 255],
+   "map": "travel",
+   "scale_m": 1,
+   "roughness": 0.19,
+   "metallic": 0.18,
+   "emission": 0.8
+  }
+ }
+}

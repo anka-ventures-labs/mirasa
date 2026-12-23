@@ -1,0 +1,498 @@
+{
+  "schema": "mirasa.unit-blueprint/2",
+  "unit": {
+    "id": "demo-studio-a",
+    "title": {"vi": "Căn studio mẫu", "en": "Sample studio"},
+    "elevation_m": 14
+  },
+  "evidence": {
+    "plan": {"status": "estimated"},
+    "scale": {"method": "assumed", "dimensions": "estimated", "area_m2": 38.15},
+    "handedness": [
+      {
+        "fixture": "wardrobe",
+        "feature": "shelf",
+        "side": "right",
+        "anchor": "bed",
+        "sources": [{"note": "Synthetic design. The drawing is the only source."}],
+        "confidence": "assumed"
+      },
+      {
+        "fixture": "kitchenette",
+        "feature": "sink",
+        "side": "left",
+        "sources": [{"note": "Synthetic design. The drawing is the only source."}],
+        "confidence": "assumed"
+      },
+      {
+        "fixture": "kitchenette",
+        "feature": "hob",
+        "side": "right",
+        "anchor": "entry",
+        "sources": [{"note": "Synthetic design. The drawing is the only source."}],
+        "confidence": "assumed"
+      },
+      {
+        "fixture": "fridge",
+        "feature": "controls",
+        "side": "left",
+        "sources": [{"note": "Synthetic design. The drawing is the only source."}],
+        "confidence": "assumed"
+      },
+      {
+        "fixture": "sofa",
+        "feature": "chaise",
+        "side": "left",
+        "anchor": "east_window",
+        "sources": [{"note": "Synthetic design. The drawing is the only source."}],
+        "confidence": "assumed"
+      },
+      {
+        "fixture": "basin",
+        "feature": "basin",
+        "side": "right",
+        "sources": [{"note": "Synthetic design. The drawing is the only source."}],
+        "confidence": "assumed"
+      },
+      {
+        "fixture": "shower",
+        "feature": "drain",
+        "side": "left",
+        "sources": [{"note": "Synthetic design. The drawing is the only source."}],
+        "confidence": "assumed"
+      },
+      {
+        "fixture": "shower",
+        "feature": "handset",
+        "side": "left",
+        "sources": [{"note": "Synthetic design. The drawing is the only source."}],
+        "confidence": "assumed"
+      },
+      {
+        "fixture": "shower",
+        "feature": "door",
+        "side": "right",
+        "sources": [{"note": "Synthetic design. The drawing is the only source."}],
+        "confidence": "assumed"
+      },
+      {
+        "opening": "entry",
+        "feature": "hinge",
+        "side": "high",
+        "sources": [{"note": "Synthetic design. The drawing is the only source."}],
+        "confidence": "assumed"
+      },
+      {
+        "opening": "bath_door",
+        "feature": "hinge",
+        "side": "high",
+        "sources": [{"note": "Synthetic design. The drawing is the only source."}],
+        "confidence": "assumed"
+      },
+      {
+        "opening": "east_window",
+        "feature": "active",
+        "side": "low",
+        "sources": [{"note": "Synthetic design. The drawing is the only source."}],
+        "confidence": "assumed"
+      }
+    ],
+    "assumptions": [
+      "No such home exists. It was drawn to differ from the first real unit in every way that an engine could wrongly take for granted.",
+      "It has no owner photos, so it can never be published."
+    ]
+  },
+  "shell": {
+    "ceiling_height": 2.65,
+    "wall_thickness": 0.1,
+    "baseboard": {"height": 0.07, "finish": "joinery.white"}
+  },
+  "rooms": [
+    {
+      "id": "main",
+      "name": {"vi": "Phòng chính", "en": "Main room"},
+      "kind": "living",
+      "rects": [{"min": [42.9, 60], "max": [47.6, 65.45]}, {"min": [40.6, 62.5], "max": [42.9, 65.45]}],
+      "floor_y": 0,
+      "indoors": true,
+      "label_pos": [45.3, 62.45],
+      "finishes": {"floor": "floor.main", "walls": "wall.paint", "wall_tile": null},
+      "lighting": {
+        "downlights": [[43.9, 61.3], [46.4, 61.1], [46.6, 64.2], [41.5, 63.8]],
+        "strips": [{"from": [41.8, 1.42, 65.1], "to": [43.8, 1.42, 65.1], "reach": 0.7, "power": 0.16}]
+      },
+      "audio": {"floor": "wood"}
+    },
+    {
+      "id": "bath",
+      "name": {"vi": "Phòng tắm", "en": "Bathroom"},
+      "kind": "bathroom",
+      "min": [40.6, 60],
+      "max": [42.9, 62.5],
+      "floor_y": -0.02,
+      "indoors": true,
+      "label_pos": [41.7, 61.5],
+      "finishes": {"floor": "tile.floor", "walls": "wall.paint", "wall_tile": "tile.warm"},
+      "audio": {"floor": "tile"}
+    }
+  ],
+  "openings": [
+    {
+      "id": "east_window",
+      "kind": "window",
+      "style": "slide_sill",
+      "wall_axis": "x",
+      "wall_coord": 47.6,
+      "center": 62.3,
+      "width": 2.5,
+      "from_room": "main",
+      "to_room": "exterior",
+      "sill": 0.5,
+      "height": 2.3,
+      "active": -1,
+      "curtain": {"style": "pleat_sheer"}
+    },
+    {
+      "id": "entry",
+      "kind": "door",
+      "wall_axis": "x",
+      "wall_coord": 40.6,
+      "center": 64.5,
+      "width": 0.92,
+      "from_room": "main",
+      "to_room": "exterior",
+      "style": "entry_smart",
+      "height": 2.12,
+      "hinge": 1,
+      "swing_dir": 1,
+      "landing": {"width": 2.6, "depth": 1.6, "neighbours": 1}
+    },
+    {
+      "id": "bath_door",
+      "kind": "door",
+      "wall_axis": "z",
+      "wall_coord": 62.5,
+      "center": 42.2,
+      "width": 0.78,
+      "from_room": "main",
+      "to_room": "bath",
+      "style": "flush",
+      "height": 2.08,
+      "hinge": 1,
+      "swing_dir": -1
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "wardrobe",
+      "type": "wardrobe",
+      "style": "sliding",
+      "params": {"doors": 2, "shelf_return": "square"},
+      "room": "main",
+      "label": "Wardrobe",
+      "pos": [43.8, 60.32],
+      "size": [1.68, 0.6],
+      "yaw_deg": 0,
+      "mirror_x": false,
+      "anchors": [{"feature": "shelf", "near": "bed"}]
+    },
+    {
+      "id": "bed",
+      "type": "bed",
+      "style": "platform_dimple",
+      "params": {"throw": false, "headboard_top": 1.05},
+      "room": "main",
+      "label": "Bed",
+      "pos": [46.1, 61.09],
+      "size": [1.5, 2.08],
+      "yaw_deg": 0,
+      "mirror_x": false
+    },
+    {
+      "id": "dressing_shelf",
+      "type": "vanity",
+      "style": "wall_hung",
+      "params": {"mirror": 0.62},
+      "room": "main",
+      "label": "Shelf",
+      "pos": [43.16, 61.62],
+      "size": [0.46, 0.9],
+      "yaw_deg": 90,
+      "mirror_x": false,
+      "anchors": []
+    },
+    {
+      "id": "kitchenette",
+      "type": "kitchen_run",
+      "params": {
+        "modules": ["drawers", "door", "door", "oven"],
+        "hob_at": 1,
+        "sink_at": 3,
+        "sink": "single",
+        "cooktop": "gas_2",
+        "hood": "chimney"
+      },
+      "room": "main",
+      "label": "Kitchen",
+      "pos": [42.83, 65.11],
+      "size": [2.14, 0.64],
+      "yaw_deg": 180,
+      "mirror_x": true,
+      "anchors": [{"feature": "sink", "side": "left"}, {"feature": "hob", "near": "entry"}]
+    },
+    {
+      "id": "fridge",
+      "type": "fridge",
+      "style": "top_freezer",
+      "params": {"control_side": "left", "over_cabinet": false},
+      "room": "main",
+      "label": "Fridge",
+      "pos": [44.27, 65.1],
+      "size": [0.64, 0.66],
+      "yaw_deg": 180,
+      "mirror_x": false,
+      "anchors": [{"feature": "controls", "side": "left"}]
+    },
+    {
+      "id": "sofa",
+      "type": "sofa",
+      "style": "l_chaise",
+      "params": {"seats": 2, "chaise_side": "left"},
+      "room": "main",
+      "label": "Sofa",
+      "pos": [46.6, 64.6],
+      "yaw_deg": 180,
+      "mirror_x": false,
+      "anchors": [{"feature": "chaise", "near": "east_window"}],
+      "loose": true
+    },
+    {
+      "id": "low_table",
+      "type": "coffee_table",
+      "style": "slab",
+      "room": "main",
+      "label": "Table",
+      "pos": [45.95, 64.02],
+      "size": [0.8, 0.46],
+      "yaw_deg": 0,
+      "loose": true
+    },
+    {
+      "id": "dining",
+      "type": "dining_set",
+      "style": "round_4",
+      "room": "main",
+      "label": "Dining",
+      "pos": [44.65, 63.55],
+      "size": [1.55, 1.55],
+      "loose": true
+    },
+    {
+      "id": "dining_lamp",
+      "type": "pendant",
+      "style": "dome",
+      "params": {"drop": 0.85, "diameter": 0.42},
+      "room": "main",
+      "pos": [44.65, 63.55]
+    },
+    {
+      "id": "basin",
+      "type": "basin_mirror",
+      "style": "framed",
+      "params": {"basin_offset": 0.1, "mirror_width": 0.7, "mirror_height": 0.9},
+      "room": "bath",
+      "label": "Sink",
+      "pos": [42.62, 60.93],
+      "size": [0.5, 0.9],
+      "yaw_deg": -90,
+      "mirror_x": false,
+      "anchors": [{"feature": "basin", "side": "right"}]
+    },
+    {
+      "id": "toilet",
+      "type": "toilet",
+      "style": "wall_hung",
+      "params": {"controls": "none"},
+      "room": "bath",
+      "label": "WC",
+      "pos": [40.96, 61.72],
+      "size": [0.68, 0.44],
+      "yaw_deg": 90,
+      "mirror_x": false,
+      "anchors": []
+    },
+    {
+      "id": "shower",
+      "type": "shower",
+      "style": "walk_in",
+      "params": {"drain_side": "left", "handset_side": "left", "door_side": "right"},
+      "room": "bath",
+      "label": "Shower",
+      "pos": [41.37, 60.48],
+      "size": [1.44, 0.88],
+      "yaw_deg": 0,
+      "mirror_x": false,
+      "anchors": [
+        {"feature": "drain", "side": "left"},
+        {"feature": "handset", "side": "left"},
+        {"feature": "door", "side": "right"}
+      ]
+    }
+  ],
+  "props": [
+    {
+      "id": "coat_stand",
+      "type": "assembly",
+      "label": "coat stand",
+      "room": "main",
+      "pos": [40.95, 62.88],
+      "yaw_deg": 0,
+      "params": {
+        "footprint": [0.4, 0.4],
+        "parts": [
+          {
+            "shape": "disc",
+            "role": "metal.black",
+            "at": [0, 0.0125, 0],
+            "radius": 0.19,
+            "height": 0.025
+          },
+          {
+            "shape": "rod",
+            "role": "timber.frame",
+            "path": [[0, 0.02, 0], [0, 1.72, 0]],
+            "radius": 0.018
+          },
+          {
+            "shape": "rod",
+            "role": "timber.frame",
+            "path": [[-0.17, 1.62, 0], [0.17, 1.62, 0]],
+            "radius": 0.012
+          },
+          {
+            "shape": "rod",
+            "role": "timber.frame",
+            "path": [[0, 1.5, -0.17], [0, 1.5, 0.17]],
+            "radius": 0.012
+          },
+          {
+            "shape": "ball",
+            "role": "accent.warm",
+            "at": [0, 1.735, 0],
+            "size": [0.06, 0.06, 0.06]
+          }
+        ]
+      }
+    },
+    {
+      "id": "table_bowl",
+      "type": "bowl",
+      "style": "deep",
+      "label": "table bowl",
+      "on": "dining.top",
+      "params": {"diameter": 0.24, "height": 0.1},
+      "finishes": {"body": "accent.warm"}
+    },
+    {
+      "id": "low_table_vase",
+      "type": "vase",
+      "style": "ovoid_wide",
+      "label": "small vase",
+      "on": "low_table.top",
+      "offset": [0.2, 0, 0],
+      "params": {"scale": 0.7, "ornament": false},
+      "movable": true,
+      "grip": 0.09
+    },
+    {
+      "id": "shelf_cup",
+      "type": "cup",
+      "label": "cup",
+      "on": "dressing_shelf.top",
+      "offset": [0.25, 0, 0.04],
+      "params": {"tea": false, "saucer": false},
+      "movable": true,
+      "grip": 0.03
+    },
+    {
+      "id": "wardrobe_books",
+      "type": "book_stack",
+      "style": "upright",
+      "label": "books",
+      "on": "wardrobe.shelf_1",
+      "params": {"books": 5, "seed": 7},
+      "fit": "support"
+    }
+  ],
+  "tour": {
+    "views": [
+      {
+        "id": "main",
+        "eye": [41.5, 1.5, 64.1],
+        "target": [46.9, 1.1, 61.6],
+        "fov": 70,
+        "label": {"vi": "Phòng chính", "en": "Main room"}
+      },
+      {
+        "id": "kitchen",
+        "eye": [43.4, 1.5, 62.6],
+        "target": [42.8, 1.0, 65.1],
+        "fov": 72,
+        "label": {"vi": "Bếp", "en": "Kitchen"}
+      },
+      {
+        "id": "sleeping",
+        "eye": [44.2, 1.5, 62.3],
+        "target": [46.1, 0.9, 60.5],
+        "fov": 72,
+        "label": {"vi": "Góc ngủ", "en": "Sleeping corner"}
+      },
+      {
+        "id": "sofa",
+        "eye": [45.7, 1.5, 62.4],
+        "target": [46.7, 0.7, 65.0],
+        "fov": 70,
+        "label": {"vi": "Góc sofa", "en": "Sofa corner"}
+      },
+      {
+        "id": "dressing",
+        "eye": [44.2, 1.5, 61.9],
+        "target": [43.0, 1.15, 61.55],
+        "fov": 66,
+        "label": {"vi": "Kệ trang điểm", "en": "Dressing shelf"}
+      },
+      {
+        "id": "bath",
+        "eye": [41.6, 1.5, 62.1],
+        "target": [42.75, 1.15, 60.9],
+        "fov": 78,
+        "label": {"vi": "Phòng tắm", "en": "Bathroom"}
+      },
+      {
+        "id": "shower",
+        "eye": [42.3, 1.5, 61.9],
+        "target": [41.2, 1.0, 60.3],
+        "fov": 76,
+        "label": {"vi": "Vòi sen", "en": "Shower"}
+      },
+      {
+        "id": "window",
+        "eye": [45.6, 1.5, 62.45],
+        "target": [47.6, 1.25, 62.3],
+        "fov": 68,
+        "label": {"vi": "Cửa sổ", "en": "Window"}
+      },
+      {
+        "id": "entry",
+        "eye": [43.2, 1.5, 63.0],
+        "target": [40.7, 1.0, 64.0],
+        "fov": 72,
+        "label": {"vi": "Lối vào", "en": "Entrance"}
+      }
+    ],
+    "walks": [
+      [[41.3, 64.2], [42.2, 63.4], [42.2, 62.9], [42.0, 61.75]],
+      [[41.3, 64.2], [42.6, 63.3], [43.5, 62.3], [45.6, 62.45]]
+    ]
+  }
+}

@@ -1,0 +1,143 @@
+{
+  "schema": "mirasa.unit-trace/1",
+  "trace": {
+    "origin": [0, 60],
+    "scale": {"line": [[0, 360], [350, 360]], "metres": 7.0},
+    "note": "One pixel is 2 cm. An invented home that shows every kind of field."
+  },
+  "unit": {"id": "example-home", "title": {"vi": "Căn hộ mẫu", "en": "Example home"}},
+  "evidence": {
+    "plan": {"status": "estimated", "identity_confirmed": false},
+    "handedness": [
+      {
+        "opening": "bath_door",
+        "feature": "hinge",
+        "side": "high",
+        "sources": [{"video": "walkthrough.mp4", "t": [41, 43], "note": "Hinges on the entrance side"}],
+        "confidence": "medium"
+      }
+    ],
+    "assumptions": ["Ceiling height is typical for the building, not measured."]
+  },
+  "shell": {"ceiling_height": 2.7, "wall_thickness": 0.12, "baseboard": {"height": 0.08, "finish": "joinery.dark"}},
+  "rooms": [
+    {
+      "id": "living",
+      "name": {"vi": "Phòng khách", "en": "Living room"},
+      "kind": "living",
+      "indoors": true,
+      "boxes": [[0, 60, 200, 360]],
+      "label_pos": [110, 190],
+      "lighting": {"downlights": [[60, 120], [140, 120], [60, 270], [140, 270]]}
+    },
+    {
+      "id": "bedroom",
+      "name": {"vi": "Phòng ngủ", "en": "Bedroom"},
+      "kind": "bedroom",
+      "indoors": true,
+      "boxes": [[200, 60, 350, 245]]
+    },
+    {
+      "id": "bath",
+      "name": {"vi": "Phòng tắm", "en": "Bathroom"},
+      "kind": "bathroom",
+      "indoors": true,
+      "floor_y": -0.015,
+      "boxes": [[200, 245, 350, 360]],
+      "finishes": {"floor": "tile.floor", "walls": "wall.paint", "wall_tile": "tile.warm"}
+    },
+    {
+      "id": "balcony",
+      "name": {"vi": "Ban công", "en": "Balcony"},
+      "kind": "balcony",
+      "indoors": false,
+      "floor_y": -0.035,
+      "boxes": [[0, 0, 200, 60]],
+      "finishes": {"floor": "tile.floor", "walls": "wall.paint"}
+    }
+  ],
+  "openings": [
+    {
+      "id": "entry", "kind": "door", "style": "entry_smart", "from_room": "living", "to_room": "exterior",
+      "wall_axis": "z", "wall_coord": 360, "span": [146, 192], "hinge": 1, "swing_dir": -1, "landing": {}
+    },
+    {
+      "id": "bedroom_door", "kind": "door", "style": "flush", "from_room": "living", "to_room": "bedroom",
+      "wall_axis": "x", "wall_coord": 200, "span": [196, 238], "hinge": 1, "swing_dir": 1
+    },
+    {
+      "id": "bath_door", "kind": "door", "style": "flush", "from_room": "living", "to_room": "bath",
+      "wall_axis": "x", "wall_coord": 200, "span": [255, 295], "hinge": 1, "swing_dir": 1
+    },
+    {
+      "id": "balcony_slider", "kind": "slider", "from_room": "living", "to_room": "balcony",
+      "wall_axis": "z", "wall_coord": 60, "span": [40, 160], "active": 1, "curtain": {"style": "pleat_sheer"}
+    },
+    {
+      "id": "bedroom_window", "kind": "window", "style": "slide_sill", "from_room": "bedroom", "to_room": "exterior",
+      "wall_axis": "z", "wall_coord": 60, "span": [235, 315], "sill": 0.7, "active": -1
+    },
+    {
+      "id": "rail", "kind": "balcony_rail", "from_room": "balcony", "to_room": "exterior",
+      "wall_axis": "z", "wall_coord": 0, "span": [0, 200]
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "sofa", "type": "sofa", "style": "box_3seat", "room": "living", "label": "Sofa",
+      "box": [4, 95, 48, 195], "yaw_deg": 90, "loose": true
+    },
+    {"id": "tv", "type": "tv", "style": "wall", "room": "living", "label": "TV", "at": [196, 125], "size": [0.1, 1.23], "yaw_deg": -90, "params": {"diagonal": 55}},
+    {
+      "id": "kitchen", "type": "kitchen_run", "room": "living", "label": "Kitchen",
+      "box": [2, 232, 35, 356], "yaw_deg": 90, "mirror_x": false,
+      "params": {"modules": ["door", "oven", "door", "door", "drawers"], "hob_at": 1.5, "sink_at": 3.6},
+      "anchors": [{"feature": "sink", "near": "sofa"}, {"feature": "hob", "far": "sofa"}]
+    },
+    {
+      "id": "bed", "type": "bed", "style": "upholstered_channel", "room": "bedroom", "label": "Bed",
+      "box": [243, 85, 348, 165], "yaw_deg": -90
+    },
+    {
+      "id": "wardrobe", "type": "wardrobe", "style": "hinged", "room": "bedroom", "label": "Wardrobe",
+      "box": [246, 214, 346, 243], "yaw_deg": 180, "mirror_x": false,
+      "anchors": [{"feature": "shelf", "near": "bedroom_door"}]
+    },
+    {
+      "id": "basin", "type": "basin_mirror", "style": "slab", "room": "bath", "label": "Sink",
+      "box": [246, 329, 294, 358], "yaw_deg": 180
+    },
+    {
+      "id": "toilet", "type": "toilet", "style": "close_coupled", "room": "bath", "label": "WC",
+      "box": [252, 247, 275, 283], "yaw_deg": 0, "params": {"controls": "none"}, "mirror_x": false, "anchors": []
+    },
+    {
+      "id": "shower", "type": "shower", "style": "glass_corner", "room": "bath", "label": "Shower",
+      "box": [300, 247, 349, 303], "yaw_deg": -90, "mirror_x": false,
+      "params": {"drain_side": "right", "handset_side": "right", "door_side": "left"},
+      "anchors": [
+        {"feature": "drain", "side": "right"},
+        {"feature": "handset", "side": "right"},
+        {"feature": "door", "side": "left"}
+      ]
+    }
+  ],
+  "props": [
+    {"id": "kitchen_bottle", "type": "bottle", "style": "pump", "label": "soap bottle", "on": "kitchen.counter", "offset": [0.7, 0, 0.13]},
+    {"id": "floor_plant", "type": "plant_pot", "label": "plant", "room": "living", "at": [16, 76]}
+  ],
+  "tour": {
+    "views": [
+      {"id": "living", "eye": [120, 1.5, 300], "target": [90, 1.1, 60], "fov": 72, "label": {"vi": "Phòng khách", "en": "Living room"}},
+      {"id": "kitchen", "eye": [160, 1.5, 215], "target": [20, 1.0, 310], "fov": 72, "label": {"vi": "Bếp", "en": "Kitchen"}},
+      {"id": "bedroom", "eye": [222, 1.5, 185], "target": [310, 0.9, 100], "fov": 74, "label": {"vi": "Phòng ngủ", "en": "Bedroom"}},
+      {"id": "bath", "eye": [228, 1.5, 276], "target": [300, 1.0, 318], "fov": 76, "label": {"vi": "Phòng tắm", "en": "Bathroom"}},
+      {"id": "balcony", "eye": [100, 1.5, 40], "target": [100, 1.2, -200], "fov": 72, "label": {"vi": "Ban công", "en": "Balcony"}}
+    ],
+    "walks": [
+      [[168, 340], [168, 217], [222, 217]],
+      [[168, 340], [168, 275], [228, 275]],
+      [[168, 340], [110, 200], [130, 75], [130, 30]]
+    ]
+  }
+}

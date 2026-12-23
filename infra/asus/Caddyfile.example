@@ -1,0 +1,163 @@
+# Example Caddy 2 configuration for Mirasa on `anka-asus-ci` (§2.1, §2.3, §2.5, §2.6).
+# Copy to `~/services/mirasa/caddy/Caddyfile` and set runtime env vars in `.env.prod`:
+#   MIRASA_TAILNET_HOST (e.g. anka-asus-ci.tailXXXX.ts.net)
+#   MIRASA_TAILNET_IP   (e.g. 100.x.y.z)
+#   OPS_INGRESS_SECRET  (64-hex secret matching Next.js OPS_INGRESS_SECRET)
+#   S3_BUCKET_PRIVATE   (e.g. mirasa-private)
+#
+# Security guarantees:
+# - Public listener binds ONLY to 127.0.0.1:3200 (fronted strictly by cloudflared).
+# - Public listener rejects /api/ops* and /api/cron* with 404 and strips spoofed proxy headers.
+# - Private ops listener binds ONLY to the Tailscale IP on HTTPS :8846 and injects
+#   X-Mirasa-Ops-Ingress (never listed in cloudflared ingress).
+
+{
+	admin off
+	auto_https disable_redirects
+	log {
+		output file /home/minhnkn/services/mirasa/logs/caddy.log {
+			roll_size 10MiB
+			roll_keep 5
+		}
+		format json
+	}
+}
+
+# ---------------------------------------------------------------------------
+# 1. Public App Host (loopback 127.0.0.1:3200 — cloudflared only)
+# ---------------------------------------------------------------------------
+http://mirasa.atumplatform.com:3200 {
+	bind 127.0.0.1
+
+	# Reject private ops and cron endpoints on the public host (§2.3, §6.2 T33)
+	@private_routes path /api/ops /api/ops/* /api/cron /api/cron/*
+	handle @private_routes {
+		header Cache-Control "no-store"
+		respond "Not Found" 404
+	}
+
+	handle {
+		# The app itself does not compress (app/next.config.ts).
+		encode gzip zstd
+		reverse_proxy 127.0.0.1:3110 {
+			header_up Host mirasa.atumplatform.com
+			# Strip internal and spoofed headers; trust CF-Connecting-IP from tunnel only
+			header_up -X-Mirasa-Ops-Ingress
+			header_up -X-Mirasa-Cron-Secret
+			header_up -X-Cron-Secret
+			header_up -X-Forwarded-For
+			header_up -X-Real-IP
+			header_up -X-Forwarded-Host
+		}
+	}
+}
+
+# ---------------------------------------------------------------------------
+# 2. Public Tours Host (cookieless origin; GET/HEAD only via loopback Next handler)
+# ---------------------------------------------------------------------------
+#
+# No `encode` anywhere in this block. /tours/* and /engine/* choose between the original file
+# and a stored Brotli sibling themselves, with an exact Content-Length and ETag for each. A
+# proxy that compresses, decompresses or asks for another encoding breaks both.
+http://mirasa-tours.atumplatform.com:3200 {
+	bind 127.0.0.1
+
+	@not_read not method GET HEAD
+	handle @not_read {
+		header Cache-Control "no-store"
+		respond "Method Not Allowed" 405
+	}
+
+	# Inspect the original URI before Next can normalise dot segments or issue
+	# cacheable redirects. Only the query may contain escapes or doubled slashes.
+	@ambiguous expression `!{http.request.orig_uri}.matches('^/(hosts[.]json|(tours|engine)(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+)([?].*)?$')`
+	handle @ambiguous {
+		header Cache-Control "no-store"
+		respond "Not Found" 404
+	}
+
+	handle {
+		header ?X-Content-Type-Options "nosniff"
+		reverse_proxy 127.0.0.1:3110 {
+			# Otherwise Caddy adds its own Accept-Encoding: gzip when a client sends none.
+			transport http {
+				compression off
+			}
+			header_up Host mirasa-tours.atumplatform.com
+			# Strip cookies and internal headers so tour origin stays cookieless (§2.6)
+			header_up -Cookie
+			header_up -Authorization
+			header_up -X-Mirasa-Ops-Ingress
+			header_up -X-Mirasa-Cron-Secret
+			header_up -X-Cron-Secret
+			header_up -X-Forwarded-For
+			header_up -X-Forwarded-Host
+			header_up -X-Real-IP
+			# Remove this line only after the edge Worker described in
+			# cloudflared-mirasa-ingress.yml.example overwrites the header on every request.
+			header_up -X-Mirasa-Client-Accept-Encoding
+		}
+	}
+}
+
+# ---------------------------------------------------------------------------
+# 3. Direct Multipart Upload Host (signed PUT + OPTIONS only to MinIO :9000, §2.5)
+# ---------------------------------------------------------------------------
+http://mirasa-uploads.atumplatform.com:3200 {
+	bind 127.0.0.1
+
+	@allowed_upload {
+		method PUT OPTIONS
+		path /{$S3_BUCKET_PRIVATE:mirasa-private}/private/drafts/*
+	}
+
+	handle @allowed_upload {
+		request_body {
+			# 16 MiB part + framing overhead
+			max_size 17MB
+		}
+		header Access-Control-Allow-Origin "https://mirasa.atumplatform.com"
+		header Access-Control-Allow-Methods "PUT, OPTIONS"
+		header Access-Control-Allow-Headers "Content-Type, Content-MD5, x-amz-*"
+		header Access-Control-Expose-Headers "ETag"
+		header Vary "Origin"
+
+		@preflight method OPTIONS
+		respond @preflight 204
+
+		# Preserve Host, path, query, and signed headers byte-for-byte for S3 SigV4
+		reverse_proxy 127.0.0.1:9000 {
+			header_up -Cookie
+			header_up -X-Mirasa-Ops-Ingress
+			header_up -X-Mirasa-Cron-Secret
+		}
+	}
+
+	handle {
+		respond "Not Found" 404
+	}
+}
+
+# ---------------------------------------------------------------------------
+# 4. Private Ops Listener (Tailscale HTTPS ONLY on :8846 — NEVER in tunnel)
+# ---------------------------------------------------------------------------
+https://{$MIRASA_TAILNET_HOST}:8846 {
+	bind {$MIRASA_TAILNET_IP}
+
+	@ops_only path /api/ops/*
+	handle @ops_only {
+		header Cache-Control "no-store"
+		reverse_proxy 127.0.0.1:3110 {
+			header_up Host mirasa.atumplatform.com
+			# Overwrite any client-supplied ingress header with the server-held secret
+			header_up X-Mirasa-Ops-Ingress {$OPS_INGRESS_SECRET}
+			header_up -X-Mirasa-Cron-Secret
+			header_up -X-Cron-Secret
+		}
+	}
+
+	handle {
+		header Cache-Control "no-store"
+		respond "Not Found" 404
+	}
+}

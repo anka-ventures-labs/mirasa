@@ -1,0 +1,49 @@
+{
+  "schema": "mirasa.unit-blueprint/2",
+  "unit": {"id": "UNIT-ID", "title": {"vi": "UNIT-TITLE", "en": "UNIT-TITLE"}},
+  "evidence": {
+    "plan": {"status": "estimated", "identity_confirmed": false},
+    "scale": {"method": "assumed", "dimensions": "estimated"},
+    "handedness": [
+      {
+        "opening": "entry",
+        "feature": "hinge",
+        "side": "low",
+        "sources": [{"note": "Placeholder from the template. Not checked."}],
+        "confidence": "assumed"
+      }
+    ],
+    "assumptions": ["Every size in this draft is a placeholder."]
+  },
+  "shell": {"ceiling_height": 2.8},
+  "rooms": [
+    {
+      "id": "living",
+      "name": {"vi": "Phòng khách", "en": "Living room"},
+      "kind": "living",
+      "min": [0, 0],
+      "max": [4, 5],
+      "floor_y": 0,
+      "indoors": true
+    }
+  ],
+  "openings": [
+    {
+      "id": "entry",
+      "kind": "door",
+      "style": "entry_smart",
+      "wall_axis": "z",
+      "wall_coord": 5,
+      "center": 2,
+      "width": 0.9,
+      "from_room": "living",
+      "to_room": "exterior",
+      "hinge": -1,
+      "swing_dir": -1,
+      "landing": {}
+    }
+  ],
+  "fixtures": [],
+  "props": [],
+  "tour": {"views": [], "walks": []}
+}

@@ -1,0 +1,17 @@
+{
+  "site": "vn-hn-vop-zr3-1615",
+  "photos": [
+    ["Phòng khách.jpg", "Living room", "living_dining"],
+    ["View phòng khách.jpg", "Balcony view", "balcony"],
+    ["Khu bếp.jpg", "Kitchen", "kitchen"],
+    ["Khu bếp (view từ trong ra).jpg", "Kitchen toward entry", "galley"],
+    ["Ngủ Master.jpg", "Master bedroom", "master"],
+    ["Đệm PN Master.jpg", "Master bed", "master"],
+    ["Master WC_.jpg", "Ensuite", "ensuite"],
+    ["Master WC (tắm).jpg", "Ensuite shower", "shower"],
+    ["Ngủ 2.jpg", "Bedroom 2", "bedroom"],
+    ["Tủ QA phòng ngủ 2.jpg", "Bedroom 2 wardrobe", "wardrobe"],
+    ["Đệm PN2.jpg", "Bedroom 2 bed", "bedroom"],
+    ["Tủ console.jpg", "Entry console", "console"]
+  ]
+}

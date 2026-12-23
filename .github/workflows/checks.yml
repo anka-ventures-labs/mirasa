@@ -1,0 +1,120 @@
+# Everything that can be checked without a Mac, a graphics card or private photographs.
+# The gates that need a finished build stay local: foundation/verify.py --build.
+name: Checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: App (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [lint and types, tests 1/3, tests 2/3, tests 3/3]
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - if: matrix.part == 'lint and types'
+        run: |
+          npm run lint
+          npm run typecheck
+      - if: startsWith(matrix.part, 'tests')
+        name: Install PostgreSQL 17 and run the tests on it
+        env:
+          PART: ${{ matrix.part }}
+          PG17_BIN: /usr/lib/postgresql/17/bin
+          MIRASA_REQUIRE_PG17: "1"
+        run: |
+          set -eu
+          sudo apt-get install -y -qq postgresql-common ffmpeg > /dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null
+          sudo apt-get install -y -qq postgresql-17 > /dev/null
+          # As on the server (infra/asus/bootstrap-pg17.sh): compiling each short query takes longer than running it.
+          echo "jit = off" | sudo tee -a /usr/share/postgresql/17/postgresql.conf.sample > /dev/null
+          npx vitest run --shard="${PART#tests }"
+
+  engine:
+    name: Engine (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: units and data
+            run: |
+              for unit in units/*/; do python foundation/verify.py --unit "$unit" --static; done
+              python -m unittest tests.test_blueprint_pipeline tests.test_delivery_privacy tests.test_fixture_handedness \
+                tests.test_gallery tests.test_t4_feel_utility tests.test_t5_portable tests.test_t5_skill
+          - name: kit and materials
+            run: |
+              python -m unittest discover -s foundation/kit -t .
+              python -m unittest discover -s foundation/materials -t .
+          - name: solids
+            run: python -m unittest discover -s foundation/mesh -t .
+          - name: outside view and light
+            run: python -m unittest tests.test_t2_exterior_probes_vram tests.test_t3_lightmap_desubdiv
+          - name: turnkey, intake and operator tool
+            run: |
+              python -m unittest tests.test_t6_turnkey
+              python -m unittest discover -s pipeline -p "test_*.py"
+              (cd ops/mirasa-ops && node --test)
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install ffmpeg, Brotli and the pinned Godot
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg brotli > /dev/null
+          python -m pip install --quiet numpy==2.5.5 pillow==13.0.0 embreex==4.4.0.post1
+          file=Godot_v4.7.2-stable_linux.x86_64
+          curl --fail --silent --show-error --location --retry 2 -o "$RUNNER_TEMP/engine.zip" \
+            "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$file.zip"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/engine.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/engine.zip" -d "$RUNNER_TEMP/engine"
+          sudo install "$RUNNER_TEMP/engine/$file" /usr/local/bin/godot
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/mirasa/assets
+          key: assets-${{ hashFiles('foundation/assets/**') }}
+      - run: python foundation/assets/fetch.py
+      - name: Run
+        run: ${{ matrix.run }}
+
+  # One check to require on main, however the lists above change.
+  passed:
+    name: All checks
+    if: always()
+    needs: [app, engine]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: test "${{ needs.app.result }} ${{ needs.engine.result }}" = "success success"

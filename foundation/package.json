@@ -1,0 +1,10 @@
+{
+  "name": "mirasa-foundation-acceptance",
+  "private": true,
+  "type": "module",
+  "description": "Pinned browser driver of foundation/verify.py. It starts the installed Google Chrome.",
+  "engines": { "node": ">=22" },
+  "devDependencies": {
+    "playwright": "1.66.0"
+  }
+}

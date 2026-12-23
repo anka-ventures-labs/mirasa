@@ -1,0 +1,62 @@
+{
+  "@context": "https://schema.org",
+  "@type": "RealEstateListing",
+  "@id": "https://mirasa.atumplatform.com/p/zr3-1615",
+  "url": "https://mirasa.atumplatform.com/p/zr3-1615",
+  "name": "Cho thuê căn hộ 2PN Zurich 3 · 1615, Vinhomes Ocean Park",
+  "description": "Căn hộ 2 phòng ngủ, 2 phòng vệ sinh, 74,6 m² tại Zurich 3, Vinhomes Ocean Park, Gia Lâm, Hà Nội. Giá thuê 15.000.000 đ/tháng, đặt cọc 1 tháng, thanh toán trước 3 tháng. Chưa bao gồm thuế hay bất kỳ loại phí nào. Người thuê làm việc trực tiếp với ban quản lý tòa nhà.",
+  "inLanguage": "vi",
+  "datePosted": "2026-12-21",
+  "image": [
+    "https://mirasa-tours.atumplatform.com/tours/0194b8e0-1615-7000-8000-000000000001/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/og.jpg"
+  ],
+  "mainEntity": {
+    "@type": "Apartment",
+    "@id": "https://mirasa.atumplatform.com/p/zr3-1615#apartment",
+    "name": "Zurich 3 · 1615",
+    "numberOfBedrooms": 2,
+    "numberOfBathroomsTotal": 2,
+    "floorSize": {
+      "@type": "QuantitativeValue",
+      "value": 74.6,
+      "unitCode": "MTK"
+    },
+    "floorLevel": "16",
+    "address": {
+      "@type": "PostalAddress",
+      "streetAddress": "Zurich 3, Vinhomes Ocean Park",
+      "addressLocality": "Gia Lâm",
+      "addressRegion": "Hà Nội",
+      "addressCountry": "VN"
+    }
+  },
+  "offers": {
+    "@type": "Offer",
+    "itemOffered": {
+      "@id": "https://mirasa.atumplatform.com/p/zr3-1615#apartment"
+    },
+    "businessFunction": "http://purl.org/goodrelations/v1#LeaseOut",
+    "priceSpecification": [
+      {
+        "@type": "UnitPriceSpecification",
+        "name": "Monthly rent",
+        "price": 15000000,
+        "priceCurrency": "VND",
+        "unitCode": "MON",
+        "valueAddedTaxIncluded": false
+      },
+      {
+        "@type": "PriceSpecification",
+        "name": "Security deposit (1 month)",
+        "price": 15000000,
+        "priceCurrency": "VND"
+      },
+      {
+        "@type": "PriceSpecification",
+        "name": "Rent paid in advance (3 months)",
+        "price": 45000000,
+        "priceCurrency": "VND"
+      }
+    ]
+  }
+}

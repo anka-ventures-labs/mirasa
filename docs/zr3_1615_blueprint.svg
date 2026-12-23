@@ -1,0 +1,196 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1436 1475" width="1436" height="1475" preserveAspectRatio="xMidYMid meet" font-family="Helvetica, Arial, sans-serif" data-schema="mirasa.blueprint/1" data-origin-x="689.3" data-origin-z="909.3" data-units-per-metre="100">
+<title>Zurich 3 · 1615</title>
+<rect width="1436" height="1475" fill="#0f1622"/>
+<g class="grid" stroke="#18243a" stroke-width="2">
+<line x1="89.3" y1="0.0" x2="89.3" y2="1474.8"/>
+<line x1="189.3" y1="0.0" x2="189.3" y2="1474.8"/>
+<line x1="289.3" y1="0.0" x2="289.3" y2="1474.8"/>
+<line x1="389.3" y1="0.0" x2="389.3" y2="1474.8"/>
+<line x1="489.3" y1="0.0" x2="489.3" y2="1474.8"/>
+<line x1="589.3" y1="0.0" x2="589.3" y2="1474.8"/>
+<line x1="689.3" y1="0.0" x2="689.3" y2="1474.8"/>
+<line x1="789.3" y1="0.0" x2="789.3" y2="1474.8"/>
+<line x1="889.3" y1="0.0" x2="889.3" y2="1474.8"/>
+<line x1="989.3" y1="0.0" x2="989.3" y2="1474.8"/>
+<line x1="1089.3" y1="0.0" x2="1089.3" y2="1474.8"/>
+<line x1="1189.3" y1="0.0" x2="1189.3" y2="1474.8"/>
+<line x1="1289.3" y1="0.0" x2="1289.3" y2="1474.8"/>
+<line x1="1389.3" y1="0.0" x2="1389.3" y2="1474.8"/>
+<line x1="0.0" y1="9.3" x2="1436.1" y2="9.3"/>
+<line x1="0.0" y1="109.3" x2="1436.1" y2="109.3"/>
+<line x1="0.0" y1="209.3" x2="1436.1" y2="209.3"/>
+<line x1="0.0" y1="309.3" x2="1436.1" y2="309.3"/>
+<line x1="0.0" y1="409.3" x2="1436.1" y2="409.3"/>
+<line x1="0.0" y1="509.3" x2="1436.1" y2="509.3"/>
+<line x1="0.0" y1="609.3" x2="1436.1" y2="609.3"/>
+<line x1="0.0" y1="709.3" x2="1436.1" y2="709.3"/>
+<line x1="0.0" y1="809.3" x2="1436.1" y2="809.3"/>
+<line x1="0.0" y1="909.3" x2="1436.1" y2="909.3"/>
+<line x1="0.0" y1="1009.3" x2="1436.1" y2="1009.3"/>
+<line x1="0.0" y1="1109.3" x2="1436.1" y2="1109.3"/>
+<line x1="0.0" y1="1209.3" x2="1436.1" y2="1209.3"/>
+<line x1="0.0" y1="1309.3" x2="1436.1" y2="1309.3"/>
+<line x1="0.0" y1="1409.3" x2="1436.1" y2="1409.3"/>
+</g>
+<text x="60" y="78" font-size="38" font-weight="700" fill="#f0f5fc">MIRASA BLUEPRINT · Zurich 3 · 1615</text>
+<text x="60" y="118" font-size="22" fill="#92adce">Vinhomes Ocean Park, Gia Lâm, Hà Nội</text>
+<text x="60" y="150" font-size="22" fill="#92adce">Floor 16  |  Schema: mirasa.blueprint/1  |  Scale: 1 m grid</text>
+<polygon class="view-corridor" points="533.7,460.0 839.0,460.0 1007.7,190.0 365.0,190.0" fill="#16363e" stroke="#48c6b2" stroke-width="3"/>
+<text x="686.4" y="240.0" font-size="26" fill="#80e8d2" text-anchor="middle">Estimated OPEN VIEW ±32° · 48 m drop · first building ahead 165 m</text>
+<g class="room" data-room-id="balcony" data-name="Main Balcony" data-area-sqm="2.99" data-indoors="false">
+<rect x="533.7" y="460.0" width="305.3" height="97.9" fill="#1a3a42" stroke="#e0ecfa" stroke-width="9.0"/>
+</g>
+<g class="room" data-room-id="living" data-name="Living &amp; Dining" data-area-sqm="14.94" data-indoors="true">
+<rect x="533.7" y="557.9" width="305.3" height="489.6" fill="#203148" stroke="#e0ecfa" stroke-width="9.0"/>
+</g>
+<g class="room" data-room-id="common_wc" data-name="Shared" data-area-sqm="4.68" data-indoors="true">
+<rect x="240.0" y="926.5" width="172.8" height="270.7" fill="#2c3038" stroke="#e0ecfa" stroke-width="9.0"/>
+</g>
+<g class="room" data-room-id="foyer" data-name="Entry" data-area-sqm="3.97" data-indoors="true">
+<rect x="412.8" y="926.5" width="120.9" height="328.3" fill="#243646" stroke="#e0ecfa" stroke-width="9.0"/>
+</g>
+<g class="room" data-room-id="kitchen" data-name="Kitchen Galley" data-area-sqm="10.87" data-indoors="true">
+<rect x="533.7" y="1047.5" width="524.2" height="207.3" fill="#2a384a" stroke="#e0ecfa" stroke-width="9.0"/>
+</g>
+<g class="room" data-room-id="loggia" data-name="Utility" data-area-sqm="2.87" data-indoors="false">
+<rect x="1057.9" y="1047.5" width="138.2" height="207.3" fill="#1c343c" stroke="#e0ecfa" stroke-width="9.0"/>
+</g>
+<g class="room" data-room-id="master_bed" data-name="Master" data-area-sqm="15.02" data-indoors="true">
+<rect x="839.0" y="460.0" width="357.1" height="368.6" fill="#282e4a" stroke="#e0ecfa" stroke-width="9.0"/>
+<rect x="839.0" y="828.6" width="161.3" height="115.2" fill="#282e4a" stroke="#e0ecfa" stroke-width="9.0"/>
+<line x1="843.5" y1="828.6" x2="995.8" y2="828.6" stroke="#282e4a" stroke-width="12.0"/>
+</g>
+<g class="room" data-room-id="master_wc" data-name="Ensuite" data-area-sqm="5.56" data-indoors="true">
+<rect x="1000.3" y="828.6" width="195.8" height="132.5" fill="#382e38" stroke="#e0ecfa" stroke-width="9.0"/>
+<rect x="1000.3" y="961.1" width="149.7" height="86.4" fill="#382e38" stroke="#e0ecfa" stroke-width="9.0"/>
+<rect x="839.0" y="943.8" width="161.3" height="103.7" fill="#382e38" stroke="#e0ecfa" stroke-width="9.0"/>
+<line x1="1004.8" y1="961.1" x2="1145.5" y2="961.1" stroke="#382e38" stroke-width="12.0"/>
+<line x1="1000.3" y1="948.3" x2="1000.3" y2="956.6" stroke="#382e38" stroke-width="12.0"/>
+<line x1="1000.3" y1="965.6" x2="1000.3" y2="1043.0" stroke="#382e38" stroke-width="12.0"/>
+</g>
+<g class="room" data-room-id="bed2" data-name="Bedroom 2" data-area-sqm="13.70" data-indoors="true">
+<rect x="240.0" y="460.0" width="293.7" height="466.5" fill="#24324a" stroke="#e0ecfa" stroke-width="9.0"/>
+</g>
+<g class="fixtures">
+<g class="fixture" data-type="sofa" data-room="living"><rect x="540.7" y="594.8" width="80.6" height="206.2" fill="#364c68" stroke="#9cc0e4" stroke-width="3"/><text x="548.7" y="618.8" font-size="20" fill="#d7e8f8">Sofa</text></g>
+<g class="fixture" data-type="coffee_table" data-room="living"><rect x="639.7" y="644.3" width="54.2" height="112.9" fill="#364c68" stroke="#9cc0e4" stroke-width="3"/><text x="647.7" y="668.3" font-size="20" fill="#d7e8f8">Tea</text></g>
+<g class="fixture" data-type="tv" data-room="living"><rect x="822.9" y="628.2" width="10.3" height="144.0" fill="#364c68" stroke="#9cc0e4" stroke-width="3"/><text x="830.9" y="652.2" font-size="20" fill="#d7e8f8">TV</text></g>
+<g class="fixture" data-type="dining_set" data-room="living"><rect x="711.1" y="938.0" width="119.8" height="98.0" fill="#364c68" stroke="#9cc0e4" stroke-width="3"/><text x="719.1" y="962.0" font-size="20" fill="#d7e8f8">Dining</text></g>
+<g class="fixture" data-type="console" data-room="foyer"><rect x="418.5" y="1047.5" width="40.4" height="102.5" fill="#364c68" stroke="#9cc0e4" stroke-width="3"/><text x="426.5" y="1071.5" font-size="20" fill="#d7e8f8">Console</text></g>
+<g class="fixture" data-type="fridge" data-room="kitchen"><rect x="617.8" y="1176.5" width="83.0" height="73.7" fill="#364c68" stroke="#9cc0e4" stroke-width="3"/><text x="625.8" y="1200.5" font-size="20" fill="#d7e8f8">Fridge</text></g>
+<g class="fixture" data-type="kitchen_run" data-room="kitchen"><rect x="706.5" y="1185.7" width="338.7" height="64.5" fill="#364c68" stroke="#9cc0e4" stroke-width="3"/><text x="714.5" y="1209.7" font-size="20" fill="#d7e8f8">Sink -&gt; Hob</text></g>
+<g class="fixture" data-type="washer" data-room="loggia"><rect x="1091.3" y="1185.7" width="65.6" height="62.2" fill="#364c68" stroke="#9cc0e4" stroke-width="3"/><text x="1099.3" y="1209.7" font-size="20" fill="#d7e8f8">Wash</text></g>
+<g class="fixture" data-type="bed" data-room="master_bed"><rect x="985.3" y="522.2" width="205.0" height="182.0" fill="#364c68" stroke="#9cc0e4" stroke-width="3"/><text x="993.3" y="546.2" font-size="20" fill="#d7e8f8">Master Bed</text></g>
+<g class="fixture" data-type="wardrobe" data-room="master_bed"><rect x="1003.7" y="765.3" width="178.6" height="57.6" fill="#364c68" stroke="#9cc0e4" stroke-width="3"/><text x="1011.7" y="789.3" font-size="20" fill="#d7e8f8">Wardrobe</text></g>
+<g class="fixture" data-type="vanity" data-room="master_bed"><rect x="1131.6" y="714.6" width="58.7" height="49.5" fill="#364c68" stroke="#9cc0e4" stroke-width="3"/><text x="1139.6" y="738.6" font-size="20" fill="#d7e8f8">Desk</text></g>
+<g class="fixture" data-type="vanity_mirror" data-room="master_wc"><rect x="1142.0" y="834.4" width="48.3" height="122.1" fill="#364c68" stroke="#9cc0e4" stroke-width="3"/><text x="1150.0" y="858.4" font-size="20" fill="#d7e8f8">Sink</text></g>
+<g class="fixture" data-type="toilet" data-room="master_wc"><rect x="1077.4" y="979.5" width="66.9" height="47.2" fill="#364c68" stroke="#9cc0e4" stroke-width="3"/><text x="1085.4" y="1003.5" font-size="20" fill="#d7e8f8">WC</text></g>
+<g class="fixture" data-type="rain_shower" data-room="master_wc"><rect x="845.9" y="951.9" width="154.4" height="88.7" fill="#364c68" stroke="#9cc0e4" stroke-width="3"/><text x="853.9" y="975.9" font-size="20" fill="#d7e8f8">Shower</text></g>
+<g class="fixture" data-type="bed" data-room="bed2"><rect x="245.8" y="519.9" width="200.4" height="176.2" fill="#364c68" stroke="#9cc0e4" stroke-width="3"/><text x="253.8" y="543.9" font-size="20" fill="#d7e8f8">Bed 2</text></g>
+<g class="fixture" data-type="wardrobe" data-room="bed2"><rect x="248.1" y="860.9" width="172.8" height="59.9" fill="#364c68" stroke="#9cc0e4" stroke-width="3"/><text x="256.1" y="884.9" font-size="20" fill="#d7e8f8">Wardrobe</text></g>
+<g class="fixture" data-type="vanity" data-room="bed2"><rect x="245.8" y="719.2" width="52.9" height="110.6" fill="#364c68" stroke="#9cc0e4" stroke-width="3"/><text x="253.8" y="743.2" font-size="20" fill="#d7e8f8">Desk</text></g>
+<g class="fixture" data-type="vanity_mirror" data-room="common_wc"><rect x="245.8" y="932.3" width="47.2" height="73.7" fill="#364c68" stroke="#9cc0e4" stroke-width="3"/><text x="253.8" y="956.3" font-size="20" fill="#d7e8f8">Sink</text></g>
+<g class="fixture" data-type="toilet" data-room="common_wc"><rect x="245.8" y="1027.9" width="66.8" height="47.2" fill="#364c68" stroke="#9cc0e4" stroke-width="3"/><text x="253.8" y="1051.9" font-size="20" fill="#d7e8f8">WC</text></g>
+<g class="fixture" data-type="rain_shower" data-room="common_wc"><rect x="245.8" y="1103.9" width="161.2" height="87.6" fill="#364c68" stroke="#9cc0e4" stroke-width="3"/><text x="253.8" y="1127.9" font-size="20" fill="#d7e8f8">Shower</text></g>
+</g>
+<g class="openings" stroke-linecap="butt">
+<g class="opening" data-opening-id="balcony_rail" data-kind="balcony_rail" data-from="balcony" data-to="exterior">
+<line x1="537.2" y1="460.0" x2="835.5" y2="460.0" stroke="#7ee6be" stroke-width="14.0"/>
+</g>
+<g class="opening" data-opening-id="balcony_slider" data-kind="sliding_balcony" data-from="living" data-to="balcony">
+<line x1="553.3" y1="557.9" x2="819.4" y2="557.9" stroke="#5ed6f2" stroke-width="14.0"/>
+</g>
+<g class="opening" data-opening-id="master_window" data-kind="window" data-from="master_bed" data-to="exterior">
+<line x1="908.1" y1="460.0" x2="1127.0" y2="460.0" stroke="#5ed6f2" stroke-width="14.0"/>
+</g>
+<g class="opening" data-opening-id="bed2_window" data-kind="window" data-from="bed2" data-to="exterior">
+<line x1="281.5" y1="460.0" x2="493.4" y2="460.0" stroke="#5ed6f2" stroke-width="14.0"/>
+</g>
+<g class="opening" data-opening-id="loggia_louvers" data-kind="louver" data-from="loggia" data-to="exterior">
+<line x1="1196.1" y1="1055.5" x2="1196.1" y2="1246.8" stroke="#5ed6f2" stroke-width="14.0"/>
+</g>
+<g class="opening" data-opening-id="main_entry" data-kind="door" data-from="foyer" data-to="exterior">
+<line x1="431.2" y1="1254.8" x2="528.0" y2="1254.8" stroke="#0f1622" stroke-width="14.0"/>
+<line x1="431.2" y1="1254.8" x2="528.0" y2="1254.8" stroke="#f2ba56" stroke-width="5"/>
+<line x1="431.2" y1="1254.8" x2="431.2" y2="1158.038" stroke="#f2ba56" stroke-width="4"/>
+<path d="M 431.2 1158.0 A 96.8 96.8 0 0 0 528.0 1254.8" fill="none" stroke="#f2ba56" stroke-width="2" stroke-dasharray="8 8"/>
+</g>
+<g class="opening" data-opening-id="foyer_common_wc" data-kind="door" data-from="foyer" data-to="common_wc">
+<line x1="412.8" y1="950.7" x2="412.8" y2="1030.2" stroke="#0f1622" stroke-width="14.0"/>
+<line x1="412.8" y1="950.7" x2="412.8" y2="1030.2" stroke="#f2ba56" stroke-width="5"/>
+<line x1="412.8" y1="950.7" x2="333.317" y2="950.7" stroke="#f2ba56" stroke-width="4"/>
+<path d="M 333.3 950.7 A 79.5 79.5 0 0 1 412.8 1030.2" fill="none" stroke="#f2ba56" stroke-width="2" stroke-dasharray="8 8"/>
+</g>
+<g class="opening" data-opening-id="foyer_living" data-kind="arch" data-from="foyer" data-to="living">
+<line x1="533.7" y1="926.5" x2="533.7" y2="1047.5" stroke="#223448" stroke-width="14.0"/>
+<line x1="533.7" y1="926.5" x2="533.7" y2="1047.5" stroke="#6ea5d7" stroke-width="4" stroke-dasharray="14 10"/>
+</g>
+<g class="opening" data-opening-id="foyer_kitchen" data-kind="arch" data-from="foyer" data-to="kitchen">
+<line x1="533.7" y1="1047.5" x2="533.7" y2="1254.8" stroke="#223448" stroke-width="14.0"/>
+<line x1="533.7" y1="1047.5" x2="533.7" y2="1254.8" stroke="#6ea5d7" stroke-width="4" stroke-dasharray="14 10"/>
+</g>
+<g class="opening" data-opening-id="living_kitchen" data-kind="arch" data-from="living" data-to="kitchen">
+<line x1="533.7" y1="1047.5" x2="839.0" y2="1047.5" stroke="#223448" stroke-width="14.0"/>
+<line x1="533.7" y1="1047.5" x2="839.0" y2="1047.5" stroke="#6ea5d7" stroke-width="4" stroke-dasharray="14 10"/>
+</g>
+<g class="opening" data-opening-id="kitchen_loggia" data-kind="door" data-from="kitchen" data-to="loggia">
+<line x1="1057.9" y1="1061.3" x2="1057.9" y2="1148.9" stroke="#0f1622" stroke-width="14.0"/>
+<line x1="1057.9" y1="1061.3" x2="1057.9" y2="1148.9" stroke="#f2ba56" stroke-width="5"/>
+<line x1="1057.9" y1="1061.3" x2="1145.4460000000001" y2="1061.3" stroke="#f2ba56" stroke-width="4"/>
+<path d="M 1145.4 1061.3 A 87.5 87.5 0 0 0 1057.9 1148.9" fill="none" stroke="#f2ba56" stroke-width="2" stroke-dasharray="8 8"/>
+</g>
+<g class="opening" data-opening-id="living_master" data-kind="door" data-from="living" data-to="master_bed">
+<line x1="839.0" y1="845.9" x2="839.0" y2="931.1" stroke="#0f1622" stroke-width="14.0"/>
+<line x1="839.0" y1="845.9" x2="839.0" y2="931.1" stroke="#f2ba56" stroke-width="5"/>
+<line x1="839.0" y1="931.1" x2="924.2429999999999" y2="931.1" stroke="#f2ba56" stroke-width="4"/>
+<path d="M 924.2 931.1 A 85.2 85.2 0 0 1 839.0 845.9" fill="none" stroke="#f2ba56" stroke-width="2" stroke-dasharray="8 8"/>
+</g>
+<g class="opening" data-opening-id="master_to_wc" data-kind="door" data-from="master_bed" data-to="master_wc">
+<line x1="1000.3" y1="848.2" x2="1000.3" y2="928.8" stroke="#0f1622" stroke-width="14.0"/>
+<line x1="1000.3" y1="848.2" x2="1000.3" y2="928.8" stroke="#f2ba56" stroke-width="5"/>
+<line x1="1000.3" y1="848.2" x2="1080.935" y2="848.2" stroke="#f2ba56" stroke-width="4"/>
+<path d="M 1080.9 848.2 A 80.6 80.6 0 0 0 1000.3 928.8" fill="none" stroke="#f2ba56" stroke-width="2" stroke-dasharray="8 8"/>
+</g>
+<g class="opening" data-opening-id="living_bed2" data-kind="door" data-from="living" data-to="bed2">
+<line x1="533.7" y1="830.9" x2="533.7" y2="913.9" stroke="#0f1622" stroke-width="14.0"/>
+<line x1="533.7" y1="830.9" x2="533.7" y2="913.9" stroke="#f2ba56" stroke-width="5"/>
+<line x1="533.7" y1="913.9" x2="450.7610000000001" y2="913.9" stroke="#f2ba56" stroke-width="4"/>
+<path d="M 450.8 913.9 A 82.9 82.9 0 0 0 533.7 830.9" fill="none" stroke="#f2ba56" stroke-width="2" stroke-dasharray="8 8"/>
+</g>
+</g>
+<g class="labels" text-anchor="middle">
+<rect x="575.4" y="471.0" width="222" height="76" rx="10" fill="#0e1521" stroke="#5a7a9e" stroke-width="2"/>
+<text x="686.4" y="503.0" font-size="28" font-weight="700" fill="#f8faff">Main Balcony</text>
+<text x="686.4" y="535.0" font-size="22" fill="#90b8e2">3.0 m²</text>
+<rect x="543.9" y="769.9" width="270" height="76" rx="10" fill="#0e1521" stroke="#5a7a9e" stroke-width="2"/>
+<text x="678.9" y="801.9" font-size="28" font-weight="700" fill="#f8faff">Living &amp; Dining</text>
+<text x="678.9" y="833.9" font-size="22" fill="#90b8e2">14.9 m²</text>
+<rect x="299.1" y="1023.3" width="126" height="76" rx="10" fill="#0e1521" stroke="#5a7a9e" stroke-width="2"/>
+<text x="362.1" y="1055.3" font-size="28" font-weight="700" fill="#f8faff">Shared</text>
+<text x="362.1" y="1087.3" font-size="22" fill="#90b8e2">4.7 m²</text>
+<rect x="415.7" y="934.6" width="114" height="76" rx="10" fill="#0e1521" stroke="#5a7a9e" stroke-width="2"/>
+<text x="472.7" y="966.6" font-size="28" font-weight="700" fill="#f8faff">Entry</text>
+<text x="472.7" y="998.6" font-size="22" fill="#90b8e2">4.0 m²</text>
+<rect x="648.6" y="1063.6" width="254" height="76" rx="10" fill="#0e1521" stroke="#5a7a9e" stroke-width="2"/>
+<text x="775.6" y="1095.6" font-size="28" font-weight="700" fill="#f8faff">Kitchen Galley</text>
+<text x="775.6" y="1127.6" font-size="22" fill="#90b8e2">10.9 m²</text>
+<rect x="1056.0" y="1055.6" width="142" height="76" rx="10" fill="#0e1521" stroke="#5a7a9e" stroke-width="2"/>
+<text x="1127.0" y="1087.6" font-size="28" font-weight="700" fill="#f8faff">Utility</text>
+<text x="1127.0" y="1119.6" font-size="22" fill="#90b8e2">2.9 m²</text>
+<rect x="853.3" y="606.3" width="128" height="76" rx="10" fill="#0e1521" stroke="#5a7a9e" stroke-width="2"/>
+<text x="917.3" y="638.3" font-size="28" font-weight="700" fill="#f8faff">Master</text>
+<text x="917.3" y="670.3" font-size="22" fill="#90b8e2">15.0 m²</text>
+<rect x="992.6" y="893.1" width="142" height="76" rx="10" fill="#0e1521" stroke="#5a7a9e" stroke-width="2"/>
+<text x="1063.6" y="925.1" font-size="28" font-weight="700" fill="#f8faff">Ensuite</text>
+<text x="1063.6" y="957.1" font-size="22" fill="#90b8e2">5.6 m²</text>
+<rect x="385.7" y="739.9" width="174" height="76" rx="10" fill="#0e1521" stroke="#5a7a9e" stroke-width="2"/>
+<text x="472.7" y="771.9" font-size="28" font-weight="700" fill="#f8faff">Bedroom 2</text>
+<text x="472.7" y="803.9" font-size="22" fill="#90b8e2">13.7 m²</text>
+</g>
+<g class="legend" font-size="24" fill="#c3d4e6">
+<rect x="60" y="1385" width="34" height="22" fill="#f2ba56"/><text x="108" y="1405">Doorway (with swing)</text>
+<rect x="430" y="1385" width="34" height="22" fill="#6ea5d7"/><text x="478" y="1405">Open passage / arch</text>
+<rect x="787" y="1385" width="34" height="22" fill="#5ed6f2"/><text x="835" y="1405">Window / glass / louvers</text>
+<rect x="1209" y="1385" width="34" height="22" fill="#7ee6be"/><text x="1257" y="1405">Balcony rail</text>
+</g>
+</svg>

@@ -1,0 +1,391 @@
+"""Vanities, basins, showers and toilets, with their planar mirrors.
+
+Each handed part has its own side parameter. Moving a drain never moves the handset, the
+door or the mirror.
+"""
+
+from math import pi, sin
+
+import numpy as np
+
+from .kitchen import bowl, tap
+from .registry import archetype, flag, num, pick, side, sign, whole
+
+# Width and depth of a shower whose size is not given.
+SHOWER = (1, 0.785)
+
+
+def stretch(s):
+    """How far this fixture is scaled along its width and its depth.
+
+    Boxes and shelves may stretch with the footprint. Pipes, round mirrors and handles
+    may not: draw those in a frame scaled by the inverse.
+    """
+    return (float(np.linalg.norm(s.T[:, i])) for i in (0, 2))
+
+
+def looking_glass(s, x, y, z, w, h, oval=False):
+    """Declare the live panel just in front of a mirror's glass, facing local +Z."""
+    at = s.world_point(x, y, z)
+    facing = s.T @ [0, 0, 1]
+    yaw = np.degrees(np.arctan2(facing[0], facing[2]))
+    panel = dict(
+        pos=at,
+        yaw=round(float(yaw), 6),
+        width=w * float(np.linalg.norm(s.T[:, 0])),
+        height=h * float(np.linalg.norm(s.T[:, 1])),
+        room=s.spec.get("_room", ""),
+    )
+    if oval:
+        panel["oval"] = True
+    if s.owner:
+        panel["owner"] = s.owner
+    s.spec["mirrors"].append(panel)
+
+
+@archetype(
+    "vanity",
+    "Bath",
+    "fixture",
+    styles=dict(desk_round_led={}, wall_hung=dict(mirror=0.6)),
+    params=dict(
+        pedestal_side=side("right", "End with the panel leg."),
+        mirror=num(0.476, 0.3, 0.9, "Mirror diameter."),
+        drawers=whole(1, 1, 3, "Drawer fronts side by side."),
+        corner=num(0.09, 0, 0.2, "Radius of a desk's two front corners."),
+    ),
+    slots=dict(
+        top="joinery.dark",
+        drawer="joinery.white",
+        leg="joinery.deep",
+        ring="metal.brass",
+    ),
+    nominal=(1.11, 0.55, 0, 0.275),
+    supports=dict(top=(0, 0.8455, 0.27)),
+    handed=dict(
+        pedestal=lambda p: sign(p["pedestal_side"])
+        if p["style"] == "desk_round_led"
+        else 0
+    ),
+)
+def vanity(s, p):
+    """Dressing shelf with a drawer and a round mirror in a lit ring."""
+    kx, kz = stretch(s)
+    r = p["corner"] if p["style"] == "desk_round_led" else 0
+    r = min(r, 0.4 * kx, 0.4 * kz)
+    if r:
+        # Drawn in metres, so the corner stays round however the desk is proportioned.
+        with s.frame(scale=(1 / kx, 1, 1 / kz)):
+            s.prism("joinery.dark", 0, 0.761, 0.27 * kz, 1.114 * kx, 0.169, 0.534 * kz, (r, r, 0, 0))
+    else:
+        s.box("joinery.dark", 0, 0.761, 0.27, 1.114, 0.169, 0.534, 0.026, 2)
+    # Drawer fronts stop where the corners start to turn.
+    b = 0.557 - max(r / kx + 0.012, 0.0495)
+    n = p["drawers"]
+    for i in range(n):
+        x = b * ((2 * i + 1) / n - 1)
+        s.box("joinery.white", x, 0.743, 0.541, 2 * b / n - 0.004 * (n > 1), 0.117, 0.016, 0.004)
+    if p["style"] == "desk_round_led":
+        with s.feature("pedestal"):
+            s.box(
+                "joinery.deep",
+                sign(p["pedestal_side"]) * 0.395,
+                0.352,
+                0.244,
+                0.057,
+                0.69,
+                0.428,
+            )
+    # The mirror stays round, and stays on its desk, however narrow the desk is.
+    r = min(p["mirror"], 1.05 * kx) / 2
+    y = 0.928 + r
+    with s.frame(scale=(1 / kx, 1, 1 / kz)):
+        with s.frame(0, y, 0.072, pitch=pi / 2):
+            s.disc("mirror", 0, 0, 0, r, 0.021, 48)
+            s.ring("light", 0, 0.025, 0, r, 0.009, 1, 64)
+            s.ring("metal.brass", 0, 0.02, 0, r + 0.009, 0.006, 1, 64)
+        # The glass face stands at z = 0.093, inside the lit ring.
+        looking_glass(s, 0, y, 0.096, 2 * r - 0.018, 2 * r - 0.018, oval=True)
+
+
+@archetype(
+    "basin_mirror",
+    "Bath",
+    "fixture",
+    styles=dict(slab={}, framed={}, led_round={}, semi_recessed={}),
+    params=dict(
+        basin_offset=num(
+            0, -0.3, 0.3, "Bowl and tap from the middle. Positive is right."
+        ),
+        mirror_width=num(1.09, 0.4, 1.4),
+        mirror_height=num(0.917, 0.4, 1.3),
+    ),
+    slots=dict(
+        counter="stone.counter",
+        bowl="ceramic.white",
+        tap="metal.chrome",
+        frame="metal.black",
+    ),
+    nominal=(1.11, 0.574, 0, 0.287),
+    supports=dict(top=(0, 0.8365, 0.268)),
+    handed=dict(basin=lambda p: int(np.sign(p["basin_offset"]))),
+    inventory=lambda p: {"basin": 1},
+)
+def basin_mirror(s, p):
+    """Stone washstand with a bowl, tap and a wall mirror."""
+    x, w, h = p["basin_offset"], p["mirror_width"], p["mirror_height"]
+    if p["style"] == "semi_recessed":
+        round_basin(s, x)
+    else:
+        s.box("stone.counter", 0, 0.748, 0.268, 1.11, 0.177, 0.525, 0.009)
+    with s.feature("basin"):
+        if p["style"] == "semi_recessed":
+            with s.frame(x, 0.8365, 0.1):
+                tap(s, dict(height=0.2))
+        else:
+            bowl(s, "basin", x, 0.944, 0.371, 0.501, 0.384, "ceramic.white", 0.11)
+            with s.frame(x, 0.82, 0.109):
+                tap(s, dict(height=0.256))
+    y = 1.1085 + h / 2
+    if p["style"] == "led_round":
+        r = min(w, h) / 2
+        with s.frame(0, y, 0.012, pitch=pi / 2):
+            s.disc("mirror", 0, 0, 0, r, 0.021, 64)
+            s.ring("light", 0, 0.02, 0, r, 0.009, 1, 72)
+        looking_glass(s, 0, y, 0.036, 2 * r - 0.018, 2 * r - 0.018, oval=True)
+    else:
+        s.box("mirror", 0, y, 0.02, w, h, 0.028, 0.006)
+        if p["style"] == "framed":
+            for e in (-1, 1):
+                s.box(
+                    "metal.black", e * w / 2, y, 0.024, 0.02, h + 0.02, 0.044, 0.004
+                )
+                s.box("metal.black", 0, y + e * h / 2, 0.024, w, 0.02, 0.044, 0.004)
+        # The slab's front face is at z = 0.034.
+        looking_glass(s, 0, y, 0.047, w, h)
+    s.rod("metal.chrome", [0, 0.452, 0.27], [0, 0.7, 0.27], 0.02)
+
+
+def round_basin(s, x):
+    """A deep stone shelf with a round bowl that stands proud of its top and its front."""
+    kx, kz = stretch(s)
+    s.box("stone.counter", 0, 0.73, 0.225, 1.11, 0.213, 0.45, 0.006)
+    s.box("stone.counter", 0, 0.93, 0.012, 1.11, 0.187, 0.024, 0.003)
+    # The bowl stays round however the shelf is proportioned.
+    with s.feature("basin"), s.frame(x, 0, 0.574 - 0.215 / kz, scale=(1 / kx, 1, 1 / kz)):
+        # One closed body: the round underside hangs in front of the shelf, the hollow stays above it.
+        s.vessel("basin", "ceramic.white", 0, 0.7, 0,
+                 [(0.07, 0), (0.135, 0.018), (0.18, 0.062), (0.2, 0.125), (0.213, 0.2215)],
+                 inner=[(0.202, 0.2215), (0.19, 0.18), (0.155, 0.152), (0, 0.145)], wall=0.011, k=56)  # fmt: skip
+        s.disc("metal.chrome", 0, 0.8465, 0, 0.026, 0.003)
+
+
+@archetype(
+    "toilet",
+    "Bath",
+    "fixture",
+    styles=dict(close_coupled={}, wall_hung={}),
+    params=dict(
+        controls=pick(
+            "right", "none", "left", "right", note="Washlet panel. Facing the front."
+        )
+    ),
+    slots=dict(
+        body="ceramic.white",
+        button="metal.chrome",
+        panel="joinery.white",
+        keys="metal.steel",
+    ),
+    nominal=(0.46, 0.722, 0, 0.361),
+    handed=dict(
+        controls=lambda p: 0 if p["controls"] == "none" else sign(p["controls"])
+    ),
+    inventory=lambda p: {"toilet bowl": 1},
+)
+def toilet(s, p):
+    """Toilet with a real bowl under its lid and an optional washlet panel."""
+    m = "ceramic.white"
+    if p["style"] == "close_coupled":
+        s.box(m, 0, 0.398, 0.121, 0.404, 0.792, 0.213, 0.071, 3)
+        s.box(m, 0, 0.23, 0.233, 0.256, 0.452, 0.311, 0.089, 4)
+        s.box(m, 0, 0.803, 0.107, 0.41, 0.04, 0.194, 0.019, 3)
+        s.disc("metal.chrome", 0, 0.824, 0.119, 0.032, 0.005)
+        outer = [
+            (0.128, 0),
+            (0.134, 0.017),
+            (0.117, 0.174),
+            (0.173, 0.29),
+            (0.199, 0.372),
+            (0.198, 0.418),
+        ]
+        base = 0
+    else:
+        s.box(m, 0, 0.31, 0.12, 0.34, 0.24, 0.24, 0.05, 3)
+        s.box("metal.chrome", 0, 1.02, 0.009, 0.24, 0.16, 0.016, 0.004)
+        outer = [(0.1, 0), (0.15, 0.07), (0.185, 0.17), (0.198, 0.248)]
+        base = 0.17
+    s.vessel(
+        "toilet bowl",
+        m,
+        0,
+        base,
+        0.417,
+        outer,
+        ratio=1.464,
+        inner=[(0.163, 0.421 - base), (0.138, 0.323 - base), (0, 0.249 - base)],
+        clear=False,
+        k=48,
+    )
+    s.disc(m, 0, 0.429, 0.422, 0.193, 0.041, 48, 1.43)
+    if p["controls"] != "none":
+        e = sign(p["controls"])
+        with s.feature("controls"):
+            s.box("joinery.white", e * 0.212, 0.424, 0.319, 0.108, 0.048, 0.235, 0.023)
+            for i in range(5):
+                s.disc(
+                    "metal.steel",
+                    e * 0.228,
+                    0.449,
+                    0.245 + 0.032 * i,
+                    0.009,
+                    0.003,
+                    10,
+                )
+
+
+@archetype(
+    "shower",
+    "Bath",
+    "fixture",
+    styles=dict(glass_corner={}, recessed={}, walk_in={}),
+    params=dict(
+        drain_side=side("right", "Floor drain."),
+        handset_side=side(
+            "right", "Hand shower and its hose, from the riser. Facing the riser's wall:"
+        ),
+        door_side=side("left", "Edge with the pull handle, or the open end of a walk-in."),
+        riser=pick(
+            "back",
+            "back",
+            "left",
+            "right",
+            note="Wall with the riser. On an end wall the handset row names that end.",
+        ),
+        kerb=flag(False, "A raised stone kerb under the glass."),
+        curtain=num(0, 0, 0.9, "Share of the front that a cloth curtain covers, from the end without the door."),
+    ),
+    slots=dict(
+        metal="metal.chrome",
+        head="metal.graphite",
+        drain="metal.steel",
+        slots="metal.black",
+        kerb="ceramic.white",
+        curtain="textile.curtain",
+    ),
+    nominal=(*SHOWER, 0, SHOWER[1] / 2),
+    handed=dict(
+        drain=lambda p: sign(p["drain_side"]),
+        handset=lambda p: sign(p["handset_side" if p["riser"] == "back" else "riser"]),
+        door=lambda p: sign(p["door_side"]),
+    ),
+)
+def shower(s, p):
+    """Rain shower behind glass, with a separate drain, handset and door side."""
+    m = "metal.chrome"
+    kx, kz = stretch(s)
+    # Half the width and the whole depth in metres. Nothing below is stretched.
+    e, deep = SHOWER[0] * kx / 2, SHOWER[1] * kz
+    d = sign(p["door_side"])
+    with s.frame(scale=(1 / kx, 1, 1 / kz)):
+        if p["style"] == "glass_corner":
+            s.box("glass", e - 0.005, 1.116, deep / 2, 0.01, 2.214, deep)
+        if p["kerb"]:
+            s.box("ceramic.white", 0, 0.025, deep, 2 * e, 0.05, 0.05, 0.004)
+        if p["style"] == "walk_in":
+            # One fixed pane, open on the door side.
+            edge, wall = d * e * 0.2, -d * e
+            s.box("glass", (edge + wall) / 2, 1.05, deep, abs(edge - wall), 2.1, 0.01)
+            with s.feature("door"):
+                s.box(m, edge, 1.05, deep, 0.014, 2.1, 0.018, 0.003)
+            for y in (0.3, 1.86):
+                s.box(m, wall + d * 0.02, y, deep, 0.04, 0.05, 0.026, 0.004)
+            s.rod(m, [edge - d * 0.05, 2.08, deep], [edge - d * 0.05, 2.08, 0.01], 0.008)
+        else:
+            s.box("glass", 0, 1.116, deep, 2 * e, 2.214, 0.01)
+            for y in (0.398, 1.777):
+                s.box(m, -d * (e - 0.045), y, deep + 0.008, 0.081, 0.084, 0.034, 0.007)
+            with s.feature("door"):
+                x = d * (e - 0.245)
+                s.tube(
+                    m,
+                    [
+                        [x, 1.26, deep - 0.005],
+                        [x, 1.26, deep + 0.071],
+                        [x, 1.246, deep + 0.088],
+                        [x, 0.917, deep + 0.088],
+                        [x, 0.904, deep + 0.07],
+                        [x, 0.904, deep - 0.005],
+                    ],
+                    0.012,
+                )
+        if p["curtain"]:
+            wide, z = 2 * e * p["curtain"], deep + 0.05
+            s.rod("metal.steel", [-e, 2.12, z], [e, 2.12, z], 0.011)
+            u, v = np.meshgrid(np.linspace(0, 1, 61), [0.0, 1.0])
+            sheet = np.stack([-d * (e - 0.02 - wide * u), 0.22 + 1.89 * v, z + 0.018 * np.sin(38 * u) * (1.1 - 0.5 * v)], -1)
+            uv = np.stack([wide * u, 1.89 * (1 - v)], -1)
+            for turned in (sheet, sheet[:, ::-1]):
+                s.patch("textile.curtain", turned, uv=uv if turned is sheet else uv[:, ::-1])
+        # The riser stands on the back wall or half way along an end wall.
+        turn = {"back": 0, "left": 1, "right": -1}[p["riser"]]
+        with s.frame(-turn * e, 0, deep / 2 if turn else 0, yaw=turn * pi / 2):
+            riser(s, sign(p["handset_side"]))
+        with s.feature("drain"):
+            x = sign(p["drain_side"]) * (e - 0.201)
+            s.box("metal.steel", x, 0.006, 0.218, 0.141, 0.011, 0.14)
+            for i in range(7):
+                s.box(
+                    "metal.black", x - 0.049 + i * 0.016, 0.012, 0.218, 0.006, 0.002, 0.091
+                )
+
+
+def riser(s, e):
+    """Pipe, rain head, mixer and hand shower on the wall at z = 0."""
+    m = "metal.chrome"
+    s.interaction(
+        "shower",
+        (0, 1.25, 0.35),
+        start=s.world_point(0, 2.222, 0.406),
+        end=s.world_point(0, 0.015, 0.406),
+    )
+    s.tube(
+        m,
+        [
+            [0, 0.967, 0.099],
+            [0, 2.242, 0.099],
+            [0, 2.278, 0.11],
+            [0, 2.296, 0.148],
+            [0, 2.296, 0.392],
+            [0, 2.265, 0.406],
+        ],
+        0.014,
+    )
+    s.disc(m, 0, 2.237, 0.406, 0.142, 0.024, 36)
+    for r in [0.04, 0.08, 0.12]:
+        s.ring("metal.graphite", 0, 2.236, 0.406, r, 0.002)
+    s.rod(m, [-0.096, 0.967, 0.127], [0.096, 0.967, 0.127], 0.037)
+    with s.feature("handset"):
+        s.rod(m, [e * 0.091, 1.545, 0.12], [e * 0.18, 1.854, 0.198], 0.017)
+        s.ball(m, e * 0.18, 1.854, 0.198, 0.057, 0.068, 0.022)
+        s.tube(
+            m,
+            [
+                [
+                    e * (0.045 + 0.075 * sin(a)),
+                    1.547 - 1.139 * sin(a * 0.68),
+                    0.157 + 0.026 * sin(a * 3),
+                ]
+                for a in np.linspace(0, 3.84, 48)
+            ],
+            0.008,
+        )

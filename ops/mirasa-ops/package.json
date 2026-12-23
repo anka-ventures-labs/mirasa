@@ -1,0 +1,16 @@
+{
+  "name": "mirasa-ops",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Mirasa operator CLI for media sanitization, export verification, and scoped pilot publishing.",
+  "bin": {
+    "mirasa-ops": "./bin/mirasa-ops.mjs"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

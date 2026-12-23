@@ -1,0 +1,59 @@
+{
+  "schema": "mirasa.photos/2",
+  "site": "home-c7df42ec5af94f26",
+  "photos": [
+    {
+      "file": "Phòng khách.jpg",
+      "label": {"vi": "Phòng khách", "en": "Living room"},
+      "view": "living_dining"
+    },
+    {
+      "file": "View phòng khách.jpg",
+      "label": {"vi": "Nhìn từ ban công", "en": "Balcony view"},
+      "view": "balcony"
+    },
+    {"file": "Khu bếp.jpg", "label": {"vi": "Bếp", "en": "Kitchen"}, "view": "kitchen"},
+    {
+      "file": "Khu bếp (view từ trong ra).jpg",
+      "label": {"vi": "Bếp nhìn ra lối vào", "en": "Kitchen toward entry"},
+      "view": "galley"
+    },
+    {
+      "file": "Ngủ Master.jpg",
+      "label": {"vi": "Phòng ngủ chính", "en": "Master bedroom"},
+      "view": "master"
+    },
+    {
+      "file": "Đệm PN Master.jpg",
+      "label": {"vi": "Giường phòng ngủ chính", "en": "Master bed"},
+      "view": "master"
+    },
+    {
+      "file": "Master WC_.jpg",
+      "label": {"vi": "WC phòng chính", "en": "Ensuite"},
+      "view": "ensuite",
+      "hide": [[0.187, 0.412, 0.262, 0.4705]]
+    },
+    {
+      "file": "Master WC (tắm).jpg",
+      "label": {"vi": "Vòi sen phòng chính", "en": "Ensuite shower"},
+      "view": "shower"
+    },
+    {"file": "Ngủ 2.jpg", "label": {"vi": "Phòng ngủ 2", "en": "Bedroom 2"}, "view": "bedroom"},
+    {
+      "file": "Tủ QA phòng ngủ 2.jpg",
+      "label": {"vi": "Tủ áo phòng ngủ 2", "en": "Bedroom 2 wardrobe"},
+      "view": "wardrobe"
+    },
+    {
+      "file": "Đệm PN2.jpg",
+      "label": {"vi": "Giường phòng ngủ 2", "en": "Bedroom 2 bed"},
+      "view": "bedroom"
+    },
+    {
+      "file": "Tủ console.jpg",
+      "label": {"vi": "Bàn ở lối vào", "en": "Entry console"},
+      "view": "console"
+    }
+  ]
+}

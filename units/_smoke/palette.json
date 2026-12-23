@@ -1,0 +1,9 @@
+{
+  "schema": "mirasa.palette/1",
+  "note": "A few roles only. The kit's neutral palette fills the rest.",
+  "roles": {
+    "floor.main": {"class": "honed_tile", "base_rgb": [176, 172, 164], "grain_deg": 0, "confidence": "low"},
+    "joinery.dark": {"class": "lacquer", "base_rgb": [92, 108, 100], "confidence": "low"},
+    "accent.warm": {"class": "ceramic", "base_rgb": [188, 122, 80], "confidence": "low"}
+  }
+}

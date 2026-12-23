@@ -1,0 +1,263 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mirasa.atumplatform.com/schemas/mirasa.intake-1.schema.json",
+  "title": "Mirasa Broker/Landlord Submission Bundle (mirasa.intake/1)",
+  "description": "Frozen intake submission bundle materialized as listing.json by mirasa-ops pull. 100% compatible with pipeline/intake.py (reads site.{address,building,floor,unit} and trace.{owner_unit,video_unit,source,stack}) while omitting personal contact details and original client filenames.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "job_id",
+    "draft_id",
+    "submitted_at",
+    "site",
+    "trace",
+    "property_type",
+    "fields",
+    "renovation_notes",
+    "publication",
+    "media",
+    "lister",
+    "attestation"
+  ],
+  "properties": {
+    "schema": {
+      "const": "mirasa.intake/1"
+    },
+    "job_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128
+    },
+    "draft_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128
+    },
+    "submitted_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "site": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Required keys match pipeline/intake.py FIELDS = ('address', 'building', 'floor', 'unit'). Note: address and building MUST contain only development/building location labels, never the exact unit or personal contacts, because pipeline/intake.py interpolates them into plan_query.",
+      "required": ["address", "building", "floor", "unit"],
+      "properties": {
+        "address": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "building": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "floor": {
+          "oneOf": [
+            { "type": "integer", "minimum": -5, "maximum": 200 },
+            { "type": "string", "minLength": 1, "maxLength": 16 }
+          ]
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "Exact unit number including any letter suffix (e.g. '1615', '12A05')."
+        },
+        "city": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "development": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "tower": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "district": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "ward": { "type": "string", "minLength": 1, "maxLength": 120 }
+      }
+    },
+    "trace": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Matches pipeline/intake.py trace inspection (owner_unit, video_unit, source, stack).",
+      "required": ["owner_unit"],
+      "properties": {
+        "owner_unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "Unit identifier as typed by the lister."
+        },
+        "video_unit": { "type": ["string", "null"], "minLength": 1, "maxLength": 32 },
+        "source": { "type": ["string", "null"], "minLength": 1, "maxLength": 500 },
+        "stack": { "type": ["string", "null"], "minLength": 1, "maxLength": 32 },
+        "area_m2": { "type": ["number", "null"], "exclusiveMinimum": 0, "maximum": 10000 },
+        "identity_confirmed": { "type": ["boolean", "null"] }
+      }
+    },
+    "property_type": {
+      "type": "string",
+      "enum": ["ResidentialLease", "Residential"]
+    },
+    "property_sub_type": {
+      "type": ["string", "null"],
+      "enum": ["Apartment", "Condominium", "Townhouse", "SingleFamilyResidence", null]
+    },
+    "fields": {
+      "type": "object",
+      "description": "Answers keyed by listing_fields.key using the same confirmed/excluded value shape as mirasa.listing/1. Omitted fields become 'unknown' on publication; provenance 'owner_intake' is attached at publish.",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]{1,63}$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/intakeFieldEntry"
+      }
+    },
+    "renovation_notes": {
+      "type": "string",
+      "maxLength": 2000,
+      "description": "PII-scrubbed renovation or layout notes provided by the lister."
+    },
+    "publication": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unit_precision"],
+      "properties": {
+        "unit_precision": {
+          "type": "string",
+          "enum": ["exact", "floor_band", "building_only", "hidden"]
+        },
+        "slug_hint": {
+          "type": ["string", "null"],
+          "pattern": "^[a-z0-9][a-z0-9-]{2,62}$"
+        }
+      }
+    },
+    "media": {
+      "type": "array",
+      "description": "Frozen inventory of uploaded private originals materialized flat under media/ using server-generated opaque names. Extensions strictly match pipeline/intake.py TYPES.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "kind", "sha256", "bytes"],
+        "properties": {
+          "file": {
+            "type": "string",
+            "pattern": "^media/(photo|video|document)-[0-9]{2}-[0-9a-f]{8}\\.(jpeg|jpg|png|webp|heic|avif|mov|mp4|m4v|webm|pdf|dwg|dxf)$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["photo", "video", "document"]
+          },
+          "sha256": { "$ref": "#/$defs/sha256" },
+          "bytes": { "type": "integer", "minimum": 1 },
+          "content_type": { "type": "string", "minLength": 3, "maxLength": 120 }
+        },
+        "allOf": [
+          {
+            "if": { "properties": { "kind": { "const": "photo" } }, "required": ["kind"] },
+            "then": {
+              "properties": {
+                "file": { "pattern": "^media/photo-[0-9]{2}-[0-9a-f]{8}\\.(jpeg|jpg|png|webp|heic|avif)$" }
+              }
+            }
+          },
+          {
+            "if": { "properties": { "kind": { "const": "video" } }, "required": ["kind"] },
+            "then": {
+              "properties": {
+                "file": { "pattern": "^media/video-[0-9]{2}-[0-9a-f]{8}\\.(mov|mp4|m4v|webm)$" }
+              }
+            }
+          },
+          {
+            "if": { "properties": { "kind": { "const": "document" } }, "required": ["kind"] },
+            "then": {
+              "properties": {
+                "file": { "pattern": "^media/document-[0-9]{2}-[0-9a-f]{8}\\.(pdf|dwg|dxf)$" }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "lister": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Pseudonymous lister metadata only. No email, phone, or personal display name.",
+      "required": ["account_id", "kind"],
+      "properties": {
+        "account_id": { "type": "string", "minLength": 8, "maxLength": 128 },
+        "kind": { "type": "string", "enum": ["owner", "broker", "agency"] }
+      }
+    },
+    "attestation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rights_notice_digest", "attested_at"],
+      "properties": {
+        "rights_notice_version": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "rights_notice_digest": { "$ref": "#/$defs/sha256" },
+        "attested_at": { "type": "string", "format": "date-time" }
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "i18nText": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["vi", "en"],
+      "properties": {
+        "vi": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "en": { "type": "string", "minLength": 1, "maxLength": 1000 }
+      }
+    },
+    "itemEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["item"],
+      "properties": {
+        "item": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "quantity": { "type": "integer", "minimum": 1, "maximum": 99 },
+        "note": { "type": "string", "maxLength": 240 }
+      }
+    },
+    "intakeFieldEntry": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["state", "value"],
+          "properties": {
+            "state": { "const": "confirmed" },
+            "value": {
+              "oneOf": [
+                { "type": "number" },
+                { "type": "string", "minLength": 1, "maxLength": 500 },
+                { "const": true },
+                { "$ref": "#/$defs/i18nText" },
+                {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "oneOf": [
+                      { "type": "string", "minLength": 1, "maxLength": 120 },
+                      { "$ref": "#/$defs/itemEntry" }
+                    ]
+                  }
+                }
+              ]
+            },
+            "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+            "frequency": { "type": "string", "enum": ["Monthly", "OneTime", "Quarterly", "Annually"] },
+            "units": { "type": "string", "enum": ["SquareMeters", "SquareFeet"] },
+            "note": { "type": "string", "maxLength": 500 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["state"],
+          "properties": {
+            "state": { "const": "excluded" },
+            "value": { "enum": [false, null] },
+            "note": { "type": "string", "maxLength": 500 }
+          }
+        }
+      ]
+    }
+  }
+}

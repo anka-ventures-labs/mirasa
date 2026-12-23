@@ -1,0 +1,449 @@
+"use client";
+
+/**
+ * 3D walkthrough stage (§4.2 boot sequence, §2.6 "never auto-boot").
+ *
+ * Server-rendered as the page's media hero: real photographs lead, the 3D still is always
+ * labelled as a render, and "Enter 3D tour" is the primary action. Nothing from the Godot
+ * bundle is requested until the visitor taps: probe (WebGL2, in-app WebView) → disclose (size; metered confirm)
+ * → mount the iframe with the bridge listener registered first → progress → fallback.
+ * Without JavaScript the Enter button is a plain link to the standalone tour.
+ */
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import type { CommonCopy, HudCopy, ListingCopy } from "@/lib/listings/copy";
+import { emitListingEvent, onListingEvent } from "@/lib/listings/events";
+import type { Locale } from "@/lib/listings/schema";
+import { interpolate } from "@/lib/listings/interpolate";
+import type { TourMode } from "@/lib/listings/config";
+import { CubeIcon } from "@/components/listing/ListingActions";
+import { HeroMedia, type HeroPhoto } from "@/components/listing/HeroMedia";
+import { buildMockTourDocument } from "./mock-tour";
+import { TourBridgeHost } from "./TourBridgeHost";
+import { useOptionalMira } from "./MiraContext";
+
+type Phase = "poster" | "webview" | "confirm" | "unsupported" | "loading" | "running" | "lost" | "failed";
+
+export type TourStageProps = {
+  locale: Locale;
+  tour: { src: string; sizeMb: number | null; views: Array<{ id: string; label: string }>; poster: string | null };
+  photos: Array<{ id: string; label: string; view: string | null }>;
+  toursOrigin: string;
+  tourMode: TourMode;
+  initialView: string | null;
+  title: string;
+  /**
+   * Supply CTA target (`/create?ref=…`, §8.4 C5). When set, the framed HUD may show
+   * its CTA (`features.cta`) and a `tour.ui { event: "cta_click" }` opens it. When
+   * absent the HUD shows no CTA; standalone tours never show one (bridge §1.2).
+   */
+  supplyCtaHref?: string | null;
+  /** Real photographs shown beside the 3D still, first one largest. */
+  heroPhotos: HeroPhoto[];
+  photoCount: number;
+  /** Secondary actions after "Enter 3D tour" (photos, video, share). */
+  actions?: ReactNode;
+  copy: {
+    enterWithoutSize: string;
+    media: Pick<ListingCopy["media"], "render_3d_badge" | "real_photo_caption" | "view_all_photos">;
+    renderCaption: string;
+    openPhoto: string;
+    tourCard: ListingCopy["tour_card"];
+    hud: Pick<HudCopy, "eyebrow" | "jump_to_room_chip" | "mira_button_label">;
+    common: Pick<CommonCopy, "close" | "copied" | "cancel">;
+    tourReady: string;
+  };
+};
+
+const LOAD_TIMEOUT_MS = 60_000;
+
+function isInAppWebView(ua: string): boolean {
+  return /\b(Zalo|FBAN|FBAV|FB_IAB|FBIOS|Instagram|TikTok|musical_ly|BytedanceWebview|Line\/)/i.test(ua);
+}
+
+function supportsWebGL2(): boolean {
+  try {
+    const canvas = document.createElement("canvas");
+    return Boolean(canvas.getContext("webgl2"));
+  } catch {
+    return false;
+  }
+}
+
+type NetInfo = { saveData?: boolean; effectiveType?: string; type?: string };
+/** Why to ask before a large download: the visitor pays for data, or the link is slow. */
+function downloadConcern(): "metered" | "slow" | null {
+  const c = (navigator as Navigator & { connection?: NetInfo }).connection;
+  if (!c) return null;
+  if (c.saveData || c.type === "cellular") return "metered";
+  return ["slow-2g", "2g", "3g"].includes(c.effectiveType ?? "") ? "slow" : null;
+}
+
+/** The tour reads `?lang`; every other parameter on the published URL is kept. */
+export function withTourLocale(src: string, locale: Locale): string {
+  const [beforeHash = "", ...hash] = src.split("#");
+  const cut = beforeHash.indexOf("?");
+  const path = cut < 0 ? beforeHash : beforeHash.slice(0, cut);
+  const params = new URLSearchParams(cut < 0 ? "" : beforeHash.slice(cut + 1));
+  params.set("lang", locale);
+  return `${path}?${params.toString()}${hash.length ? `#${hash.join("#")}` : ""}`;
+}
+
+/** Only same-origin paths or http(s) URLs are navigable from a HUD signal. */
+export function safeSupplyHref(href: string | null | undefined): string | null {
+  if (typeof href !== "string") return null;
+  const value = href.trim();
+  if (!value || value.length > 512) return null;
+  if (value.startsWith("/") && !value.startsWith("//") && !/[\u0000-\u001f\\]/.test(value)) return value;
+  return /^https?:\/\/[^\s]+$/i.test(value) ? value : null;
+}
+
+export function TourStage({ locale, tour, photos, toursOrigin, tourMode, initialView, title, supplyCtaHref, heroPhotos, photoCount, actions, copy }: TourStageProps) {
+  const mira = useOptionalMira();
+  // The context value changes on every drawer update; lifecycle code reads it via a ref
+  // so a drawer toggle never tears down the running tour.
+  const miraRef = useRef(mira);
+  miraRef.current = mira;
+  const supplyHref = safeSupplyHref(supplyCtaHref);
+  const supplyHrefRef = useRef(supplyHref);
+  supplyHrefRef.current = supplyHref;
+  const [phase, setPhase] = useState<Phase>("poster");
+  const [concern, setConcern] = useState<"metered" | "slow">("metered");
+  const [mountKey, setMountKey] = useState(0);
+  const [bridgeReady, setBridgeReady] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(false);
+  const hostRef = useRef<TourBridgeHost | null>(null);
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const pendingViewRef = useRef<string | null>(null);
+  const meteredConfirmedRef = useRef(false);
+  const webviewOverrideRef = useRef(false);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
+  const enterRef = useRef<HTMLAnchorElement>(null);
+  const T = copy.tourCard;
+  const sizeMb = tour.sizeMb;
+  const tourSrc = withTourLocale(tour.src, locale);
+  const active = phase === "loading" || phase === "running";
+  const viewIds = tour.views.map((v) => v.id);
+  const initialLabel = initialView ? tour.views.find((v) => v.id === initialView)?.label ?? null : null;
+
+  // Hydration-time probe: in-app WebViews default to photos/video (§4.2.1).
+  useEffect(() => {
+    if (isInAppWebView(navigator.userAgent)) setPhase((p) => (p === "poster" ? "webview" : p));
+    const mq = window.matchMedia("(min-width: 900px)");
+    const sync = () => setIsDesktop(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  const teardown = useCallback(() => {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    timeoutRef.current = null;
+    hostRef.current?.destroy();
+    hostRef.current = null;
+    miraRef.current?.registerBridge(null);
+    setBridgeReady(false);
+  }, []);
+
+  const mount = useCallback(() => {
+    teardown();
+    setPhase("loading");
+    setMountKey((k) => k + 1);
+  }, [teardown]);
+
+  const enter = useCallback(
+    (opts?: { viewId?: string; force?: boolean }) => {
+      if (opts?.viewId) pendingViewRef.current = opts.viewId;
+      if (phase === "loading" || phase === "running") return;
+      if (phase === "webview" && !opts?.force && !webviewOverrideRef.current) return;
+      if (opts?.force) webviewOverrideRef.current = true;
+      if (!supportsWebGL2()) {
+        setPhase("unsupported");
+        return;
+      }
+      const why = meteredConfirmedRef.current ? null : downloadConcern();
+      if (why && sizeMb) {
+        setConcern(why);
+        setPhase("confirm");
+        return;
+      }
+      mount();
+    },
+    [phase, mount, sizeMb],
+  );
+
+  // Jump requests from gallery/video/Mira chips: boot on that tap, then jump (§4.6).
+  useEffect(
+    () =>
+      onListingEvent("mirasa:tour-jump", ({ viewId }) => {
+        if (!viewIds.includes(viewId)) return;
+        const host = hostRef.current;
+        if (host && (phase === "running" || phase === "loading")) {
+          void host.jump(viewId);
+          return;
+        }
+        shellRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        enter({ viewId, force: true });
+      }),
+    [enter, phase, viewIds],
+  );
+
+  // Tell the page (and the drawer portal) whether the tour is on screen.
+  useEffect(() => {
+    miraRef.current?.setTourActive(active);
+    emitListingEvent("mirasa:tour-active", { active });
+  }, [active]);
+
+  // Mobile tour is a fixed full-viewport layer: lock page scroll behind it.
+  useEffect(() => {
+    if (!active || isDesktop) return;
+    const prev = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    return () => {
+      document.documentElement.style.overflow = prev;
+    };
+  }, [active, isDesktop]);
+
+  useEffect(() => {
+    const m = miraRef.current;
+    m?.registerTourFocus(() => iframeRef.current?.focus());
+    return () => m?.registerTourFocus(null);
+  }, []);
+
+  useEffect(() => () => teardown(), [teardown]);
+
+  // Ref callback: the bridge listener exists before the frame has a src (§3.1).
+  const attachFrame = useCallback(
+    (el: HTMLIFrameElement | null) => {
+      iframeRef.current = el;
+      if (!el) return;
+      const parentOrigin = window.location.origin;
+      const expectedOrigin = tourMode === "mock" ? parentOrigin : toursOrigin;
+      const host = new TourBridgeHost({
+        toursOrigin: expectedOrigin,
+        locale,
+        features: { mira: Boolean(miraRef.current), cta: Boolean(supplyHrefRef.current) },
+        knownViews: viewIds,
+        knownPhotos: photos.map((p) => p.id),
+        handlers: {
+          onReady: () => {
+            setBridgeReady(true);
+            setPhase("running");
+            if (timeoutRef.current) clearTimeout(timeoutRef.current);
+            const pending = pendingViewRef.current;
+            pendingViewRef.current = null;
+            if (pending) void host.jump(pending);
+          },
+          onUi: (ui) => {
+            if (ui.event === "mira_button") {
+              const current = miraRef.current;
+              if (current?.drawer === "closed") current.openDrawer();
+              else current?.returnToTour();
+            } else if (ui.event === "cta_click") {
+              // The HUD only offers the CTA when `features.cta` was granted; ignore it otherwise.
+              const href = supplyHrefRef.current;
+              if (!href) return;
+              if (/^https?:/i.test(href)) window.open(href, "_blank", "noopener,noreferrer");
+              else window.location.assign(href);
+            }
+          },
+          onError: (code) => {
+            teardown();
+            setPhase(code === "webgl_lost" ? "lost" : "failed");
+          },
+        },
+      });
+      host.attach(el);
+      hostRef.current = host;
+      miraRef.current?.registerBridge(host);
+      timeoutRef.current = setTimeout(() => {
+        // The frame never loaded at all: fall back with a retry.
+        if (!el.dataset.loaded) {
+          teardown();
+          setPhase("failed");
+        }
+      }, LOAD_TIMEOUT_MS);
+      if (tourMode === "mock") {
+        el.srcdoc = buildMockTourDocument({ parentOrigin, views: tour.views, photos });
+      } else {
+        el.src = tourSrc;
+      }
+    },
+    // mountKey forces a fresh instance (fresh nonce) per mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [mountKey],
+  );
+
+  const onFrameLoad = () => {
+    const el = iframeRef.current;
+    if (el) el.dataset.loaded = "1";
+    // The current HUD has no loader callback; the frame's own boot UI takes over.
+    setPhase((p) => (p === "loading" ? "running" : p));
+  };
+
+  const exit = () => {
+    teardown();
+    mira?.closeDrawer({ restoreFocus: false });
+    setPhase(webviewOverrideRef.current || !isInAppWebView(navigator.userAgent) ? "poster" : "webview");
+    requestAnimationFrame(() => enterRef.current?.focus());
+  };
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      /* clipboard blocked: the URL bar still works */
+    }
+  };
+
+  const enterLabel = phase === "failed" ? T.retry_cta : sizeMb ? interpolate(T.enter_cta, { sizeMb }) : copy.enterWithoutSize;
+  const drawerOpenHere = mira?.drawer !== "closed" && mira?.tourActive;
+
+  // ------------------------------------------------------------------ active (iframe)
+  if (active) {
+    return (
+      <div
+        ref={shellRef}
+        data-testid="tour-shell"
+        data-phase={phase}
+        className="fixed inset-0 z-50 flex flex-col bg-[#17110e] min-[900px]:relative min-[900px]:inset-auto min-[900px]:z-auto min-[900px]:aspect-[16/9] min-[900px]:min-h-[34rem] min-[900px]:max-h-[78vh] min-[900px]:w-full min-[900px]:overflow-hidden min-[900px]:rounded-xl"
+      >
+        <div className="flex min-h-14 shrink-0 items-center gap-3 px-3 pt-[env(safe-area-inset-top)] text-paper min-[900px]:min-h-12 min-[900px]:pt-0">
+          <span className="min-w-0 flex-1 truncate text-sm text-paper/80">{title}</span>
+          {mira && mira.drawer === "closed" && (!bridgeReady || tourMode === "mock") ? (
+            <button
+              type="button"
+              onClick={() => mira.openDrawer()}
+              data-testid="mira-launcher-tour"
+              className="inline-flex h-11 items-center gap-2 rounded-[10px] bg-paper px-4 text-[15px] font-semibold text-ink hover:bg-paper-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper"
+            >
+              {copy.hud.mira_button_label}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={exit}
+            className="inline-flex h-11 items-center rounded-[10px] border border-paper/40 px-4 text-[15px] font-semibold text-paper hover:bg-paper/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper"
+            data-testid="tour-exit"
+          >
+            {copy.common.close}
+          </button>
+        </div>
+        <div className="relative flex min-h-0 flex-1">
+          <div className="relative min-w-0 flex-1">
+            <iframe
+              key={mountKey}
+              ref={attachFrame}
+              title={copy.tourReady}
+              onLoad={onFrameLoad}
+              referrerPolicy="no-referrer"
+              allow="fullscreen; gamepad; xr-spatial-tracking"
+              sandbox={tourMode === "mock" ? "allow-scripts allow-same-origin" : "allow-scripts allow-same-origin allow-pointer-lock"}
+              className="absolute inset-0 h-full w-full border-0 bg-[#17110e]"
+              data-testid="tour-iframe"
+              data-bridge={bridgeReady ? "ready" : "pending"}
+            />
+            {phase === "loading" ? (
+              <div className="pointer-events-none absolute inset-0 grid place-items-center bg-[#17110e]/85 text-center text-paper" role="status">
+                <div>
+                  <span aria-hidden className="mx-auto mb-4 block size-8 animate-spin rounded-full border-2 border-paper/20 border-t-paper" />
+                  <p className="text-base font-semibold">{T.loading_label}</p>
+                  <p className="mt-1 text-sm text-paper/80">{T.loading_sublabel}</p>
+                </div>
+              </div>
+            ) : null}
+          </div>
+          {/* Drawer portal target: docked 380px column on desktop, right overlay on mobile. */}
+          <div ref={mira?.setTourSlot} data-testid="tour-drawer-slot" className={drawerOpenHere ? "absolute inset-0 z-10 flex justify-end min-[900px]:static min-[900px]:w-[min(380px,45%)]" : "contents"} />
+        </div>
+      </div>
+    );
+  }
+
+  // ------------------------------------------------------------------ media hero / states
+  const message =
+    phase === "webview"
+      ? { title: T.webview_notice_title, body: T.webview_notice_body }
+      : phase === "unsupported"
+        ? { title: T.webgl_unsupported_title, body: T.webgl_unsupported_body }
+        : phase === "lost"
+          ? { title: T.webgl_lost_title, body: T.webgl_lost_body }
+          : phase === "confirm"
+            ? concern === "slow"
+              ? { title: T.slow_connection_title, body: interpolate(T.slow_connection_body, { sizeMb }) }
+              : { title: T.metered_confirm_title, body: interpolate(T.metered_confirm_body, { sizeMb }) }
+            : null;
+  const canEnter = phase === "poster" || phase === "failed";
+  const onEnter = (e: MouseEvent) => {
+    e.preventDefault();
+    enter();
+  };
+  const enterHref = tourMode === "mock" ? "#tour" : tourSrc;
+
+  return (
+    <div ref={shellRef} id="tour" data-testid="tour-poster" data-phase={phase}>
+      <HeroMedia
+        photos={heroPhotos}
+        photoCount={photoCount}
+        copy={{ openPhoto: copy.openPhoto, realCaption: copy.media.real_photo_caption, viewAll: copy.media.view_all_photos }}
+        render={
+          tour.poster
+            ? { src: tour.poster, badge: copy.media.render_3d_badge, caption: copy.renderCaption, href: enterHref, label: copy.enterWithoutSize, onClick: canEnter ? onEnter : (e) => e.preventDefault() }
+            : null
+        }
+      />
+
+      {message ? (
+        <div className="mt-3 max-w-2xl rounded-xl bg-paper-3 p-4 sm:p-5" role={phase === "confirm" ? "alertdialog" : "status"} aria-label={message.title} aria-live="polite">
+          <p className="font-semibold">{message.title}</p>
+          <p className="mt-1 text-[15px] leading-relaxed text-ink-2">{message.body}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {phase === "confirm" ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    meteredConfirmedRef.current = true;
+                    mount();
+                  }}
+                  className="btn btn-primary"
+                >
+                  {T.metered_confirm_cta}
+                </button>
+                <button type="button" onClick={() => setPhase("poster")} className="btn btn-secondary">{copy.common.cancel}</button>
+              </>
+            ) : null}
+            {phase === "webview" ? (
+              <>
+                <button type="button" onClick={copyLink} className="btn btn-primary">{copied ? copy.common.copied : T.webview_copy_link}</button>
+                <button type="button" onClick={() => enter({ force: true })} className="btn btn-secondary">{T.webview_try_3d}</button>
+              </>
+            ) : null}
+            {phase === "lost" ? (
+              <button type="button" onClick={() => mount()} className="btn btn-primary">{T.retry_cta}</button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-4">
+        {canEnter ? (
+          <a ref={enterRef} href={enterHref} rel="nofollow noreferrer" onClick={onEnter} data-testid="tour-enter" className="btn btn-primary min-h-[3.25rem] flex-1 !px-6 text-[17px] sm:flex-none">
+            <CubeIcon />
+            {enterLabel}
+          </a>
+        ) : null}
+        {canEnter && initialLabel && initialView ? (
+          <button type="button" onClick={() => enter({ viewId: initialView })} className="btn btn-secondary">
+            {interpolate(copy.hud.jump_to_room_chip, { room: initialLabel })}
+          </button>
+        ) : null}
+        {actions}
+      </div>
+      {sizeMb ? <p className="mt-2 hidden text-sm text-ink-3 sm:block">{interpolate(T.size_disclosure, { sizeMb })}</p> : null}
+    </div>
+  );
+}

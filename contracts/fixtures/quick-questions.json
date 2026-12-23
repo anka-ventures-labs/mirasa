@@ -1,0 +1,392 @@
+{
+  "schema": "mirasa.quick-questions-fixture/1",
+  "version": 1,
+  "target_listing": "zr3-1615",
+  "description": "48 realistic bilingual VI (diacritic + ASCII-folded) and EN visitor questions for Slice A5 Tier-0 deterministic matcher and escalation tests.",
+  "cases": [
+    {
+      "id": "q01_vi_rent",
+      "locale": "vi",
+      "text": "Giá thuê căn này bao nhiêu một tháng?",
+      "expected_field_keys": ["list_price"],
+      "expected_kind": "single_field",
+      "should_escalate_on_zr3": false
+    },
+    {
+      "id": "q02_vi_rent_ascii",
+      "locale": "vi",
+      "text": "gia thue can nay bn vay ban?",
+      "expected_field_keys": ["list_price"],
+      "expected_kind": "single_field",
+      "should_escalate_on_zr3": false
+    },
+    {
+      "id": "q03_en_rent",
+      "locale": "en",
+      "text": "How much is the monthly rent?",
+      "expected_field_keys": ["list_price"],
+      "expected_kind": "single_field",
+      "should_escalate_on_zr3": false
+    },
+    {
+      "id": "q04_vi_deposit",
+      "locale": "vi",
+      "text": "Tiền cọc mấy tháng ạ?",
+      "expected_field_keys": ["deposit_months"],
+      "expected_kind": "single_field",
+      "should_escalate_on_zr3": false
+    },
+    {
+      "id": "q05_vi_deposit_ascii",
+      "locale": "vi",
+      "text": "dat coc bao nhieu?",
+      "expected_field_keys": ["deposit_months"],
+      "expected_kind": "single_field",
+      "should_escalate_on_zr3": false
+    },
+    {
+      "id": "q06_en_deposit",
+      "locale": "en",
+      "text": "What is the security deposit?",
+      "expected_field_keys": ["deposit_months"],
+      "expected_kind": "single_field",
+      "should_escalate_on_zr3": false
+    },
+    {
+      "id": "q07_vi_advance",
+      "locale": "vi",
+      "text": "Thanh toán trước mấy tháng một lần?",
+      "expected_field_keys": ["advance_payment_months"],
+      "expected_kind": "single_field",
+      "should_escalate_on_zr3": false
+    },
+    {
+      "id": "q08_en_advance",
+      "locale": "en",
+      "text": "What are the upfront payment terms?",
+      "expected_field_keys": ["advance_payment_months"],
+      "expected_kind": "single_field",
+      "should_escalate_on_zr3": false
+    },
+    {
+      "id": "q09_vi_taxes_fees",
+      "locale": "vi",
+      "text": "Giá này đã gồm thuế và phí chưa?",
+      "expected_field_keys": ["taxes_and_fees_included"],
+      "expected_kind": "single_field",
+      "should_escalate_on_zr3": false
+    },
+    {
+      "id": "q10_vi_taxes_fees_ascii",
+      "locale": "vi",
+      "text": "co gom thue phi khong?",
+      "expected_field_keys": ["taxes_and_fees_included"],
+      "expected_kind": "single_field",
+      "should_escalate_on_zr3": false
+    },
+    {
+      "id": "q11_en_taxes_fees",
+      "locale": "en",
+      "text": "Are taxes and fees included?",
+      "expected_field_keys": ["taxes_and_fees_included"],
+      "expected_kind": "single_field",
+      "should_escalate_on_zr3": false
+    },
+    {
+      "id": "q12_vi_fee_resp",
+      "locale": "vi",
+      "text": "Ai đóng phí cho tòa nhà vậy?",
+      "expected_field_keys": ["fee_responsibility_note"],
+      "expected_kind": "single_field",
+      "should_escalate_on_zr3": false
+    },
+    {
+      "id": "q13_vi_mgmt_fee",
+      "locale": "vi",
+      "text": "Phí quản lý mỗi tháng bao nhiêu?",
+      "expected_field_keys": ["management_fee_vnd"],
+      "expected_kind": "unknown_registry",
+      "should_escalate_on_zr3": true
+    },
+    {
+      "id": "q14_vi_mgmt_fee_ascii",
+      "locale": "vi",
+      "text": "phi dich vu toa nha la bao nhieu?",
+      "expected_field_keys": ["management_fee_vnd"],
+      "expected_kind": "unknown_registry",
+      "should_escalate_on_zr3": true
+    },
+    {
+      "id": "q15_en_mgmt_fee",
+      "locale": "en",
+      "text": "How much is the monthly management fee?",
+      "expected_field_keys": ["management_fee_vnd"],
+      "expected_kind": "unknown_registry",
+      "should_escalate_on_zr3": true
+    },
+    {
+      "id": "q16_vi_utilities",
+      "locale": "vi",
+      "text": "Tiền điện nước với wifi tính thế nào?",
+      "expected_field_keys": ["utilities"],
+      "expected_kind": "unknown_registry",
+      "should_escalate_on_zr3": true
+    },
+    {
+      "id": "q17_en_utilities",
+      "locale": "en",
+      "text": "How are electricity and water bills handled?",
+      "expected_field_keys": ["utilities"],
+      "expected_kind": "unknown_registry",
+      "should_escalate_on_zr3": true
+    },
+    {
+      "id": "q18_vi_min_lease",
+      "locale": "vi",
+      "text": "Hợp đồng tối thiểu mấy tháng, có cho thuê 6 tháng không?",
+      "expected_field_keys": ["min_lease_months"],
+      "expected_kind": "unknown_registry",
+      "should_escalate_on_zr3": true
+    },
+    {
+      "id": "q19_en_min_lease",
+      "locale": "en",
+      "text": "What is the minimum lease term?",
+      "expected_field_keys": ["min_lease_months"],
+      "expected_kind": "unknown_registry",
+      "should_escalate_on_zr3": true
+    },
+    {
+      "id": "q20_vi_availability",
+      "locale": "vi",
+      "text": "Khi nào vào ở được, căn này còn trống không?",
+      "expected_field_keys": ["availability_date"],
+      "expected_kind": "unknown_registry",
+      "should_escalate_on_zr3": true
+    },
+    {
+      "id": "q21_en_availability",
+      "locale": "en",
+      "text": "When is the apartment available to move in?",
+      "expected_field_keys": ["availability_date"],
+      "expected_kind": "unknown_registry",
+      "should_escalate_on_zr3": true
+    },
+    {
+      "id": "q22_vi_area",
+      "locale": "vi",
+      "text": "Diện tích căn hộ bao nhiêu m2?",
+      "expected_field_keys": ["living_area"],
+      "expected_kind": "single_field",
+      "should_escalate_on_zr3": false
+    },
+    {
+      "id": "q23_en_area",
+      "locale": "en",
+      "text": "How big is the living area in sqm?",
+      "expected_field_keys": ["living_area"],
+      "expected_kind": "single_field",
+      "should_escalate_on_zr3": false
+    },
+    {
+      "id": "q24_vi_beds",
+      "locale": "vi",
+      "text": "Căn này có mấy phòng ngủ?",
+      "expected_field_keys": ["bedrooms_total"],
+      "expected_kind": "single_field",
+      "should_escalate_on_zr3": false
+    },
+    {
+      "id": "q25_en_baths",
+      "locale": "en",
+      "text": "How many bathrooms does it have?",
+      "expected_field_keys": ["bathrooms_total_integer"],
+      "expected_kind": "single_field",
+      "should_escalate_on_zr3": false
+    },
+    {
+      "id": "q26_vi_floor",
+      "locale": "vi",
+      "text": "Căn này ở tầng mấy?",
+      "expected_field_keys": ["floor_level"],
+      "expected_kind": "single_field",
+      "should_escalate_on_zr3": false
+    },
+    {
+      "id": "q27_en_floor",
+      "locale": "en",
+      "text": "Which floor is this unit on?",
+      "expected_field_keys": ["floor_level"],
+      "expected_kind": "single_field",
+      "should_escalate_on_zr3": false
+    },
+    {
+      "id": "q28_vi_unit_number",
+      "locale": "vi",
+      "text": "Mã căn chính xác là số mấy?",
+      "expected_field_keys": ["unit_number"],
+      "expected_kind": "single_field",
+      "should_escalate_on_zr3": false
+    },
+    {
+      "id": "q29_vi_balcony_dir",
+      "locale": "vi",
+      "text": "Hướng ban công là hướng nào, có nắng chiều không?",
+      "expected_field_keys": ["balcony_direction"],
+      "expected_kind": "unknown_registry",
+      "should_escalate_on_zr3": true
+    },
+    {
+      "id": "q30_en_door_dir",
+      "locale": "en",
+      "text": "What is the main door direction?",
+      "expected_field_keys": ["main_door_direction"],
+      "expected_kind": "unknown_registry",
+      "should_escalate_on_zr3": true
+    },
+    {
+      "id": "q31_vi_plan",
+      "locale": "vi",
+      "text": "Mặt bằng 3D này đã đối chiếu chưa?",
+      "expected_field_keys": ["plan_status"],
+      "expected_kind": "single_field",
+      "should_escalate_on_zr3": false
+    },
+    {
+      "id": "q32_vi_furnishing_ascii",
+      "locale": "vi",
+      "text": "can nay full noi that ko ban?",
+      "expected_field_keys": ["furnishing_level"],
+      "expected_kind": "unknown_registry",
+      "should_escalate_on_zr3": true
+    },
+    {
+      "id": "q33_en_furnishing",
+      "locale": "en",
+      "text": "Is the apartment fully furnished?",
+      "expected_field_keys": ["furnishing_level"],
+      "expected_kind": "unknown_registry",
+      "should_escalate_on_zr3": true
+    },
+    {
+      "id": "q34_vi_appliances",
+      "locale": "vi",
+      "text": "Trong nhà có máy giặt với tủ lạnh không?",
+      "expected_field_keys": ["appliance_items"],
+      "expected_kind": "unknown_registry",
+      "should_escalate_on_zr3": true
+    },
+    {
+      "id": "q35_vi_pets_ascii",
+      "locale": "vi",
+      "text": "nha co cho nuoi meo khong?",
+      "expected_field_keys": ["pet_policy"],
+      "expected_kind": "unknown_registry",
+      "should_escalate_on_zr3": true
+    },
+    {
+      "id": "q36_en_pets",
+      "locale": "en",
+      "text": "Are pets allowed? I have a small dog.",
+      "expected_field_keys": ["pet_policy"],
+      "expected_kind": "unknown_registry",
+      "should_escalate_on_zr3": true
+    },
+    {
+      "id": "q37_vi_parking",
+      "locale": "vi",
+      "text": "Chỗ gửi xe ô tô dưới hầm thế nào?",
+      "expected_field_keys": ["parking_policy"],
+      "expected_kind": "unknown_registry",
+      "should_escalate_on_zr3": true
+    },
+    {
+      "id": "q38_en_parking",
+      "locale": "en",
+      "text": "Is car park available in the building?",
+      "expected_field_keys": ["parking_policy"],
+      "expected_kind": "unknown_registry",
+      "should_escalate_on_zr3": true
+    },
+    {
+      "id": "q39_vi_foreigner",
+      "locale": "vi",
+      "text": "Chủ nhà có hỗ trợ khai báo tạm trú cho người nước ngoài không?",
+      "expected_field_keys": ["foreigner_registration_supported"],
+      "expected_kind": "unknown_registry",
+      "should_escalate_on_zr3": true
+    },
+    {
+      "id": "q40_en_foreigner",
+      "locale": "en",
+      "text": "Does the landlord support police registration for expats?",
+      "expected_field_keys": ["foreigner_registration_supported"],
+      "expected_kind": "unknown_registry",
+      "should_escalate_on_zr3": true
+    },
+    {
+      "id": "q41_vi_smoking",
+      "locale": "vi",
+      "text": "Có được hút thuốc ngoài ban công không?",
+      "expected_field_keys": ["smoking_policy"],
+      "expected_kind": "unknown_registry",
+      "should_escalate_on_zr3": true
+    },
+    {
+      "id": "q42_en_sublease",
+      "locale": "en",
+      "text": "Is subletting or Airbnb allowed?",
+      "expected_field_keys": ["sublease_policy"],
+      "expected_kind": "unknown_registry",
+      "should_escalate_on_zr3": true
+    },
+    {
+      "id": "q43_vi_amenities",
+      "locale": "vi",
+      "text": "Tòa nhà có bể bơi và phòng gym không?",
+      "expected_field_keys": ["building_amenities"],
+      "expected_kind": "unknown_registry",
+      "should_escalate_on_zr3": true
+    },
+    {
+      "id": "q44_vi_legal",
+      "locale": "vi",
+      "text": "Pháp lý căn này đã có sổ hồng chưa?",
+      "expected_field_keys": ["legal_status"],
+      "expected_kind": "unknown_registry",
+      "should_escalate_on_zr3": true
+    },
+    {
+      "id": "q45_vi_compound_rent_deposit_advance",
+      "locale": "vi",
+      "text": "Giá thuê, tiền cọc và thanh toán trước như thế nào?",
+      "expected_field_keys": ["list_price", "deposit_months", "advance_payment_months"],
+      "expected_kind": "compound",
+      "should_escalate_on_zr3": false
+    },
+    {
+      "id": "q46_en_compound_mixed_confirmed_unknown",
+      "locale": "en",
+      "text": "How many bedrooms are there and are pets allowed?",
+      "expected_field_keys": ["bedrooms_total", "pet_policy"],
+      "expected_kind": "compound",
+      "should_escalate_on_zr3": true
+    },
+    {
+      "id": "q47_vi_out_of_registry_noise",
+      "locale": "vi",
+      "text": "Buổi tối khu này có bị ồn tiếng xe ngoài đường không?",
+      "expected_field_keys": [],
+      "expected_kind": "out_of_registry",
+      "should_escalate_on_zr3": true
+    },
+    {
+      "id": "q48_en_out_of_registry_negotiate",
+      "locale": "en",
+      "text": "Would the owner consider lowering the rate for a two-year commitment?",
+      "expected_field_keys": [],
+      "expected_kind": "out_of_registry",
+      "should_escalate_on_zr3": true
+    }
+  ]
+}

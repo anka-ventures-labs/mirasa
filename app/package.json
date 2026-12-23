@@ -1,0 +1,47 @@
+{
+  "name": "mirasa-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev -H 127.0.0.1 -p 3110",
+    "build": "next build",
+    "start": "next start -H 127.0.0.1 -p 3110",
+    "lint": "eslint src tests --max-warnings=0",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:migrate": "node scripts/migrate.mjs"
+  },
+  "dependencies": {
+    "@anka-ventures/expert-atum": "file:./vendor/sdk/anka-ventures-expert-atum-0.1.0.tgz",
+    "@anka-ventures/expert-commerce": "file:./vendor/sdk/anka-ventures-expert-commerce-0.1.2.tgz",
+    "@anka-ventures/expert-consent": "file:./vendor/sdk/anka-ventures-expert-consent-0.1.0.tgz",
+    "@anka-ventures/expert-console": "file:./vendor/sdk/anka-ventures-expert-console-0.1.1.tgz",
+    "@anka-ventures/expert-memory": "file:./vendor/sdk/anka-ventures-expert-memory-0.1.0.tgz",
+    "@anka-ventures/expert-react": "file:./vendor/sdk/anka-ventures-expert-react-0.1.3.tgz",
+    "@anka-ventures/expert-runtime": "file:./vendor/sdk/anka-ventures-expert-runtime-0.1.2.tgz",
+    "@anka-ventures/expert-workflows": "file:./vendor/sdk/anka-ventures-expert-workflows-0.1.0.tgz",
+    "@aws-sdk/client-s3": "^3.782.0",
+    "@aws-sdk/s3-request-presigner": "^3.782.0",
+    "better-auth": "^1.7.31",
+    "next": "^15.5.0",
+    "pg": "^8.14.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "resend": "^6.50.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@eslint/eslintrc": "^3.3.1",
+    "@tailwindcss/postcss": "^4.1.0",
+    "@types/node": "^22.13.0",
+    "@types/pg": "^8.11.11",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "eslint": "^9.22.0",
+    "eslint-config-next": "^15.5.0",
+    "tailwindcss": "^4.1.0",
+    "typescript": "^5.8.2",
+    "vitest": "^3.1.1"
+  }
+}

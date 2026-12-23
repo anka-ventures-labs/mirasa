@@ -1,0 +1,312 @@
+{
+  "schema": "mirasa.listing/1",
+  "listing_key": "0194b8e0-fb01-7000-8000-000000000002",
+  "slug": "mwh-westb-mid-7a9c2e",
+  "version": 1,
+  "standard_status": "Active",
+  "property_type": "ResidentialLease",
+  "property_sub_type": "Apartment",
+  "unit_precision": "floor_band",
+  "title": {
+    "vi": "Masteri West Heights · Tòa West B (Tầng trung)",
+    "en": "Masteri West Heights · West B (Mid floor)"
+  },
+  "published_at": "2026-12-21T10:30:00+07:00",
+  "modification_timestamp": "2026-12-21T10:30:00+07:00",
+  "noindex": false,
+  "coordinates": null,
+  "fields": {
+    "property_type": {
+      "state": "confirmed",
+      "value": "ResidentialLease",
+      "provenance": "owner_intake",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "Cho thuê",
+        "en": "For rent"
+      }
+    },
+    "property_sub_type": {
+      "state": "confirmed",
+      "value": "Apartment",
+      "provenance": "owner_intake",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "Căn hộ chung cư",
+        "en": "Apartment"
+      }
+    },
+    "list_price": {
+      "state": "confirmed",
+      "value": 14500000,
+      "currency": "VND",
+      "frequency": "Monthly",
+      "provenance": "owner_intake",
+      "confirmed_at": "2026-12-21",
+      "note_ref": "taxes_and_fees_included",
+      "display": {
+        "vi": "14.500.000 đ/tháng",
+        "en": "14,500,000 VND/month"
+      }
+    },
+    "deposit_months": {
+      "state": "confirmed",
+      "value": 1,
+      "provenance": "owner_intake",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "1 tháng",
+        "en": "1 month"
+      }
+    },
+    "advance_payment_months": {
+      "state": "confirmed",
+      "value": 3,
+      "provenance": "owner_intake",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "3 tháng",
+        "en": "3 months"
+      }
+    },
+    "min_lease_months": {
+      "state": "confirmed",
+      "value": 12,
+      "provenance": "owner_intake",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "Tối thiểu 12 tháng",
+        "en": "Minimum 12 months"
+      }
+    },
+    "taxes_and_fees_included": {
+      "state": "excluded",
+      "value": false,
+      "provenance": "owner_intake",
+      "confirmed_at": "2026-12-21",
+      "note_ref": "fee_responsibility_note",
+      "display": {
+        "vi": "Chưa bao gồm thuế và phí quản lý",
+        "en": "Taxes and management fees not included"
+      }
+    },
+    "fee_responsibility_note": {
+      "state": "confirmed",
+      "value": {
+        "vi": "Giá thuê chưa bao gồm phí quản lý, điện nước và thuế phát sinh; người thuê thanh toán trực tiếp theo thông báo ban quản lý.",
+        "en": "Rent excludes management fee, utilities, and taxes; renter pays directly per building management billing."
+      },
+      "provenance": "owner_intake",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "Giá thuê chưa bao gồm phí quản lý, điện nước và thuế phát sinh; người thuê thanh toán trực tiếp theo thông báo ban quản lý.",
+        "en": "Rent excludes management fee, utilities, and taxes; renter pays directly per building management billing."
+      }
+    },
+    "bedrooms_total": {
+      "state": "confirmed",
+      "value": 2,
+      "provenance": "media_observed",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "2 phòng ngủ",
+        "en": "2 bedrooms"
+      }
+    },
+    "bathrooms_total_integer": {
+      "state": "confirmed",
+      "value": 2,
+      "provenance": "media_observed",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "2 phòng vệ sinh",
+        "en": "2 bathrooms"
+      }
+    },
+    "living_area": {
+      "state": "confirmed",
+      "value": 61.8,
+      "units": "SquareMeters",
+      "provenance": "owner_intake",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "61,8 m²",
+        "en": "61.8 m²"
+      }
+    },
+    "floor_level": { "state": "withheld" },
+    "floor_band": {
+      "state": "confirmed",
+      "value": "mid",
+      "provenance": "owner_intake",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "Tầng trung",
+        "en": "Mid floor"
+      }
+    },
+    "unit_number": { "state": "withheld" },
+    "furnishing_level": {
+      "state": "confirmed",
+      "value": "full",
+      "provenance": "owner_intake",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "Đầy đủ nội thất",
+        "en": "Fully furnished"
+      }
+    },
+    "building_name": {
+      "state": "confirmed",
+      "value": "West B",
+      "provenance": "owner_intake",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "Tòa West B",
+        "en": "West B"
+      }
+    },
+    "subdivision_name": {
+      "state": "confirmed",
+      "value": "Masteri West Heights",
+      "provenance": "owner_intake",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "Masteri West Heights",
+        "en": "Masteri West Heights"
+      }
+    },
+    "district": {
+      "state": "confirmed",
+      "value": "Nam Từ Liêm",
+      "provenance": "owner_intake",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "Nam Từ Liêm",
+        "en": "Nam Từ Liêm"
+      }
+    },
+    "city": {
+      "state": "confirmed",
+      "value": "Hà Nội",
+      "provenance": "owner_intake",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "Hà Nội",
+        "en": "Hà Nội"
+      }
+    },
+    "plan_status": {
+      "state": "confirmed",
+      "value": "estimated",
+      "provenance": "operator",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "Mặt bằng ước tính",
+        "en": "Estimated floor plan"
+      }
+    },
+    "parking_policy": {
+      "state": "confirmed",
+      "value": "paid_available",
+      "provenance": "owner_intake",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "Có bãi gửi xe (tính phí riêng)",
+        "en": "Paid parking available"
+      }
+    },
+    "pet_policy": {
+      "state": "excluded",
+      "value": false,
+      "provenance": "owner_intake",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "Không cho nuôi thú cưng",
+        "en": "No pets allowed"
+      }
+    },
+    "management_fee_vnd": { "state": "unknown" },
+    "utilities": { "state": "unknown" },
+    "availability_date": { "state": "unknown" },
+    "balcony_direction": { "state": "unknown" },
+    "main_door_direction": { "state": "unknown" },
+    "furniture_items": { "state": "unknown" },
+    "appliance_items": { "state": "unknown" },
+    "stories_total": { "state": "unknown" },
+    "parking_total": { "state": "unknown" },
+    "building_amenities": { "state": "unknown" },
+    "ward": { "state": "unknown" },
+    "foreigner_registration_supported": { "state": "unknown" },
+    "smoking_policy": { "state": "unknown" },
+    "sublease_policy": { "state": "unknown" }
+  },
+  "calc": {
+    "move_in_total": {
+      "inputs": ["list_price", "deposit_months", "advance_payment_months"],
+      "value": 58000000,
+      "currency": "VND",
+      "note_ref": "taxes_and_fees_included",
+      "display": {
+        "vi": "58.000.000 đ (1 tháng đặt cọc + 3 tháng thanh toán trước)",
+        "en": "58,000,000 VND (1 month deposit + 3 months paid in advance)"
+      }
+    }
+  },
+  "media": [
+    {
+      "media_key": "mwh-7a9c2e-photo-01",
+      "media_category": "Photo",
+      "order": 1,
+      "short_description": "Living room",
+      "short_description_vi": "Phòng khách",
+      "media_type": "image/jpeg",
+      "image_width": 1600,
+      "image_height": 1200,
+      "path": "godot/photos/3333333333333333333333333333333333333333333333333333333333333301.jpg",
+      "photo_id": "3333333333333333333333333333333333333333333333333333333333333301",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333301",
+      "view_id": "living"
+    },
+    {
+      "media_key": "mwh-7a9c2e-photo-02",
+      "media_category": "Photo",
+      "order": 2,
+      "short_description": "Kitchen",
+      "short_description_vi": "Khu bếp",
+      "media_type": "image/jpeg",
+      "image_width": 1600,
+      "image_height": 1200,
+      "path": "godot/photos/3333333333333333333333333333333333333333333333333333333333333302.jpg",
+      "photo_id": "3333333333333333333333333333333333333333333333333333333333333302",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333302",
+      "view_id": "kitchen"
+    },
+    {
+      "media_key": "mwh-7a9c2e-tour-01",
+      "media_category": "UnbrandedVirtualTour",
+      "order": 1,
+      "short_description": "Interactive 3D walkthrough",
+      "short_description_vi": "Tour 3D tương tác",
+      "media_type": "text/html",
+      "path": "godot/index.html"
+    }
+  ],
+  "tour": {
+    "bundle_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "initial_bytes": 59768832,
+    "views": [
+      { "id": "living", "label": { "vi": "Phòng khách", "en": "Living room" } },
+      { "id": "kitchen", "label": { "vi": "Khu bếp", "en": "Kitchen" } },
+      { "id": "master", "label": { "vi": "Phòng ngủ Master", "en": "Master bedroom" } },
+      { "id": "bedroom", "label": { "vi": "Phòng ngủ 2", "en": "Bedroom 2" } }
+    ]
+  },
+  "caveats": {
+    "dimensions": {
+      "vi": "Kích thước trong mô hình 3D chỉ mang tính ước lượng, không thay thế bản đo đạc thực tế.",
+      "en": "3D dimensions are estimates, not survey data."
+    }
+  },
+  "faq": []
+}

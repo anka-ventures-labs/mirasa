@@ -1,0 +1,57 @@
+{
+  "schema": "mirasa.unit-blueprint/2",
+  "unit": {"id": "smoke-two-rooms", "title": {"vi": "Căn thử hai phòng", "en": "Two-room test unit"}, "elevation_m": 21},
+  "evidence": {
+    "plan": {"status": "estimated"},
+    "scale": {"method": "assumed", "dimensions": "estimated"},
+    "handedness": [
+      {"fixture": "wardrobe", "feature": "shelf", "side": "left", "anchor": "entry", "sources": [{"note": "Synthetic unit"}], "confidence": "assumed"},
+      {"fixture": "kitchen", "feature": "hob", "side": "right", "sources": [{"note": "Synthetic unit"}], "confidence": "assumed"},
+      {"fixture": "kitchen", "feature": "sink", "side": "left", "sources": [{"note": "Synthetic unit"}], "confidence": "assumed"},
+      {"fixture": "basin", "feature": "basin", "side": "left", "sources": [{"note": "Synthetic unit"}], "confidence": "assumed"},
+      {"fixture": "shower", "feature": "drain", "side": "right", "sources": [{"note": "Synthetic unit"}], "confidence": "assumed"},
+      {"fixture": "shower", "feature": "handset", "side": "left", "sources": [{"note": "Synthetic unit"}], "confidence": "assumed"},
+      {"fixture": "shower", "feature": "door", "side": "right", "sources": [{"note": "Synthetic unit"}], "confidence": "assumed"},
+      {"opening": "entry", "feature": "hinge", "side": "high", "sources": [{"note": "Synthetic unit"}], "confidence": "assumed"},
+      {"opening": "bath_door", "feature": "hinge", "side": "low", "sources": [{"note": "Synthetic unit"}], "confidence": "assumed"},
+      {"opening": "window", "feature": "active", "side": "low", "sources": [{"note": "Synthetic unit"}], "confidence": "assumed"}
+    ],
+    "assumptions": ["No such home exists. The unit proves that the engine knows no listing."]
+  },
+  "shell": {"ceiling_height": 3.05, "wall_thickness": 0.1, "baseboard": {"height": 0.06, "finish": "joinery.white"}},
+  "rooms": [
+    {
+      "id": "studio", "name": {"vi": "Phòng chính", "en": "Studio"}, "kind": "living", "indoors": true,
+      "rects": [{"min": [11, 20], "max": [15, 25]}, {"min": [15, 20], "max": [16.6, 23]}],
+      "finishes": {"floor": "floor.main", "walls": "wall.paint"},
+      "lighting": {"downlights": [[11.9, 24], [11.9, 21], [14.2, 24]]}
+    },
+    {
+      "id": "bath", "name": {"vi": "Phòng tắm", "en": "Bathroom"}, "kind": "bathroom", "indoors": true,
+      "min": [15, 23], "max": [17.4, 25], "floor_y": -0.015,
+      "finishes": {"floor": "tile.floor", "walls": "wall.paint", "wall_tile": "tile.warm"}
+    }
+  ],
+  "openings": [
+    {"id": "entry", "kind": "door", "style": "entry_smart", "wall_axis": "z", "wall_coord": 25, "center": 14.2, "width": 0.92, "from_room": "studio", "to_room": "exterior", "hinge": 1, "swing_dir": -1, "landing": {"width": 3, "depth": 1.8, "neighbours": 1}},
+    {"id": "bath_door", "kind": "door", "style": "flush", "wall_axis": "z", "wall_coord": 23, "center": 15.75, "width": 0.8, "from_room": "studio", "to_room": "bath", "hinge": -1, "swing_dir": 1},
+    {"id": "window", "kind": "window", "wall_axis": "z", "wall_coord": 20, "center": 13, "width": 2.4, "from_room": "studio", "to_room": "exterior", "sill": 0.8, "active": -1, "curtain": {"style": "pleat_sheer"}}
+  ],
+  "fixtures": [
+    {"id": "bed", "type": "bed", "style": "upholstered_channel", "room": "studio", "pos": [12.12, 22.2], "size": [2.1, 1.65], "yaw_deg": 90, "mirror_x": false},
+    {"id": "wardrobe", "type": "wardrobe", "style": "sliding", "room": "studio", "pos": [12.1, 24.65], "size": [1.95, 0.58], "yaw_deg": 180, "mirror_x": true, "anchors": [{"feature": "shelf", "near": "entry"}], "params": {"shelf_return": "square"}},
+    {"id": "kitchen", "type": "kitchen_run", "room": "studio", "pos": [16.24, 21.3], "size": [0.64, 2.13], "yaw_deg": -90, "mirror_x": true, "anchors": [{"feature": "sink", "side": "left"}, {"feature": "hob", "side": "right"}], "params": {"modules": ["drawers", "door", "door", "door"], "hob_at": 0.8, "sink_at": 2.9, "sink": "single", "cooktop": "gas_2", "hood": "chimney"}},
+    {"id": "table", "type": "dining_set", "style": "round_4", "room": "studio", "pos": [14, 21.3], "loose": true},
+    {"id": "lamp", "type": "pendant", "style": "globe", "room": "studio", "pos": [12.2, 23.7]},
+    {"id": "basin", "type": "basin_mirror", "style": "led_round", "room": "bath", "pos": [17.1, 23.55], "size": [0.5, 0.92], "yaw_deg": -90, "mirror_x": false, "anchors": [{"feature": "basin", "side": "left"}], "params": {"basin_offset": -0.12}},
+    {"id": "toilet", "type": "toilet", "style": "wall_hung", "room": "bath", "pos": [15.5, 24.62], "size": [0.42, 0.68], "yaw_deg": 180, "mirror_x": false, "anchors": [], "params": {"controls": "none"}},
+    {"id": "shower", "type": "shower", "style": "glass_corner", "room": "bath", "pos": [16.85, 24.55], "size": [1, 0.8], "yaw_deg": 180, "mirror_x": true, "anchors": [{"feature": "drain", "side": "right"}, {"feature": "handset", "side": "left"}, {"feature": "door", "side": "right"}], "params": {"drain_side": "left", "handset_side": "right", "door_side": "left"}}
+  ],
+  "props": [
+    {"id": "table_vase", "type": "vase", "style": "cylinder", "label": "table vase", "on": "table.top", "movable": true, "finishes": {"body": "accent.warm"}},
+    {"id": "fruit_bowl", "type": "bowl", "style": "deep", "label": "fruit bowl", "on": "table.top", "offset": [0.28, 0, 0.1]},
+    {"id": "books", "type": "book_stack", "on": "wardrobe.shelf_1"},
+    {"id": "plant", "type": "plant_pot", "label": "plant pot", "room": "studio", "pos": [11.35, 20.6]}
+  ],
+  "tour": {"walks": [[[14.2, 24.4], [14.2, 22.6], [15.75, 22.6], [15.75, 23.6]]]}
+}

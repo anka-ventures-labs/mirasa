@@ -1,0 +1,1369 @@
+{
+  "schema": "mirasa.unit-blueprint/2",
+  "unit": {
+    "id": "home-c7df42ec5af94f26",
+    "title": {"vi": "Zurich 3", "en": "Zurich 3"},
+    "building": "Zurich 3",
+    "address": "Vinhomes Ocean Park, Gia Lâm, Hà Nội",
+    "region": "hanoi",
+    "unit": "1615",
+    "floor": 16,
+    "elevation_m": 48.0
+  },
+  "evidence": {
+    "plan": {
+      "status": "verified",
+      "source": "https://chungcuvinoceanpark.vn/wp-content/uploads/2026/12/mat-bang-tang-10-12-14-30-toa-zr3-vinhomes-ocean-park-hd.jpg",
+      "stack": "CH15",
+      "crop_xywh": [1420, 797, 230, 198],
+      "identity_confirmed": true,
+      "sheet": "ZR3 typical floor, levels 10, 12 and 14 to 30",
+      "checked_at": "2026-12-22"
+    },
+    "scale": {
+      "method": "area_fit",
+      "dimensions": "estimated",
+      "area_m2": 74.6,
+      "metres_per_pixel": 0.011519244411759758
+    },
+    "handedness": [
+      {
+        "fixture": "kitchen_fridge",
+        "feature": "controls",
+        "side": "right",
+        "sources": [
+          {"photo": "Khu bếp.jpg"},
+          {"photo": "Khu bếp (view từ trong ra).jpg"},
+          {"video": "Video ZR3-1615.mp4", "t": [0, 16]}
+        ],
+        "confidence": "high"
+      },
+      {
+        "fixture": "kitchen_run",
+        "feature": "sink",
+        "side": "right",
+        "sources": [
+          {"photo": "Khu bếp.jpg"},
+          {"photo": "Khu bếp (view từ trong ra).jpg"},
+          {"video": "Video ZR3-1615.mp4", "t": [0, 16]}
+        ],
+        "confidence": "high"
+      },
+      {
+        "fixture": "kitchen_run",
+        "feature": "hob",
+        "side": "left",
+        "sources": [
+          {"photo": "Khu bếp.jpg"},
+          {"photo": "Khu bếp (view từ trong ra).jpg"},
+          {"video": "Video ZR3-1615.mp4", "t": [0, 16]}
+        ],
+        "confidence": "high",
+        "anchor": "kitchen_loggia"
+      },
+      {
+        "fixture": "master_bed_wardrobe",
+        "feature": "shelf",
+        "side": "right",
+        "sources": [
+          {"photo": "Ngủ Master.jpg"},
+          {"photo": "Đệm PN Master.jpg"},
+          {"photo": "Phòng khách.jpg"},
+          {"video": "Video ZR3-1615.mp4", "t": [35, 42]},
+          {"video": "Video ZR3-1615.mp4", "t": [60, 67]}
+        ],
+        "confidence": "high",
+        "anchor": "living_master"
+      },
+      {
+        "fixture": "master_bed_vanity",
+        "feature": "pedestal",
+        "side": "right",
+        "sources": [
+          {"photo": "Ngủ Master.jpg"},
+          {"video": "Video ZR3-1615.mp4", "t": [60, 63]},
+          {"note": "The panel is partly hidden by the bed, beside the wardrobe."}
+        ],
+        "confidence": "medium"
+      },
+      {
+        "fixture": "master_wc_toilet",
+        "feature": "controls",
+        "side": "left",
+        "sources": [
+          {"photo": "Master WC_.jpg"},
+          {"video": "Video ZR3-1615.mp4", "t": [69, 75]},
+          {"video": "Video ZR3-1615.mp4", "t": [92, 93]}
+        ],
+        "confidence": "high"
+      },
+      {
+        "fixture": "master_wc_shower",
+        "feature": "drain",
+        "side": "left",
+        "sources": [
+          {"photo": "Master WC_.jpg"},
+          {"photo": "Master WC (tắm).jpg"},
+          {"video": "Video ZR3-1615.mp4", "t": [67, 92]}
+        ],
+        "confidence": "high"
+      },
+      {
+        "fixture": "master_wc_shower",
+        "feature": "handset",
+        "side": "right",
+        "sources": [
+          {"photo": "Master WC_.jpg"},
+          {"photo": "Master WC (tắm).jpg"},
+          {"video": "Video ZR3-1615.mp4", "t": [67, 92]}
+        ],
+        "confidence": "high"
+      },
+      {
+        "fixture": "master_wc_shower",
+        "feature": "door",
+        "side": "left",
+        "sources": [{"photo": "Master WC (tắm).jpg"}, {"video": "Video ZR3-1615.mp4", "t": [76, 83]}],
+        "confidence": "high"
+      },
+      {
+        "fixture": "bed2_wardrobe",
+        "feature": "shelf",
+        "side": "left",
+        "sources": [
+          {"photo": "Ngủ 2.jpg"},
+          {"photo": "Đệm PN2.jpg"},
+          {"photo": "Tủ QA phòng ngủ 2.jpg"},
+          {"video": "Video ZR3-1615.mp4", "t": [98, 100]},
+          {"video": "Video ZR3-1615.mp4", "t": [139, 146]},
+          {"video": "Video ZR3-1615.mp4", "t": [156, 161]}
+        ],
+        "confidence": "high",
+        "anchor": "living_bed2"
+      },
+      {
+        "fixture": "bed2_vanity",
+        "feature": "pedestal",
+        "side": "left",
+        "sources": [
+          {"photo": "Tủ QA phòng ngủ 2.jpg"},
+          {"video": "Video ZR3-1615.mp4", "t": [141, 144]},
+          {"video": "Video ZR3-1615.mp4", "t": [157, 159]}
+        ],
+        "confidence": "high"
+      },
+      {
+        "fixture": "common_wc_shower",
+        "feature": "drain",
+        "side": "right",
+        "sources": [
+          {"video": "Video ZR3-1615.mp4", "t": [171, 174]},
+          {"note": "In the corner of the far wall and the riser wall."}
+        ],
+        "confidence": "medium"
+      },
+      {
+        "fixture": "common_wc_shower",
+        "feature": "handset",
+        "side": "right",
+        "sources": [
+          {"video": "Video ZR3-1615.mp4", "t": [171, 174]},
+          {"note": "The whole riser stands on the end wall, beside the cistern."}
+        ],
+        "confidence": "medium"
+      },
+      {
+        "fixture": "common_wc_shower",
+        "feature": "door",
+        "side": "left",
+        "sources": [
+          {"video": "Video ZR3-1615.mp4", "t": [171, 174]},
+          {
+            "note": "A fixed pane beside the toilet and an open end near the room door. No hinged leaf is seen."
+          }
+        ],
+        "confidence": "medium"
+      },
+      {
+        "opening": "balcony_slider",
+        "feature": "active",
+        "side": "high",
+        "sources": [{"photo": "Phòng khách.jpg"}, {"video": "Video ZR3-1615.mp4", "t": [110, 119]}],
+        "confidence": "high"
+      },
+      {
+        "opening": "master_window",
+        "feature": "active",
+        "side": "low",
+        "sources": [
+          {"video": "Video ZR3-1615.mp4", "t": [45, 49]},
+          {"note": "The real sash is hung at the top of this half. The model slides it."}
+        ],
+        "confidence": "medium"
+      },
+      {
+        "opening": "bed2_window",
+        "feature": "active",
+        "side": "high",
+        "sources": [
+          {"photo": "Ngủ 2.jpg"},
+          {"video": "Video ZR3-1615.mp4", "t": [145, 149]},
+          {"note": "The real sash is hung at the top of this half. The model slides it."}
+        ],
+        "confidence": "high"
+      },
+      {
+        "opening": "main_entry",
+        "feature": "hinge",
+        "side": "low",
+        "sources": [
+          {"video": "Video ZR3-1615.mp4", "t": [95, 96]},
+          {"video": "Video ZR3-1615.mp4", "t": [135, 138]},
+          {"video": "Video ZR3-1615.mp4", "t": [180, 182]}
+        ],
+        "confidence": "high"
+      },
+      {
+        "opening": "foyer_common_wc",
+        "feature": "hinge",
+        "side": "low",
+        "sources": [
+          {"photo": "Tủ console.jpg"},
+          {"video": "Video ZR3-1615.mp4", "t": [96, 98]},
+          {"video": "Video ZR3-1615.mp4", "t": [168, 177]}
+        ],
+        "confidence": "high"
+      },
+      {
+        "opening": "kitchen_loggia",
+        "feature": "hinge",
+        "side": "low",
+        "sources": [
+          {"photo": "Khu bếp.jpg"},
+          {"video": "Video ZR3-1615.mp4", "t": [0, 3]},
+          {"video": "Video ZR3-1615.mp4", "t": [11, 14]}
+        ],
+        "confidence": "high"
+      },
+      {
+        "opening": "living_master",
+        "feature": "hinge",
+        "side": "high",
+        "sources": [
+          {"video": "Video ZR3-1615.mp4", "t": [37, 41]},
+          {"video": "Video ZR3-1615.mp4", "t": [94, 97]}
+        ],
+        "confidence": "high"
+      },
+      {
+        "opening": "master_to_wc",
+        "feature": "hinge",
+        "side": "low",
+        "sources": [
+          {"photo": "Master WC_.jpg"},
+          {"video": "Video ZR3-1615.mp4", "t": [38, 41]},
+          {"video": "Video ZR3-1615.mp4", "t": [90, 93]}
+        ],
+        "confidence": "high"
+      },
+      {
+        "opening": "living_bed2",
+        "feature": "hinge",
+        "side": "high",
+        "sources": [
+          {"video": "Video ZR3-1615.mp4", "t": [135, 143]},
+          {"video": "Video ZR3-1615.mp4", "t": [160, 162]}
+        ],
+        "confidence": "high"
+      }
+    ],
+    "assumptions": [
+      "Individual dimensions follow from fitting the plan to 74.6 m². Wall thickness is approximated.",
+      "The ceiling height, the heights of fixtures and all hidden hardware are estimates.",
+      "Vases, bottles and other small decoration are illustrative.",
+      "The view corridor and the exterior are estimated from photos."
+    ]
+  },
+  "shell": {
+    "ceiling_height": 2.78,
+    "wall_thickness": 0.12,
+    "baseboard": {"height": 0.084, "finish": "joinery.dark"}
+  },
+  "rooms": [
+    {
+      "id": "balcony",
+      "name": {"vi": "Ban công", "en": "Main balcony"},
+      "kind": "balcony",
+      "min": [-1.5551, -4.49251],
+      "max": [1.4975, -3.51337],
+      "floor_y": -0.02,
+      "indoors": false,
+      "finishes": {"floor": "tile.floor", "walls": "wall.paint", "wall_tile": null},
+      "audio": {"floor": "balcony"}
+    },
+    {
+      "id": "living",
+      "name": {"vi": "Phòng khách và ăn", "en": "Living and dining"},
+      "kind": "living",
+      "min": [-1.5551, -3.51337],
+      "max": [1.4975, 1.38231],
+      "floor_y": 0.0,
+      "indoors": true,
+      "label_pos": [-0.10367, -1.01369],
+      "finishes": {"floor": "floor.main", "walls": "wall.paint", "wall_tile": null},
+      "audio": {"floor": "wood"}
+    },
+    {
+      "id": "common_wc",
+      "name": {"vi": "WC chung", "en": "Shared bathroom"},
+      "kind": "bathroom",
+      "min": [-4.49251, 0.17279],
+      "max": [-2.76462, 2.87981],
+      "floor_y": -0.015,
+      "indoors": true,
+      "label_pos": [-3.27147, 1.52054],
+      "finishes": {"floor": "tile.cool", "walls": "wall.paint", "wall_tile": "tile.cool"},
+      "audio": {"floor": "tile"}
+    },
+    {
+      "id": "foyer",
+      "name": {"vi": "Lối vào", "en": "Entry"},
+      "kind": "hall",
+      "min": [-2.76462, 0.17279],
+      "max": [-1.5551, 3.45577],
+      "floor_y": 0.0,
+      "indoors": true,
+      "label_pos": [-2.16562, 0.63356],
+      "finishes": {"floor": "floor.main", "walls": "wall.paint", "wall_tile": null},
+      "audio": {"floor": "wood"}
+    },
+    {
+      "id": "kitchen",
+      "name": {"vi": "Bếp", "en": "Kitchen"},
+      "kind": "kitchen",
+      "min": [-1.5551, 1.38231],
+      "max": [3.68616, 3.45577],
+      "floor_y": 0.0,
+      "indoors": true,
+      "label_pos": [0.86394, 1.92371],
+      "finishes": {"floor": "floor.main", "walls": "wall.paint", "wall_tile": null},
+      "audio": {"floor": "wood"}
+    },
+    {
+      "id": "loggia",
+      "name": {"vi": "Lô gia", "en": "Utility loggia"},
+      "kind": "loggia",
+      "min": [3.68616, 1.38231],
+      "max": [5.06847, 3.45577],
+      "floor_y": -0.02,
+      "indoors": false,
+      "label_pos": [4.37731, 1.84308],
+      "finishes": {"floor": "tile.floor", "walls": "wall.paint", "wall_tile": null},
+      "audio": {"floor": "balcony"}
+    },
+    {
+      "id": "master_bed",
+      "name": {"vi": "Phòng ngủ chính", "en": "Master bedroom"},
+      "kind": "bedroom",
+      "rects": [
+        {"min": [1.4975, -4.49251], "max": [5.06847, -0.80635]},
+        {"min": [1.4975, -0.80635], "max": [3.1102, 0.34558]}
+      ],
+      "floor_y": 0.0,
+      "indoors": true,
+      "label_pos": [2.28081, -2.64943],
+      "finishes": {"floor": "floor.main", "walls": "wall.paint", "wall_tile": null},
+      "audio": {"floor": "wood"}
+    },
+    {
+      "id": "master_wc",
+      "name": {"vi": "WC phòng chính", "en": "Ensuite"},
+      "kind": "bathroom",
+      "rects": [
+        {"min": [3.1102, -0.80635], "max": [5.06847, 0.51837]},
+        {"min": [3.1102, 0.51837], "max": [4.6077, 1.38231]},
+        {"min": [1.4975, 0.34558], "max": [3.1102, 1.38231]}
+      ],
+      "floor_y": -0.015,
+      "indoors": true,
+      "label_pos": [3.74375, 0.21887],
+      "finishes": {"floor": "tile.floor", "walls": "wall.paint", "wall_tile": "tile.warm"},
+      "audio": {"floor": "tile"}
+    },
+    {
+      "id": "bed2",
+      "name": {"vi": "Phòng ngủ 2", "en": "Bedroom 2"},
+      "kind": "bedroom",
+      "min": [-4.49251, -4.49251],
+      "max": [-1.5551, 0.17279],
+      "floor_y": 0.0,
+      "indoors": true,
+      "label_pos": [-2.16562, -1.31319],
+      "finishes": {"floor": "floor.main", "walls": "wall.paint", "wall_tile": null},
+      "audio": {"floor": "wood"}
+    }
+  ],
+  "openings": [
+    {
+      "id": "balcony_rail",
+      "kind": "balcony_rail",
+      "wall_axis": "z",
+      "wall_coord": -4.49251,
+      "center": -0.028800000000000048,
+      "width": 2.98348,
+      "from_room": "balcony",
+      "to_room": "exterior"
+    },
+    {
+      "id": "balcony_slider",
+      "kind": "slider",
+      "wall_axis": "z",
+      "wall_coord": -3.51337,
+      "center": -0.028799999999999937,
+      "width": 2.66094,
+      "from_room": "living",
+      "to_room": "balcony",
+      "active": 1,
+      "curtain": {"style": "pleat_sheer"}
+    },
+    {
+      "id": "master_window",
+      "kind": "window",
+      "wall_axis": "z",
+      "wall_coord": -4.49251,
+      "center": 3.282985,
+      "width": 2.1886499999999995,
+      "from_room": "master_bed",
+      "to_room": "exterior",
+      "active": -1
+    },
+    {
+      "id": "bed2_window",
+      "kind": "window",
+      "wall_axis": "z",
+      "wall_coord": -4.49251,
+      "center": -3.01804,
+      "width": 2.1195400000000006,
+      "from_room": "bed2",
+      "to_room": "exterior",
+      "active": 1
+    },
+    {
+      "id": "loggia_louvers",
+      "kind": "louver",
+      "style": "framed_bars",
+      "finishes": {"kerb": "accent.kerb"},
+      "wall_axis": "x",
+      "wall_coord": 5.06847,
+      "center": 2.41904,
+      "width": 1.9122000000000001,
+      "from_room": "loggia",
+      "to_room": "exterior"
+    },
+    {
+      "id": "main_entry",
+      "kind": "door",
+      "wall_axis": "z",
+      "wall_coord": 3.45577,
+      "center": -2.0965,
+      "width": 0.9676199999999999,
+      "from_room": "foyer",
+      "to_room": "exterior",
+      "style": "entry_smart",
+      "hinge": -1,
+      "swing_dir": -1,
+      "landing": {}
+    },
+    {
+      "id": "foyer_common_wc",
+      "kind": "door",
+      "wall_axis": "x",
+      "wall_coord": -2.76462,
+      "center": 0.812105,
+      "width": 0.7948299999999999,
+      "from_room": "foyer",
+      "to_room": "common_wc",
+      "style": "flush",
+      "hinge": -1,
+      "swing_dir": -1
+    },
+    {
+      "id": "foyer_living",
+      "kind": "arch",
+      "wall_axis": "x",
+      "wall_coord": -1.5551,
+      "center": 0.77755,
+      "width": 1.20952,
+      "from_room": "foyer",
+      "to_room": "living"
+    },
+    {
+      "id": "foyer_kitchen",
+      "kind": "arch",
+      "wall_axis": "x",
+      "wall_coord": -1.5551,
+      "center": 2.41904,
+      "width": 2.07346,
+      "from_room": "foyer",
+      "to_room": "kitchen"
+    },
+    {
+      "id": "living_kitchen",
+      "kind": "arch",
+      "wall_axis": "z",
+      "wall_coord": 1.38231,
+      "center": -0.028799999999999937,
+      "width": 3.0526,
+      "from_room": "living",
+      "to_room": "kitchen"
+    },
+    {
+      "id": "kitchen_loggia",
+      "kind": "door",
+      "wall_axis": "x",
+      "wall_coord": 3.68616,
+      "center": 1.95827,
+      "width": 0.8754599999999999,
+      "from_room": "kitchen",
+      "to_room": "loggia",
+      "style": "glazed",
+      "hinge": -1,
+      "swing_dir": 1
+    },
+    {
+      "id": "living_master",
+      "kind": "door",
+      "wall_axis": "x",
+      "wall_coord": 1.4975,
+      "center": -0.207345,
+      "width": 0.85243,
+      "from_room": "living",
+      "to_room": "master_bed",
+      "style": "flush",
+      "hinge": 1,
+      "swing_dir": 1
+    },
+    {
+      "id": "master_to_wc",
+      "kind": "door",
+      "wall_axis": "x",
+      "wall_coord": 3.1102,
+      "center": -0.20734499999999997,
+      "width": 0.8063499999999999,
+      "from_room": "master_bed",
+      "to_room": "master_wc",
+      "style": "flush",
+      "hinge": -1,
+      "swing_dir": 1
+    },
+    {
+      "id": "living_bed2",
+      "kind": "door",
+      "wall_axis": "x",
+      "wall_coord": -1.5551,
+      "center": -0.36861499999999997,
+      "width": 0.82939,
+      "from_room": "living",
+      "to_room": "bed2",
+      "style": "flush",
+      "hinge": 1,
+      "swing_dir": -1
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "living_sofa",
+      "type": "sofa",
+      "style": "daybed_timber",
+      "room": "living",
+      "label": "Sofa",
+      "pos": [-1.08281, -2.11378],
+      "size": [0.80635, 2.06194],
+      "yaw_deg": 90,
+      "mirror_x": false,
+      "loose": true,
+      "anchors": []
+    },
+    {
+      "id": "living_coffee_table",
+      "type": "coffee_table",
+      "style": "box_hairpin",
+      "room": "living",
+      "label": "Tea",
+      "pos": [-0.22463, -2.08498],
+      "size": [0.5414, 1.12889],
+      "yaw_deg": 90,
+      "loose": true
+    },
+    {
+      "id": "living_tv",
+      "type": "tv",
+      "style": "wall",
+      "room": "living",
+      "label": "TV",
+      "pos": [1.38807, -2.09074],
+      "size": [0.10367, 1.43991],
+      "yaw_deg": -90
+    },
+    {
+      "id": "living_dining_set",
+      "type": "dining_set",
+      "style": "rect_4",
+      "room": "living",
+      "label": "Dining",
+      "pos": [0.81787, 0.77755],
+      "size": [1.198, 0.97914],
+      "yaw_deg": 0,
+      "loose": true
+    },
+    {
+      "id": "foyer_console",
+      "type": "console",
+      "style": "moulded_doors",
+      "room": "foyer",
+      "label": "Console",
+      "pos": [-2.50544, 1.89492],
+      "size": [0.40317, 1.02521],
+      "yaw_deg": 90,
+      "loose": true
+    },
+    {
+      "id": "kitchen_fridge",
+      "type": "fridge",
+      "style": "side_by_side",
+      "params": {"control_side": "right"},
+      "room": "kitchen",
+      "label": "Fridge",
+      "pos": [-0.2995, 3.04108],
+      "size": [0.82939, 0.73723],
+      "yaw_deg": 180,
+      "mirror_x": false,
+      "anchors": [{"feature": "controls", "side": "right"}]
+    },
+    {
+      "id": "kitchen_run",
+      "type": "kitchen_run",
+      "params": {"modules": ["door", "oven", "door", "door", "door", "door"]},
+      "room": "kitchen",
+      "label": "Sink -> Hob",
+      "pos": [1.86612, 3.08716],
+      "size": [3.38666, 0.64508],
+      "yaw_deg": 180,
+      "mirror_x": false,
+      "anchors": [
+        {"feature": "sink", "near": "kitchen_fridge"},
+        {"feature": "hob", "near": "kitchen_loggia"}
+      ]
+    },
+    {
+      "id": "loggia_washer",
+      "type": "washer",
+      "style": "front_load",
+      "room": "loggia",
+      "label": "Wash",
+      "pos": [4.34851, 3.07564],
+      "size": [0.6566, 0.62204],
+      "yaw_deg": 180
+    },
+    {
+      "id": "master_bed_bed",
+      "type": "bed",
+      "style": "platform_dimple",
+      "params": {"drawers": 1},
+      "room": "master_bed",
+      "label": "Master Bed",
+      "pos": [3.98566, -2.96045],
+      "size": [2.05043, 1.82004],
+      "yaw_deg": -90
+    },
+    {
+      "id": "master_bed_wardrobe",
+      "type": "wardrobe",
+      "style": "sliding",
+      "params": {"doors": 2, "uppers": 4, "shelf_top": "cupboard"},
+      "finishes": {"pull": "metal.steel"},
+      "room": "master_bed",
+      "label": "Wardrobe",
+      "pos": [4.0375, -1.15192],
+      "size": [1.78548, 0.57596],
+      "yaw_deg": 180,
+      "mirror_x": false,
+      "anchors": [{"feature": "shelf", "near": "living_master"}]
+    },
+    {
+      "id": "master_bed_vanity",
+      "type": "vanity",
+      "style": "desk_round_led",
+      "params": {"pedestal_side": "right"},
+      "finishes": {"ring": "metal.chrome"},
+      "room": "master_bed",
+      "label": "Desk",
+      "pos": [4.71713, -1.69909],
+      "size": [0.58748, 0.49533],
+      "yaw_deg": -90,
+      "mirror_x": false,
+      "anchors": [{"feature": "pedestal", "side": "right"}]
+    },
+    {
+      "id": "master_wc_basin_mirror",
+      "type": "basin_mirror",
+      "style": "slab",
+      "room": "master_wc",
+      "label": "Sink",
+      "pos": [4.76897, -0.13823],
+      "size": [0.48381, 1.22104],
+      "yaw_deg": -90,
+      "mirror_x": false,
+      "anchors": []
+    },
+    {
+      "id": "master_wc_toilet",
+      "type": "toilet",
+      "style": "close_coupled",
+      "params": {"controls": "left"},
+      "room": "master_wc",
+      "label": "WC",
+      "pos": [4.21604, 0.93882],
+      "size": [0.66812, 0.47229],
+      "yaw_deg": -90,
+      "mirror_x": false,
+      "anchors": [{"feature": "controls", "side": "left"}]
+    },
+    {
+      "id": "master_wc_shower",
+      "type": "shower",
+      "style": "recessed",
+      "params": {"drain_side": "left", "handset_side": "right", "door_side": "left"},
+      "room": "master_wc",
+      "label": "Shower",
+      "pos": [2.33841, 0.8697],
+      "size": [1.54358, 0.88698],
+      "yaw_deg": 90,
+      "mirror_x": false,
+      "anchors": [
+        {"feature": "drain", "side": "left"},
+        {"feature": "handset", "side": "right"},
+        {"feature": "door", "side": "left"}
+      ]
+    },
+    {
+      "id": "bed2_bed",
+      "type": "bed",
+      "style": "upholstered_channel",
+      "params": {"drawers": 1},
+      "room": "bed2",
+      "label": "Bed 2",
+      "pos": [-3.43273, -3.01228],
+      "size": [2.00435, 1.76244],
+      "yaw_deg": 90
+    },
+    {
+      "id": "bed2_wardrobe",
+      "type": "wardrobe",
+      "style": "hinged",
+      "room": "bed2",
+      "label": "Wardrobe",
+      "pos": [-3.54793, -0.18431],
+      "size": [1.72789, 0.599],
+      "yaw_deg": 180,
+      "mirror_x": true,
+      "anchors": [{"feature": "shelf", "near": "living_bed2"}]
+    },
+    {
+      "id": "bed2_vanity",
+      "type": "vanity",
+      "style": "desk_round_led",
+      "params": {"pedestal_side": "left", "drawers": 2},
+      "finishes": {"ring": "metal.chrome"},
+      "room": "bed2",
+      "label": "Desk",
+      "pos": [-4.16997, -1.34775],
+      "size": [0.52989, 1.10585],
+      "yaw_deg": 90,
+      "mirror_x": false,
+      "anchors": [{"feature": "pedestal", "side": "left"}]
+    },
+    {
+      "id": "common_wc_basin_mirror",
+      "type": "basin_mirror",
+      "style": "slab",
+      "room": "common_wc",
+      "label": "Sink",
+      "pos": [-4.19876, 0.599],
+      "size": [0.47229, 0.73723],
+      "yaw_deg": 90,
+      "mirror_x": false,
+      "anchors": []
+    },
+    {
+      "id": "common_wc_toilet",
+      "type": "toilet",
+      "style": "close_coupled",
+      "params": {"controls": "none"},
+      "room": "common_wc",
+      "label": "WC",
+      "pos": [-4.10085, 1.42263],
+      "size": [0.66812, 0.47229],
+      "yaw_deg": 90,
+      "mirror_x": false,
+      "anchors": []
+    },
+    {
+      "id": "common_wc_shower",
+      "type": "shower",
+      "style": "walk_in",
+      "params": {
+        "drain_side": "right",
+        "handset_side": "right",
+        "door_side": "left",
+        "riser": "right",
+        "kerb": true
+      },
+      "room": "common_wc",
+      "label": "Shower",
+      "pos": [-3.62856, 2.38448],
+      "size": [1.61269, 0.87546],
+      "yaw_deg": 180,
+      "mirror_x": false,
+      "anchors": [
+        {"feature": "drain", "side": "right"},
+        {"feature": "handset", "side": "right"},
+        {"feature": "door", "side": "left"}
+      ]
+    },
+    {
+      "id": "living_ac",
+      "type": "ac_cassette",
+      "room": "living",
+      "pos": [-0.028799999999999937, -1.06553]
+    },
+    {
+      "id": "master_bed_ac",
+      "type": "ac_cassette",
+      "room": "master_bed",
+      "pos": [3.282985, -2.64943]
+    }
+  ],
+  "props": [
+    {
+      "id": "living_sofa_remote",
+      "type": "remote",
+      "on": "living_sofa.seat",
+      "offset": [0.53, 0, 0.043],
+      "label": "remote",
+      "movable": true,
+      "grip": 0.01,
+      "yaw_deg": 18.907607,
+      "fit": "support"
+    },
+    {
+      "id": "living_coffee_table_tea",
+      "type": "tea_set",
+      "on": "living_coffee_table.top",
+      "offset": [0, -0.0035, 0],
+      "fit": "support"
+    },
+    {
+      "id": "living_coffee_table_teapot",
+      "type": "teapot",
+      "on": "living_coffee_table.top",
+      "offset": [0, 0.033, 0],
+      "label": "teapot",
+      "movable": true,
+      "grip": 0.071,
+      "fit": "support"
+    },
+    {
+      "id": "living_dining_set_vase",
+      "type": "vase",
+      "style": "gourd",
+      "on": "living_dining_set.top",
+      "offset": [0, 0.002, 0],
+      "label": "dining vase",
+      "movable": true,
+      "grip": 0.107,
+      "params": {"scale": 0.89, "facets": 42, "detail": 3},
+      "fit": "support"
+    },
+    {
+      "id": "living_dining_set_holder",
+      "type": "assembly",
+      "on": "living_dining_set.top",
+      "offset": [0.32, 0.007, 0],
+      "params": {
+        "footprint": [0.158, 0.048],
+        "parts": [
+          {
+            "shape": "box",
+            "role": "joinery.white",
+            "at": [0, 0, 0],
+            "size": [0.158, 0.017, 0.048],
+            "radius": 0.008
+          }
+        ]
+      },
+      "fit": "support"
+    },
+    {
+      "id": "foyer_console_vase",
+      "type": "vase",
+      "style": "ovoid_wide",
+      "on": "foyer_console.top",
+      "label": "console vase",
+      "movable": true,
+      "grip": 0.133,
+      "finishes": {"body": "accent.warm", "ornament": "metal.brass"},
+      "fit": "support"
+    },
+    {
+      "id": "foyer_console_intercom",
+      "type": "assembly",
+      "on": "foyer_console.top",
+      "params": {
+        "footprint": [0.231, 0.03],
+        "parts": [
+          {
+            "shape": "box",
+            "role": "panel.black",
+            "at": [0.131, 0.558, -0.15],
+            "size": [0.231, 0.144, 0.033],
+            "radius": 0.009
+          },
+          {
+            "shape": "box",
+            "role": "accent.cool",
+            "at": [0.131, 0.558, -0.131],
+            "size": [0.181, 0.114, 0.004]
+          },
+          {
+            "shape": "box",
+            "role": "display",
+            "at": [0.132, 0.583, -0.128],
+            "size": [0.065, 0.002, 0.001]
+          },
+          {
+            "shape": "box",
+            "role": "display",
+            "at": [0.132, 0.57, -0.128],
+            "size": [0.065, 0.002, 0.001]
+          },
+          {
+            "shape": "box",
+            "role": "display",
+            "at": [0.132, 0.557, -0.128],
+            "size": [0.065, 0.002, 0.001]
+          },
+          {
+            "shape": "box",
+            "role": "display",
+            "at": [0.132, 0.544, -0.128],
+            "size": [0.065, 0.002, 0.001]
+          }
+        ]
+      },
+      "fit": "support"
+    },
+    {
+      "id": "kitchen_run_bottle_a",
+      "type": "bottle",
+      "style": "pump",
+      "on": "kitchen_run.counter",
+      "label": "kitchen bottle",
+      "params": {"wall": 0.0025},
+      "offset": [1.733, 0, 0.131],
+      "fit": "support"
+    },
+    {
+      "id": "kitchen_run_bottle_b",
+      "type": "bottle",
+      "style": "pump",
+      "on": "kitchen_run.counter",
+      "label": "kitchen bottle",
+      "params": {"wall": 0.0025},
+      "offset": [2.944, 0, 0.131],
+      "finishes": {"body": "accent.cool"},
+      "fit": "support"
+    },
+    {
+      "id": "kitchen_run_kettle",
+      "type": "assembly",
+      "on": "kitchen_run.counter",
+      "offset": [1.446, 0.001, 0.187],
+      "params": {
+        "footprint": [0.3, 0.2],
+        "parts": [
+          {
+            "shape": "disc",
+            "role": "metal.black",
+            "at": [0, 0, 0],
+            "radius": 0.102,
+            "height": 0.039
+          },
+          {
+            "shape": "disc",
+            "role": "glass",
+            "at": [0.0, 0.033, 0.0],
+            "radius": 0.091,
+            "height": 0.173
+          },
+          {
+            "shape": "ring",
+            "role": "metal.steel",
+            "at": [0.0, 0.058, 0.0],
+            "radius": 0.091,
+            "tube": 0.006
+          },
+          {
+            "shape": "rod",
+            "role": "metal.black",
+            "at": [0, 0, 0],
+            "radius": 0.029,
+            "radius_end": 0.015,
+            "path": [[-0.06, 0.191, 0.0], [-0.144, 0.226, 0.0]]
+          },
+          {
+            "shape": "disc",
+            "role": "metal.black",
+            "at": [0.0, 0.204, 0.0],
+            "radius": 0.097,
+            "height": 0.033
+          },
+          {
+            "shape": "ring",
+            "role": "metal.black",
+            "at": [0.098, 0.123, 0.003],
+            "radius": 0.063,
+            "tube": 0.015,
+            "axis": "z"
+          }
+        ]
+      },
+      "fit": "support"
+    },
+    {
+      "id": "kitchen_run_socket",
+      "type": "assembly",
+      "on": "kitchen_run.splash",
+      "offset": [1.38, 0.151, 0.021],
+      "params": {
+        "footprint": [0.094, 0.03],
+        "parts": [
+          {
+            "shape": "box",
+            "role": "joinery.white",
+            "at": [0, 0, 0],
+            "size": [0.094, 0.1, 0.028],
+            "radius": 0.006
+          },
+          {
+            "shape": "tube",
+            "role": "metal.black",
+            "at": [0, 0, 0],
+            "path": [
+              [0.0, -0.001, 0.024],
+              [0.019544, -0.016333, 0.026967],
+              [0.038233, -0.031667, 0.029933],
+              [0.055252, -0.047, 0.0329],
+              [0.069856, -0.062333, 0.035867],
+              [0.081406, -0.077667, 0.038833],
+              [0.089399, -0.093, 0.0418],
+              [0.093485, -0.108333, 0.044767],
+              [0.093485, -0.123667, 0.047733],
+              [0.089399, -0.139, 0.0507],
+              [0.081406, -0.154333, 0.053667],
+              [0.069856, -0.169667, 0.056633],
+              [0.055252, -0.185, 0.0596],
+              [0.038233, -0.200333, 0.062567],
+              [0.019544, -0.215667, 0.065533],
+              [0.0, -0.231, 0.0685],
+              [-0.019544, -0.246333, 0.071467],
+              [-0.038233, -0.261667, 0.074433],
+              [-0.055252, -0.277, 0.0774],
+              [-0.069856, -0.292333, 0.080367],
+              [-0.081406, -0.307667, 0.083333],
+              [-0.089399, -0.323, 0.0863],
+              [-0.093485, -0.338333, 0.089267],
+              [-0.093485, -0.353667, 0.092233],
+              [-0.089399, -0.369, 0.0952],
+              [-0.081406, -0.384333, 0.098167],
+              [-0.069856, -0.399667, 0.101133],
+              [-0.055252, -0.415, 0.1041],
+              [-0.038233, -0.430333, 0.107067],
+              [-0.019544, -0.445667, 0.110033],
+              [-0.0, -0.461, 0.113]
+            ],
+            "radius": 0.006
+          }
+        ]
+      },
+      "fit": "support"
+    },
+    {
+      "id": "master_bed_wardrobe_vase_1",
+      "type": "vase",
+      "style": "jar",
+      "on": "master_bed_wardrobe.shelf_2",
+      "label": "shelf vase",
+      "offset": [0, 0.0005, 0],
+      "params": {"scale": 0.95},
+      "finishes": {"body": "ceramic.white"},
+      "fit": "support"
+    },
+    {
+      "id": "master_bed_wardrobe_vase_2",
+      "type": "vase",
+      "style": "gourd",
+      "on": "master_bed_wardrobe.shelf_3",
+      "label": "shelf vase",
+      "offset": [0, 0.0005, 0],
+      "params": {"scale": 0.86},
+      "finishes": {"body": "accent.cool"},
+      "fit": "support"
+    },
+    {
+      "id": "master_bed_vanity_tissue",
+      "type": "assembly",
+      "on": "master_bed_vanity.top",
+      "offset": [0.29, 0.0245, -0.016],
+      "params": {
+        "footprint": [0.227, 0.133],
+        "parts": [
+          {
+            "shape": "box",
+            "role": "accent.cool",
+            "at": [0, 0, 0],
+            "size": [0.227, 0.061, 0.133],
+            "radius": 0.025
+          }
+        ]
+      },
+      "fit": "support"
+    },
+    {
+      "id": "bed2_wardrobe_canister_1",
+      "type": "vase",
+      "style": "cylinder",
+      "on": "bed2_wardrobe.shelf_1",
+      "label": "canister",
+      "offset": [-0.03, 0.0005, -0.16],
+      "params": {"scale": 0.85},
+      "finishes": {"body": "accent.cool"},
+      "fit": "support"
+    },
+    {
+      "id": "bed2_wardrobe_canister_2",
+      "type": "vase",
+      "style": "cylinder",
+      "on": "bed2_wardrobe.shelf_1",
+      "label": "canister",
+      "offset": [-0.03, 0.0005, 0],
+      "params": {"scale": 0.72},
+      "finishes": {"body": "accent.cool"},
+      "fit": "support"
+    },
+    {
+      "id": "bed2_wardrobe_canister_3",
+      "type": "vase",
+      "style": "cylinder",
+      "on": "bed2_wardrobe.shelf_1",
+      "label": "canister",
+      "offset": [-0.03, 0.0005, 0.15],
+      "params": {"scale": 0.65},
+      "finishes": {"body": "accent.cool"},
+      "fit": "support"
+    },
+    {
+      "id": "bed2_wardrobe_vase_1",
+      "type": "vase",
+      "style": "baluster",
+      "on": "bed2_wardrobe.shelf_2",
+      "label": "shelf vase",
+      "offset": [0, 0.0005, 0],
+      "params": {"scale": 0.9},
+      "finishes": {"body": "ceramic.white"},
+      "fit": "support"
+    },
+    {
+      "id": "bed2_wardrobe_vase_2",
+      "type": "vase",
+      "style": "jar",
+      "on": "bed2_wardrobe.shelf_3",
+      "label": "shelf vase",
+      "offset": [0, 0.0005, 0],
+      "params": {"scale": 0.8},
+      "finishes": {"body": "ceramic.white"},
+      "fit": "support"
+    },
+    {
+      "id": "bed2_vanity_tissue",
+      "type": "assembly",
+      "on": "bed2_vanity.top",
+      "offset": [-0.29, 0.0245, -0.016],
+      "params": {
+        "footprint": [0.227, 0.133],
+        "parts": [
+          {
+            "shape": "box",
+            "role": "accent.cool",
+            "at": [0, 0, 0],
+            "size": [0.227, 0.061, 0.133],
+            "radius": 0.025
+          }
+        ]
+      },
+      "fit": "support"
+    }
+  ],
+  "tour": {
+    "views": [
+      {
+        "id": "living",
+        "eye": [-0.82939, 1.46, 0.0],
+        "target": [-0.09215, 1.18, -2.98348],
+        "fov": 67,
+        "label": {"vi": "Phòng khách", "en": "Living room"}
+      },
+      {
+        "id": "balcony",
+        "eye": [0.31102, 1.8, -4.2506],
+        "target": [0.0, -30, -38.35908],
+        "fov": 67,
+        "label": {"vi": "Ban công", "en": "Balcony"}
+      },
+      {
+        "id": "kitchen",
+        "eye": [-0.77179, 1.48, 1.54358],
+        "target": [1.34775, 1.17, 3.28298],
+        "fov": 75,
+        "label": {"vi": "Bếp", "en": "Kitchen"}
+      },
+      {
+        "id": "master",
+        "eye": [1.90068, 1.41, -4.10085],
+        "target": [4.13541, 1.07, -1.96979],
+        "fov": 72,
+        "label": {"vi": "Phòng ngủ chính", "en": "Master bedroom"}
+      },
+      {
+        "id": "ensuite",
+        "eye": [3.23691, 1.39, -0.2419],
+        "target": [4.78049, 1.1, 0.17279],
+        "fov": 88,
+        "label": {"vi": "WC phòng chính", "en": "Ensuite"}
+      },
+      {
+        "id": "bedroom",
+        "eye": [-1.88916, 1.45, -1.45142],
+        "target": [-3.68616, 1.03, -3.13323],
+        "fov": 71,
+        "label": {"vi": "Phòng ngủ 2", "en": "Bedroom 2"}
+      },
+      {
+        "id": "common",
+        "eye": [-2.89133, 1.34, 0.71419],
+        "target": [-4.23908, 1.04, 1.41687],
+        "fov": 94,
+        "label": {"vi": "WC chung", "en": "Shared bathroom"}
+      },
+      {
+        "id": "entry",
+        "eye": [-1.69333, 1.47, 2.85677],
+        "target": [-2.7531, 1.09, 1.09433],
+        "fov": 75,
+        "label": {"vi": "Lối vào", "en": "Entry"}
+      },
+      {
+        "id": "loggia",
+        "eye": [4.0087, 1.44, 1.83156],
+        "target": [4.36579, 0.89, 3.16779],
+        "fov": 80,
+        "label": {"vi": "Lô gia", "en": "Loggia"}
+      },
+      {
+        "id": "master_alcove",
+        "eye": [0.58748, 1.42, -0.20735],
+        "target": [4.64226, 1.27, -0.20735],
+        "fov": 81,
+        "label": {"vi": "Góc phòng ngủ chính", "en": "Master alcove"}
+      },
+      {
+        "id": "galley",
+        "eye": [3.28298, 1.5, 2.02739],
+        "target": [-1.20952, 1.16, 2.55727],
+        "fov": 70,
+        "label": {"vi": "Bếp nhìn ra lối vào", "en": "Kitchen toward entry"}
+      },
+      {
+        "id": "wardrobe",
+        "eye": [-1.99283, 1.43, -4.03174],
+        "target": [-3.53641, 1.18, -0.20735],
+        "fov": 65,
+        "label": {"vi": "Tủ áo phòng ngủ 2", "en": "Bedroom 2 wardrobe"}
+      },
+      {
+        "id": "console",
+        "eye": [-0.94458, 1.43, 1.70485],
+        "target": [-2.76462, 1.14, 1.40535],
+        "fov": 68,
+        "label": {"vi": "Bàn ở lối vào", "en": "Entry console"}
+      },
+      {
+        "id": "shower",
+        "eye": [3.51337, 1.41, 0.88698],
+        "target": [1.5551, 1.22, 0.88698],
+        "fov": 75,
+        "label": {"vi": "Vòi sen", "en": "Shower"}
+      },
+      {
+        "id": "tea",
+        "eye": [0.93306, 1.1, -0.96762],
+        "target": [-0.36862, 0.53, -2.30385],
+        "fov": 57,
+        "label": {"vi": "Bàn trà", "en": "Tea table"}
+      },
+      {
+        "id": "alcove_shelf",
+        "eye": [2.0965, 1.4, -2.46512],
+        "target": [3.61704, 1.17, -1.10585],
+        "fov": 69,
+        "label": {"vi": "Kệ góc", "en": "Alcove shelf"}
+      },
+      {
+        "id": "loggia_view",
+        "eye": [4.19992, 1.55, 1.95021],
+        "target": [5.69972, 1.05, 2.84986],
+        "fov": 62,
+        "label": {"vi": "Hồ nhìn từ lô gia", "en": "Lake from the loggia"}
+      },
+      {
+        "id": "bed2_entry",
+        "eye": [-0.70037, 1.45, -0.83975],
+        "target": [-2.83949, 1.2, -0.20043],
+        "fov": 62,
+        "label": {"vi": "Vào phòng ngủ 2", "en": "Into bedroom 2"}
+      },
+      {
+        "id": "skyline",
+        "eye": [0.10367, 1.65, -4.193],
+        "target": [0.0, -7, -45.84659],
+        "fov": 65,
+        "label": {"vi": "Toàn cảnh thành phố", "en": "City view"}
+      },
+      {
+        "id": "living_dining",
+        "eye": [-0.91002, 1.56, 2.4536],
+        "target": [0.49533, 1.12, -1.47446],
+        "fov": 57,
+        "label": {"vi": "Phòng khách và ăn", "en": "Living and dining"}
+      }
+    ],
+    "walks": [
+      [[-0.18431, -0.19583], [2.30385, -0.19583], [3.6516, -0.19583]],
+      [[-1.91219, 0.8409], [-3.46729, 0.8409]],
+      [[2.30385, -0.19583], [2.30385, -2.82221]],
+      [[-2.01587, 2.995], [-2.01587, 1.01369], [-0.74875, 1.01369], [-0.74875, -0.57596]],
+      [[-1.08281, 2.00435], [4.35427, 2.00435]]
+    ],
+    "splat": "home-c7df42ec5af94f26"
+  }
+}

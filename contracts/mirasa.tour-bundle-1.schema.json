@@ -1,0 +1,245 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mirasa.atumplatform.com/schemas/mirasa.tour-bundle-1.schema.json",
+  "title": "Mirasa Published Tour Bundle Manifest (mirasa.tour-bundle/1)",
+  "description": "Immutable manifest describing a published Godot Web walkthrough bundle, its sanitized photos, poster, OpenGraph image, optional 720p silent walkthrough video, ordered views, plan verification badge, and SHA-256 inventory of all public files (excluding bundle.json itself).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "listing_key",
+    "site_id",
+    "engine",
+    "bridge_protocol",
+    "source_commit",
+    "created_at",
+    "initial_bytes",
+    "plan",
+    "views",
+    "photos",
+    "poster",
+    "og_image",
+    "files"
+  ],
+  "properties": {
+    "schema": {
+      "const": "mirasa.tour-bundle/1"
+    },
+    "listing_key": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128
+    },
+    "site_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{2,80}$",
+      "description": "Public site identifier. Must be opaque when listing unit_precision is not exact."
+    },
+    "bundle_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "engine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "const": "godot" },
+        "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+(\\.[0-9]+)?([a-z0-9.-]+)?$" },
+        "template_sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "bridge_protocol": {
+      "const": "mirasa.tour/1"
+    },
+    "source_commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{7,40}$",
+      "description": "Git commit SHA of the Mirasa repository used to build this export."
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "initial_bytes": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Total uncompressed/transfer initial payload size in bytes disclosed on the tap-to-enter button."
+    },
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["verified", "estimated"]
+        },
+        "source": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "title": { "type": "string", "minLength": 1, "maxLength": 240 },
+            "url": { "type": ["string", "null"], "format": "uri" },
+            "sheet": { "type": "string", "minLength": 1, "maxLength": 240 },
+            "stack": { "type": ["string", "null"], "minLength": 1, "maxLength": 32 },
+            "checked_at": { "type": "string", "format": "date" }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "status": { "const": "verified" } },
+            "required": ["status"]
+          },
+          "then": {
+            "required": ["source"],
+            "properties": {
+              "source": {
+                "type": "object",
+                "required": ["title", "checked_at"]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "views": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "index", "label"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+          "index": { "type": "integer", "minimum": 0 },
+          "label": { "$ref": "#/$defs/i18nText" }
+        }
+      }
+    },
+    "photos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "order",
+          "path",
+          "sha256",
+          "bytes",
+          "width",
+          "height",
+          "label",
+          "sanitized",
+          "exif_stripped"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/sha256",
+            "description": "Full 64-hex SHA-256 of the sanitized JPEG file; must match sha256 and filename."
+          },
+          "order": { "type": "integer", "minimum": 1 },
+          "path": {
+            "type": "string",
+            "pattern": "^godot/photos/[0-9a-f]{64}\\.jpg$"
+          },
+          "sha256": { "$ref": "#/$defs/sha256" },
+          "bytes": { "type": "integer", "minimum": 1 },
+          "width": { "type": "integer", "minimum": 1 },
+          "height": { "type": "integer", "minimum": 1 },
+          "label": { "$ref": "#/$defs/i18nText" },
+          "view_id": { "type": ["string", "null"], "pattern": "^[a-z0-9_]+$" },
+          "sanitized": { "const": true },
+          "exif_stripped": { "const": true }
+        }
+      }
+    },
+    "poster": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256", "bytes", "width", "height"],
+      "properties": {
+        "path": { "const": "poster.jpg" },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "bytes": { "type": "integer", "minimum": 1 },
+        "width": { "type": "integer", "minimum": 320 },
+        "height": { "type": "integer", "minimum": 180 }
+      }
+    },
+    "og_image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256", "bytes", "width", "height"],
+      "properties": {
+        "path": { "const": "og.jpg" },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "bytes": { "type": "integer", "minimum": 1 },
+        "width": { "const": 1200 },
+        "height": { "const": 630 }
+      }
+    },
+    "video": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256",
+        "bytes",
+        "width",
+        "height",
+        "duration_sec",
+        "codec",
+        "audio_stripped",
+        "fast_start"
+      ],
+      "properties": {
+        "path": { "const": "video/walkthrough-720p.mp4" },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "bytes": { "type": "integer", "minimum": 1 },
+        "width": { "type": "integer", "minimum": 320, "maximum": 1920 },
+        "height": { "type": "integer", "minimum": 320, "maximum": 1920 },
+        "duration_sec": { "type": "number", "exclusiveMinimum": 0 },
+        "codec": { "const": "h264" },
+        "audio_stripped": { "const": true },
+        "fast_start": { "const": true }
+      }
+    },
+    "files": {
+      "type": "array",
+      "minItems": 5,
+      "description": "Complete inventory of every approved public file in the bundle prefix (excluding bundle.json itself).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "bytes", "sha256", "content_type"],
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^(?!/)(?!bundle\\.json$)(?!.*\\.\\.)[A-Za-z0-9_./-]+$"
+          },
+          "bytes": { "type": "integer", "minimum": 0 },
+          "sha256": { "$ref": "#/$defs/sha256" },
+          "content_type": { "type": "string", "minLength": 3, "maxLength": 120 }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "i18nText": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["vi", "en"],
+      "properties": {
+        "vi": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "en": { "type": "string", "minLength": 1, "maxLength": 240 }
+      }
+    }
+  }
+}

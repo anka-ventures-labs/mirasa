@@ -1,0 +1,95 @@
+{
+  "schema": "mirasa.assets/1",
+  "licence": "CC0-1.0",
+  "note": "The pinned files are WebP derivatives. A fresh download from the origin page has other bytes and is refused.",
+  "assets": {
+    "oak_wood_planks_diff": {
+      "file": "oak_wood_planks_diff.webp",
+      "sha256": "60fd0987daab91ac29fd1db257c60b3ba0dcc7a9e0de85fa3bc9c78f5fac44bc",
+      "kind": "scan",
+      "url": "https://raw.githubusercontent.com/minhnkn22/wanderlust/b314685b4625b6c58f96818deb86748763cf18d4/src/assets/oak_wood_planks_diff.webp",
+      "origin": "https://polyhaven.com/a/oak_wood_planks",
+      "authors": "Dimitrios Savva"
+    },
+    "oak_wood_planks_nor_gl": {
+      "file": "oak_wood_planks_nor_gl.webp",
+      "sha256": "875519d4f9994a79f4e6891443b92ab528d5cfc71327350f997e4463659d3a48",
+      "kind": "scan",
+      "url": "https://raw.githubusercontent.com/minhnkn22/wanderlust/b314685b4625b6c58f96818deb86748763cf18d4/src/assets/oak_wood_planks_nor_gl.webp",
+      "origin": "https://polyhaven.com/a/oak_wood_planks",
+      "authors": "Dimitrios Savva"
+    },
+    "natural_walnut_veneer_diff": {
+      "file": "natural_walnut_veneer_diff.webp",
+      "sha256": "da89e59c41845061d9c04808a4b777fe9a03d694741eca5317d6591e7e528d3a",
+      "kind": "scan",
+      "url": "https://raw.githubusercontent.com/minhnkn22/wanderlust/b314685b4625b6c58f96818deb86748763cf18d4/src/assets/natural_walnut_veneer_diff.webp",
+      "origin": "https://polyhaven.com/a/natural_walnut_veneer",
+      "authors": "Jenelle van Heerden"
+    },
+    "natural_walnut_veneer_nor_gl": {
+      "file": "natural_walnut_veneer_nor_gl.webp",
+      "sha256": "f3da0e36ec5e4593af7570a081d8ac506dc5ec19498e1e9d3d6ed628f458ff71",
+      "kind": "scan",
+      "url": "https://raw.githubusercontent.com/minhnkn22/wanderlust/b314685b4625b6c58f96818deb86748763cf18d4/src/assets/natural_walnut_veneer_nor_gl.webp",
+      "origin": "https://polyhaven.com/a/natural_walnut_veneer",
+      "authors": "Jenelle van Heerden"
+    },
+    "cotton_jersey_diff": {
+      "file": "cotton_jersey_diff.webp",
+      "sha256": "2f962b22570e67e02b239d01b2d30311543bb142837d97a010c7ac6fce743276",
+      "kind": "scan",
+      "url": "https://raw.githubusercontent.com/minhnkn22/wanderlust/b314685b4625b6c58f96818deb86748763cf18d4/src/assets/cotton_jersey_diff.webp",
+      "origin": "https://polyhaven.com/a/cotton_jersey",
+      "authors": "colormass, Rico Cilliers"
+    },
+    "cotton_jersey_nor_gl": {
+      "file": "cotton_jersey_nor_gl.webp",
+      "sha256": "681a68f06dea81536a4406d2d736c27006d7d004c2d96c1b72a5d82ba4996225",
+      "kind": "scan",
+      "url": "https://raw.githubusercontent.com/minhnkn22/wanderlust/b314685b4625b6c58f96818deb86748763cf18d4/src/assets/cotton_jersey_nor_gl.webp",
+      "origin": "https://polyhaven.com/a/cotton_jersey",
+      "authors": "colormass, Rico Cilliers"
+    },
+    "grass_path_3": {
+      "file": "grass_path_3.webp",
+      "sha256": "276100f595a903ceb81a51b2816ef4e25940563548afde953b8d2063132c5f3f",
+      "kind": "scan",
+      "url": "https://raw.githubusercontent.com/minhnkn22/wanderlust/b314685b4625b6c58f96818deb86748763cf18d4/src/assets/grass_path_3.webp",
+      "origin": "https://polyhaven.com/a/grass_path_3",
+      "authors": "Rob Tuytel"
+    },
+    "illovo_beach_balcony": {
+      "file": "illovo_beach_balcony.webp",
+      "sha256": "8872b2de8008ea332f10dafc1a270ec91bad8070602e419b493400f842f99f33",
+      "kind": "panorama",
+      "url": "https://raw.githubusercontent.com/minhnkn22/wanderlust/b314685b4625b6c58f96818deb86748763cf18d4/src/assets/illovo_beach_balcony.webp",
+      "origin": "https://polyhaven.com/a/illovo_beach_balcony",
+      "authors": "Greg Zaal"
+    },
+    "kloofendal_overcast_puresky": {
+      "file": "kloofendal_overcast_puresky.webp",
+      "sha256": "7efd6b327ce055a820e4d810934258d102cc07e81be7e9570ac290e4276ff836",
+      "kind": "sky",
+      "url": "https://raw.githubusercontent.com/minhnkn22/wanderlust/b314685b4625b6c58f96818deb86748763cf18d4/src/assets/kloofendal_overcast_puresky.webp",
+      "origin": "https://polyhaven.com/a/kloofendal_overcast_puresky",
+      "authors": "Greg Zaal"
+    },
+    "kloofendal_48d_partly_cloudy_puresky": {
+      "file": "kloofendal_48d_partly_cloudy_puresky.webp",
+      "sha256": "bb716f3abf5c355de6f0854b6a057a927ed0036329b78a5765c4e844e5d5bed0",
+      "kind": "sky",
+      "url": "https://raw.githubusercontent.com/minhnkn22/wanderlust/b314685b4625b6c58f96818deb86748763cf18d4/src/assets/kloofendal_48d_partly_cloudy_puresky.webp",
+      "origin": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+      "authors": "Greg Zaal, Jarod Guest"
+    },
+    "belfast_sunset_puresky": {
+      "file": "belfast_sunset_puresky.webp",
+      "sha256": "3015bc7162f2d4e759898af4b1738c3e740ec6338200415b10fe77503aefff55",
+      "kind": "sky",
+      "url": "https://raw.githubusercontent.com/minhnkn22/wanderlust/b314685b4625b6c58f96818deb86748763cf18d4/src/assets/belfast_sunset_puresky.webp",
+      "origin": "https://polyhaven.com/a/belfast_sunset_puresky",
+      "authors": "Greg Zaal, Dimitrios Savva, Jarod Guest"
+    }
+  }
+}

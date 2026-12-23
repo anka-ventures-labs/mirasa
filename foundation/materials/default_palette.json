@@ -1,0 +1,190 @@
+{
+ "schema": "mirasa.palette/1",
+ "note": "Neutral finishes for every role a unit leaves open.",
+ "maps": {
+  "film": {
+   "recipe": "panorama",
+   "source": "illovo_beach_balcony",
+   "longitude": 0.769
+  },
+  "art": {
+   "recipe": "picture",
+   "motif": "hills",
+   "ground": [238, 236, 230],
+   "colours": [[196, 202, 204], [206, 192, 166], [140, 152, 160]],
+   "count": 5,
+   "size": 0.18
+  }
+ },
+ "roles": {
+  "joinery.white": {
+   "class": "lacquer",
+   "base_rgb": [243, 237, 226]
+  },
+  "joinery.light": {
+   "class": "laminate",
+   "base_rgb": [226, 214, 196]
+  },
+  "joinery.trim": {
+   "class": "laminate",
+   "base_rgb": [180, 166, 152]
+  },
+  "joinery.mid": {
+   "class": "laminate",
+   "base_rgb": [143, 131, 119]
+  },
+  "accent.splash": {
+   "class": "lacquer",
+   "base_rgb": [205, 208, 204]
+  },
+  "metal.black": {
+   "class": "coated_metal",
+   "base_rgb": [37, 39, 43]
+  },
+  "panel.black": {
+   "class": "gloss_panel",
+   "base_rgb": [19, 24, 28]
+  },
+  "metal.chrome": {
+   "class": "polished_metal",
+   "base_rgb": [215, 215, 213]
+  },
+  "metal.steel": {
+   "class": "brushed_metal",
+   "base_rgb": [153, 152, 151]
+  },
+  "metal.brass": {
+   "class": "brushed_metal",
+   "base_rgb": [194, 147, 85]
+  },
+  "accent.cool": {
+   "class": "ceramic",
+   "base_rgb": [74, 96, 112]
+  },
+  "accent.warm": {
+   "class": "ceramic",
+   "base_rgb": [134, 92, 74]
+  },
+  "accent.leaf": {
+   "class": "lacquer",
+   "base_rgb": [78, 104, 66],
+   "roughness": 0.55
+  },
+  "accent.art": {
+   "class": "print",
+   "base_rgb": [255, 255, 255],
+   "map": "art"
+  },
+  "ceramic.white": {
+   "class": "ceramic",
+   "base_rgb": [251, 249, 245]
+  },
+  "metal.graphite": {
+   "class": "coated_metal",
+   "base_rgb": [68, 68, 73]
+  },
+  "appliance.steel": {
+   "class": "brushed_metal",
+   "base_rgb": [77, 85, 98]
+  },
+  "mirror": {
+   "class": "mirror",
+   "base_rgb": [217, 224, 226]
+  },
+  "wall.paint": {
+   "class": "emulsion",
+   "base_rgb": [238, 236, 230]
+  },
+  "floor.main": {
+   "class": "plank",
+   "base_rgb": [150, 126, 102]
+  },
+  "timber.frame": {
+   "class": "timber",
+   "base_rgb": [158, 116, 78]
+  },
+  "joinery.dark": {
+   "class": "veneer",
+   "base_rgb": [110, 82, 62]
+  },
+  "joinery.deep": {
+   "class": "veneer",
+   "base_rgb": [74, 58, 48]
+  },
+  "textile.seat": {
+   "class": "canvas",
+   "base_rgb": [128, 124, 116]
+  },
+  "textile.light": {
+   "class": "fabric",
+   "base_rgb": [200, 192, 180]
+  },
+  "textile.curtain": {
+   "class": "fabric",
+   "base_rgb": [142, 142, 140]
+  },
+  "textile.throw": {
+   "class": "fabric",
+   "base_rgb": [136, 118, 102]
+  },
+  "textile.sheet": {
+   "class": "quilt",
+   "base_rgb": [232, 231, 228]
+  },
+  "textile.mattress": {
+   "class": "quilt",
+   "base_rgb": [120, 118, 114]
+  },
+  "stone.counter": {
+   "class": "polished_stone",
+   "base_rgb": [236, 235, 231]
+  },
+  "tile.warm": {
+   "class": "honed_tile",
+   "base_rgb": [176, 164, 148]
+  },
+  "tile.cool": {
+   "class": "honed_tile",
+   "base_rgb": [160, 162, 164]
+  },
+  "tile.floor": {
+   "class": "honed_tile",
+   "base_rgb": [190, 186, 180]
+  },
+  "glass": {
+   "class": "glass",
+   "base_rgb": [181, 217, 228],
+   "opacity": 0.115
+  },
+  "sheer": {
+   "class": "sheer",
+   "base_rgb": [255, 253, 250],
+   "opacity": 0.46
+  },
+  "light": {
+   "class": "light",
+   "base_rgb": [255, 229, 190],
+   "emission": 1
+  },
+  "display": {
+   "class": "light",
+   "base_rgb": [155, 218, 202],
+   "emission": 0.9,
+   "roughness": 0.5
+  },
+  "film": {
+   "class": "film",
+   "base_rgb": [255, 255, 255],
+   "emission": 0.8,
+   "map": "film"
+  },
+  "ground.near": {
+   "class": "ground",
+   "base_rgb": [120, 126, 104]
+  },
+  "ground.far": {
+   "class": "ground",
+   "base_rgb": [150, 156, 152]
+  }
+ }
+}

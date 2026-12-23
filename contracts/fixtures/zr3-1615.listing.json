@@ -1,0 +1,457 @@
+{
+  "schema": "mirasa.listing/1",
+  "listing_key": "0194b8e0-1615-7000-8000-000000000001",
+  "slug": "zr3-1615",
+  "version": 1,
+  "standard_status": "Active",
+  "property_type": "ResidentialLease",
+  "property_sub_type": "Apartment",
+  "unit_precision": "exact",
+  "title": {
+    "vi": "Zurich 3 · 1615",
+    "en": "Zurich 3 · 1615"
+  },
+  "published_at": "2026-12-21T09:00:00+07:00",
+  "modification_timestamp": "2026-12-21T09:00:00+07:00",
+  "noindex": false,
+  "coordinates": null,
+  "fields": {
+    "property_type": {
+      "state": "confirmed",
+      "value": "ResidentialLease",
+      "provenance": "owner_intake",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "Cho thuê",
+        "en": "For rent"
+      }
+    },
+    "property_sub_type": {
+      "state": "confirmed",
+      "value": "Apartment",
+      "provenance": "owner_intake",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "Căn hộ chung cư",
+        "en": "Apartment"
+      }
+    },
+    "list_price": {
+      "state": "confirmed",
+      "value": 15000000,
+      "currency": "VND",
+      "frequency": "Monthly",
+      "provenance": "owner_intake",
+      "confirmed_at": "2026-12-21",
+      "note_ref": "taxes_and_fees_included",
+      "display": {
+        "vi": "15.000.000 đ/tháng",
+        "en": "15,000,000 VND/month"
+      }
+    },
+    "deposit_months": {
+      "state": "confirmed",
+      "value": 1,
+      "provenance": "owner_intake",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "1 tháng",
+        "en": "1 month"
+      }
+    },
+    "advance_payment_months": {
+      "state": "confirmed",
+      "value": 3,
+      "provenance": "owner_intake",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "3 tháng",
+        "en": "3 months"
+      }
+    },
+    "taxes_and_fees_included": {
+      "state": "excluded",
+      "value": false,
+      "provenance": "owner_intake",
+      "confirmed_at": "2026-12-21",
+      "note_ref": "fee_responsibility_note",
+      "display": {
+        "vi": "Chưa bao gồm thuế và phí",
+        "en": "Taxes and fees not included"
+      }
+    },
+    "fee_responsibility_note": {
+      "state": "confirmed",
+      "value": {
+        "vi": "Chưa bao gồm thuế hay bất kỳ loại phí nào. Người thuê làm việc trực tiếp với ban quản lý tòa nhà.",
+        "en": "Not inclusive of any taxes or fees. The renter deals directly with building management."
+      },
+      "provenance": "owner_intake",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "Chưa bao gồm thuế hay bất kỳ loại phí nào. Người thuê làm việc trực tiếp với ban quản lý tòa nhà.",
+        "en": "Not inclusive of any taxes or fees. The renter deals directly with building management."
+      }
+    },
+    "bedrooms_total": {
+      "state": "confirmed",
+      "value": 2,
+      "provenance": "verified_plan",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "2 phòng ngủ",
+        "en": "2 bedrooms"
+      }
+    },
+    "bathrooms_total_integer": {
+      "state": "confirmed",
+      "value": 2,
+      "provenance": "verified_plan",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "2 phòng vệ sinh",
+        "en": "2 bathrooms"
+      }
+    },
+    "living_area": {
+      "state": "confirmed",
+      "value": 74.6,
+      "units": "SquareMeters",
+      "provenance": "verified_plan",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "74,6 m²",
+        "en": "74.6 m²"
+      },
+      "note": {
+        "vi": "Số liệu theo mặt bằng tầng công bố, không thay thế bản đo đạc thực tế.",
+        "en": "Figure on the published plan sheet, not a survey."
+      }
+    },
+    "floor_level": {
+      "state": "confirmed",
+      "value": 16,
+      "provenance": "owner_intake",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "Tầng 16",
+        "en": "Floor 16"
+      }
+    },
+    "unit_number": {
+      "state": "confirmed",
+      "value": "1615",
+      "provenance": "owner_intake",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "1615",
+        "en": "1615"
+      }
+    },
+    "building_name": {
+      "state": "confirmed",
+      "value": "Zurich 3",
+      "provenance": "owner_intake",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "Zurich 3",
+        "en": "Zurich 3"
+      }
+    },
+    "subdivision_name": {
+      "state": "confirmed",
+      "value": "Vinhomes Ocean Park",
+      "provenance": "owner_intake",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "Vinhomes Ocean Park",
+        "en": "Vinhomes Ocean Park"
+      }
+    },
+    "district": {
+      "state": "confirmed",
+      "value": "Gia Lâm",
+      "provenance": "owner_intake",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "Gia Lâm",
+        "en": "Gia Lâm"
+      }
+    },
+    "city": {
+      "state": "confirmed",
+      "value": "Hà Nội",
+      "provenance": "owner_intake",
+      "confirmed_at": "2026-12-21",
+      "display": {
+        "vi": "Hà Nội",
+        "en": "Hà Nội"
+      }
+    },
+    "plan_status": {
+      "state": "confirmed",
+      "value": "verified",
+      "stack": "CH15",
+      "provenance": "verified_plan",
+      "confirmed_at": "2026-12-21",
+      "source": "Published ZR3 sheet, floors 10–12 and 14–30",
+      "display": {
+        "vi": "Mặt bằng đã đối chiếu (trục CH15)",
+        "en": "Verified floor plan (stack CH15)"
+      }
+    },
+    "management_fee_vnd": { "state": "unknown" },
+    "utilities": { "state": "unknown" },
+    "min_lease_months": { "state": "unknown" },
+    "availability_date": { "state": "unknown" },
+    "floor_band": { "state": "unknown" },
+    "balcony_direction": { "state": "unknown" },
+    "main_door_direction": { "state": "unknown" },
+    "furnishing_level": { "state": "unknown" },
+    "furniture_items": { "state": "unknown" },
+    "appliance_items": { "state": "unknown" },
+    "stories_total": { "state": "unknown" },
+    "parking_policy": { "state": "unknown" },
+    "parking_total": { "state": "unknown" },
+    "building_amenities": { "state": "unknown" },
+    "ward": { "state": "unknown" },
+    "pet_policy": { "state": "unknown" },
+    "foreigner_registration_supported": { "state": "unknown" },
+    "smoking_policy": { "state": "unknown" },
+    "sublease_policy": { "state": "unknown" }
+  },
+  "calc": {
+    "move_in_total": {
+      "inputs": ["list_price", "deposit_months", "advance_payment_months"],
+      "value": 60000000,
+      "currency": "VND",
+      "note_ref": "taxes_and_fees_included",
+      "display": {
+        "vi": "60.000.000 đ (1 tháng đặt cọc + 3 tháng thanh toán trước)",
+        "en": "60,000,000 VND (1 month deposit + 3 months paid in advance)"
+      }
+    }
+  },
+  "media": [
+    {
+      "media_key": "zr3-1615-photo-01",
+      "media_category": "Photo",
+      "order": 1,
+      "short_description": "Living room",
+      "short_description_vi": "Phòng khách",
+      "media_type": "image/jpeg",
+      "image_width": 1600,
+      "image_height": 1200,
+      "path": "godot/photos/1111111111111111111111111111111111111111111111111111111111111101.jpg",
+      "photo_id": "1111111111111111111111111111111111111111111111111111111111111101",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111101",
+      "view_id": "living_dining"
+    },
+    {
+      "media_key": "zr3-1615-photo-02",
+      "media_category": "Photo",
+      "order": 2,
+      "short_description": "Balcony view",
+      "short_description_vi": "Góc nhìn từ ban công",
+      "media_type": "image/jpeg",
+      "image_width": 1600,
+      "image_height": 1200,
+      "path": "godot/photos/1111111111111111111111111111111111111111111111111111111111111102.jpg",
+      "photo_id": "1111111111111111111111111111111111111111111111111111111111111102",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111102",
+      "view_id": "balcony"
+    },
+    {
+      "media_key": "zr3-1615-photo-03",
+      "media_category": "Photo",
+      "order": 3,
+      "short_description": "Kitchen",
+      "short_description_vi": "Khu bếp",
+      "media_type": "image/jpeg",
+      "image_width": 1600,
+      "image_height": 1200,
+      "path": "godot/photos/1111111111111111111111111111111111111111111111111111111111111103.jpg",
+      "photo_id": "1111111111111111111111111111111111111111111111111111111111111103",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111103",
+      "view_id": "kitchen"
+    },
+    {
+      "media_key": "zr3-1615-photo-04",
+      "media_category": "Photo",
+      "order": 4,
+      "short_description": "Kitchen toward entry",
+      "short_description_vi": "Khu bếp nhìn ra sảnh",
+      "media_type": "image/jpeg",
+      "image_width": 1600,
+      "image_height": 1200,
+      "path": "godot/photos/1111111111111111111111111111111111111111111111111111111111111104.jpg",
+      "photo_id": "1111111111111111111111111111111111111111111111111111111111111104",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111104",
+      "view_id": "galley"
+    },
+    {
+      "media_key": "zr3-1615-photo-05",
+      "media_category": "Photo",
+      "order": 5,
+      "short_description": "Master bedroom",
+      "short_description_vi": "Phòng ngủ Master",
+      "media_type": "image/jpeg",
+      "image_width": 1600,
+      "image_height": 1200,
+      "path": "godot/photos/1111111111111111111111111111111111111111111111111111111111111105.jpg",
+      "photo_id": "1111111111111111111111111111111111111111111111111111111111111105",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111105",
+      "view_id": "master"
+    },
+    {
+      "media_key": "zr3-1615-photo-06",
+      "media_category": "Photo",
+      "order": 6,
+      "short_description": "Master bed",
+      "short_description_vi": "Giường phòng ngủ Master",
+      "media_type": "image/jpeg",
+      "image_width": 1600,
+      "image_height": 1200,
+      "path": "godot/photos/1111111111111111111111111111111111111111111111111111111111111106.jpg",
+      "photo_id": "1111111111111111111111111111111111111111111111111111111111111106",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111106",
+      "view_id": "master"
+    },
+    {
+      "media_key": "zr3-1615-photo-07",
+      "media_category": "Photo",
+      "order": 7,
+      "short_description": "Ensuite",
+      "short_description_vi": "Nhà vệ sinh Master",
+      "media_type": "image/jpeg",
+      "image_width": 1600,
+      "image_height": 1200,
+      "path": "godot/photos/1111111111111111111111111111111111111111111111111111111111111107.jpg",
+      "photo_id": "1111111111111111111111111111111111111111111111111111111111111107",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111107",
+      "view_id": "ensuite"
+    },
+    {
+      "media_key": "zr3-1615-photo-08",
+      "media_category": "Photo",
+      "order": 8,
+      "short_description": "Ensuite shower",
+      "short_description_vi": "Khu tắm đứng Master",
+      "media_type": "image/jpeg",
+      "image_width": 1600,
+      "image_height": 1200,
+      "path": "godot/photos/1111111111111111111111111111111111111111111111111111111111111108.jpg",
+      "photo_id": "1111111111111111111111111111111111111111111111111111111111111108",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111108",
+      "view_id": "shower"
+    },
+    {
+      "media_key": "zr3-1615-photo-09",
+      "media_category": "Photo",
+      "order": 9,
+      "short_description": "Bedroom 2",
+      "short_description_vi": "Phòng ngủ 2",
+      "media_type": "image/jpeg",
+      "image_width": 1600,
+      "image_height": 1200,
+      "path": "godot/photos/1111111111111111111111111111111111111111111111111111111111111109.jpg",
+      "photo_id": "1111111111111111111111111111111111111111111111111111111111111109",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111109",
+      "view_id": "bedroom"
+    },
+    {
+      "media_key": "zr3-1615-photo-10",
+      "media_category": "Photo",
+      "order": 10,
+      "short_description": "Bedroom 2 wardrobe",
+      "short_description_vi": "Tủ quần áo phòng ngủ 2",
+      "media_type": "image/jpeg",
+      "image_width": 1600,
+      "image_height": 1200,
+      "path": "godot/photos/111111111111111111111111111111111111111111111111111111111111110a.jpg",
+      "photo_id": "111111111111111111111111111111111111111111111111111111111111110a",
+      "sha256": "111111111111111111111111111111111111111111111111111111111111110a",
+      "view_id": "wardrobe"
+    },
+    {
+      "media_key": "zr3-1615-photo-11",
+      "media_category": "Photo",
+      "order": 11,
+      "short_description": "Bedroom 2 bed",
+      "short_description_vi": "Giường phòng ngủ 2",
+      "media_type": "image/jpeg",
+      "image_width": 1600,
+      "image_height": 1200,
+      "path": "godot/photos/111111111111111111111111111111111111111111111111111111111111110b.jpg",
+      "photo_id": "111111111111111111111111111111111111111111111111111111111111110b",
+      "sha256": "111111111111111111111111111111111111111111111111111111111111110b",
+      "view_id": "bedroom"
+    },
+    {
+      "media_key": "zr3-1615-photo-12",
+      "media_category": "Photo",
+      "order": 12,
+      "short_description": "Entry console",
+      "short_description_vi": "Tủ sảnh vào",
+      "media_type": "image/jpeg",
+      "image_width": 1600,
+      "image_height": 1200,
+      "path": "godot/photos/111111111111111111111111111111111111111111111111111111111111110c.jpg",
+      "photo_id": "111111111111111111111111111111111111111111111111111111111111110c",
+      "sha256": "111111111111111111111111111111111111111111111111111111111111110c",
+      "view_id": "console"
+    },
+    {
+      "media_key": "zr3-1615-video-01",
+      "media_category": "Video",
+      "order": 1,
+      "short_description": "Walkthrough video (720p, silent)",
+      "short_description_vi": "Video đi một vòng căn hộ (720p, không âm thanh)",
+      "media_type": "video/mp4",
+      "image_width": 1280,
+      "image_height": 720,
+      "path": "video/walkthrough-720p.mp4",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222201"
+    },
+    {
+      "media_key": "zr3-1615-tour-01",
+      "media_category": "UnbrandedVirtualTour",
+      "order": 1,
+      "short_description": "Interactive 3D walkthrough",
+      "short_description_vi": "Tour 3D tương tác",
+      "media_type": "text/html",
+      "path": "godot/index.html"
+    }
+  ],
+  "tour": {
+    "bundle_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "initial_bytes": 63963136,
+    "views": [
+      { "id": "living", "label": { "vi": "Phòng khách", "en": "Living room" } },
+      { "id": "balcony", "label": { "vi": "Ban công chính", "en": "Main balcony" } },
+      { "id": "kitchen", "label": { "vi": "Khu bếp", "en": "Kitchen" } },
+      { "id": "master", "label": { "vi": "Phòng ngủ Master", "en": "Master bedroom" } },
+      { "id": "ensuite", "label": { "vi": "Nhà vệ sinh Master", "en": "Ensuite bathroom" } },
+      { "id": "bedroom", "label": { "vi": "Phòng ngủ 2", "en": "Bedroom 2" } },
+      { "id": "master_alcove", "label": { "vi": "Hành lang phòng Master", "en": "Master alcove" } },
+      { "id": "entry", "label": { "vi": "Sảnh vào", "en": "Entry" } },
+      { "id": "loggia", "label": { "vi": "Lô gia giặt phơi", "en": "Utility loggia" } },
+      { "id": "common", "label": { "vi": "Nhà vệ sinh chung", "en": "Shared bathroom" } },
+      { "id": "galley", "label": { "vi": "Bếp nhìn ra sảnh", "en": "Kitchen galley" } },
+      { "id": "wardrobe", "label": { "vi": "Tủ quần áo phòng ngủ 2", "en": "Bedroom 2 wardrobe" } },
+      { "id": "console", "label": { "vi": "Tủ sảnh vào", "en": "Entry console" } },
+      { "id": "shower", "label": { "vi": "Khu tắm đứng Master", "en": "Ensuite shower" } },
+      { "id": "tea", "label": { "vi": "Bàn trà phòng khách", "en": "Coffee table" } },
+      { "id": "alcove_shelf", "label": { "vi": "Kệ phòng Master", "en": "Master shelf" } },
+      { "id": "skyline", "label": { "vi": "Tầm nhìn từ ban công", "en": "Balcony skyline" } },
+      { "id": "living_dining", "label": { "vi": "Phòng khách & bàn ăn", "en": "Living & dining" } }
+    ]
+  },
+  "caveats": {
+    "dimensions": {
+      "vi": "Kích thước trong mô hình 3D chỉ mang tính ước lượng, không thay thế bản đo đạc thực tế.",
+      "en": "3D dimensions are estimates, not survey data."
+    }
+  },
+  "faq": []
+}

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Mirasa: The Enfilade">
+  <title>Mirasa: The Enfilade</title>
+  <rect x="-32" y="-32" width="576" height="576" fill="#33211a"/>
+  <path fill="#743923" d="M64 64H448V448H64Z"/>
+  <path fill="#bd6b36" d="M160 128H416V448H160Z"/>
+  <path fill="#fbe6b4" d="M256 192H384V544H160L256 448Z"/>
+</svg>

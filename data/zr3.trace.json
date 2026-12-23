@@ -1,0 +1,1007 @@
+{
+  "schema": "mirasa.blueprint/1",
+  "site": {
+    "id": "vn-hn-vop-zr3-1615",
+    "title": "Zurich 3 · 1615",
+    "address": "Vinhomes Ocean Park, Gia Lâm, Hà Nội",
+    "region": "hanoi",
+    "floor": 16,
+    "elevation_m": 48.0,
+    "unit": "1615",
+    "building": "Zurich 3"
+  },
+  "ceiling_height": 2.78,
+  "exterior": {
+    "view_corridor": {
+      "clear_center_half_angle_deg": 32.0,
+      "flanking_wing_offset_x_m": 16.5,
+      "distant_skyline_min_dist_m": 165.0,
+      "courtyard_drop_m": 48.0,
+      "notes": "Photo-based open courtyard. Tower pin, balcony heading and distances are unverified.",
+      "status": "estimated"
+    }
+  },
+  "rooms": [
+    {
+      "id": "balcony",
+      "name": "Main Balcony",
+      "floor_y": -0.02,
+      "indoors": false,
+      "boxes": [
+        [
+          275,
+          40,
+          540,
+          125
+        ]
+      ]
+    },
+    {
+      "id": "living",
+      "name": "Living & Dining",
+      "floor_y": 0.0,
+      "indoors": true,
+      "boxes": [
+        [
+          275,
+          125,
+          540,
+          550
+        ]
+      ],
+      "label_pos": [
+        401,
+        342
+      ]
+    },
+    {
+      "id": "common_wc",
+      "name": "Shared",
+      "floor_y": -0.015,
+      "indoors": true,
+      "tile": "slate",
+      "boxes": [
+        [
+          20,
+          445,
+          170,
+          680
+        ]
+      ],
+      "label_pos": [
+        126,
+        562
+      ]
+    },
+    {
+      "id": "foyer",
+      "name": "Entry",
+      "floor_y": 0.0,
+      "indoors": true,
+      "boxes": [
+        [
+          170,
+          445,
+          275,
+          730
+        ]
+      ],
+      "label_pos": [
+        222,
+        485
+      ]
+    },
+    {
+      "id": "kitchen",
+      "name": "Kitchen Galley",
+      "floor_y": 0.0,
+      "indoors": true,
+      "boxes": [
+        [
+          275,
+          550,
+          730,
+          730
+        ]
+      ],
+      "label_pos": [
+        485,
+        597
+      ]
+    },
+    {
+      "id": "loggia",
+      "name": "Utility",
+      "floor_y": -0.02,
+      "indoors": false,
+      "boxes": [
+        [
+          730,
+          550,
+          850,
+          730
+        ]
+      ],
+      "label_pos": [
+        790,
+        590
+      ]
+    },
+    {
+      "id": "master_bed",
+      "name": "Master",
+      "floor_y": 0.0,
+      "indoors": true,
+      "boxes": [
+        [
+          540,
+          40,
+          850,
+          360
+        ],
+        [
+          540,
+          360,
+          680,
+          460
+        ]
+      ],
+      "label_pos": [
+        608,
+        200
+      ]
+    },
+    {
+      "id": "master_wc",
+      "name": "Ensuite",
+      "floor_y": -0.015,
+      "indoors": true,
+      "tile": "stone",
+      "boxes": [
+        [
+          680,
+          360,
+          850,
+          475
+        ],
+        [
+          680,
+          475,
+          810,
+          550
+        ],
+        [
+          540,
+          460,
+          680,
+          550
+        ]
+      ],
+      "label_pos": [
+        735,
+        449
+      ]
+    },
+    {
+      "id": "bed2",
+      "name": "Bedroom 2",
+      "floor_y": 0.0,
+      "indoors": true,
+      "boxes": [
+        [
+          20,
+          40,
+          275,
+          445
+        ]
+      ],
+      "label_pos": [
+        222,
+        316
+      ]
+    }
+  ],
+  "openings": [
+    {
+      "id": "balcony_rail",
+      "kind": "balcony_rail",
+      "from_room": "balcony",
+      "to_room": "exterior",
+      "wall_axis": "z",
+      "wall_coord": 40,
+      "span": [
+        278,
+        537
+      ]
+    },
+    {
+      "id": "balcony_slider",
+      "kind": "sliding_balcony",
+      "from_room": "living",
+      "to_room": "balcony",
+      "wall_axis": "z",
+      "wall_coord": 125,
+      "span": [
+        292,
+        523
+      ]
+    },
+    {
+      "id": "master_window",
+      "kind": "window",
+      "from_room": "master_bed",
+      "to_room": "exterior",
+      "wall_axis": "z",
+      "wall_coord": 40,
+      "span": [
+        600,
+        790
+      ]
+    },
+    {
+      "id": "bed2_window",
+      "kind": "window",
+      "from_room": "bed2",
+      "to_room": "exterior",
+      "wall_axis": "z",
+      "wall_coord": 40,
+      "span": [
+        56,
+        240
+      ]
+    },
+    {
+      "id": "loggia_louvers",
+      "kind": "louver",
+      "from_room": "loggia",
+      "to_room": "exterior",
+      "wall_axis": "x",
+      "wall_coord": 850,
+      "span": [
+        557,
+        723
+      ]
+    },
+    {
+      "id": "main_entry",
+      "kind": "door",
+      "from_room": "foyer",
+      "to_room": "exterior",
+      "wall_axis": "z",
+      "wall_coord": 730,
+      "swing_dir": -1.0,
+      "span": [
+        186,
+        270
+      ]
+    },
+    {
+      "id": "foyer_common_wc",
+      "kind": "door",
+      "from_room": "foyer",
+      "to_room": "common_wc",
+      "wall_axis": "x",
+      "wall_coord": 170,
+      "swing_dir": -1.0,
+      "hinge": -1,
+      "span": [
+        466,
+        535
+      ]
+    },
+    {
+      "id": "foyer_living",
+      "kind": "arch",
+      "from_room": "foyer",
+      "to_room": "living",
+      "wall_axis": "x",
+      "wall_coord": 275,
+      "span": [
+        445,
+        550
+      ]
+    },
+    {
+      "id": "foyer_kitchen",
+      "kind": "arch",
+      "from_room": "foyer",
+      "to_room": "kitchen",
+      "wall_axis": "x",
+      "wall_coord": 275,
+      "span": [
+        550,
+        730
+      ]
+    },
+    {
+      "id": "living_kitchen",
+      "kind": "arch",
+      "from_room": "living",
+      "to_room": "kitchen",
+      "wall_axis": "z",
+      "wall_coord": 550,
+      "span": [
+        275,
+        540
+      ]
+    },
+    {
+      "id": "kitchen_loggia",
+      "kind": "door",
+      "from_room": "kitchen",
+      "to_room": "loggia",
+      "wall_axis": "x",
+      "wall_coord": 730,
+      "swing_dir": 1.0,
+      "glazed": true,
+      "span": [
+        562,
+        638
+      ]
+    },
+    {
+      "id": "living_master",
+      "kind": "door",
+      "from_room": "living",
+      "to_room": "master_bed",
+      "wall_axis": "x",
+      "wall_coord": 540,
+      "swing_dir": 1.0,
+      "hinge": 1,
+      "span": [
+        375,
+        449
+      ]
+    },
+    {
+      "id": "master_to_wc",
+      "kind": "door",
+      "from_room": "master_bed",
+      "to_room": "master_wc",
+      "wall_axis": "x",
+      "wall_coord": 680,
+      "swing_dir": 1.0,
+      "span": [
+        377,
+        447
+      ]
+    },
+    {
+      "id": "living_bed2",
+      "kind": "door",
+      "from_room": "living",
+      "to_room": "bed2",
+      "wall_axis": "x",
+      "wall_coord": 275,
+      "swing_dir": -1.0,
+      "span": [
+        362,
+        434
+      ],
+      "hinge": 1
+    }
+  ],
+  "fixtures": [
+    {
+      "room": "living",
+      "type": "sofa",
+      "label": "Sofa",
+      "yaw_deg": 90,
+      "box": [
+        281,
+        157,
+        351,
+        336
+      ]
+    },
+    {
+      "room": "living",
+      "type": "coffee_table",
+      "label": "Tea",
+      "yaw_deg": 90,
+      "box": [
+        367,
+        200,
+        414,
+        298
+      ]
+    },
+    {
+      "room": "living",
+      "type": "tv",
+      "label": "TV",
+      "yaw_deg": -90,
+      "box": [
+        526,
+        186,
+        535,
+        311
+      ]
+    },
+    {
+      "room": "living",
+      "type": "dining_set",
+      "label": "Dining",
+      "yaw_deg": 0,
+      "box": [
+        429,
+        455,
+        533,
+        540
+      ]
+    },
+    {
+      "room": "foyer",
+      "type": "console",
+      "label": "Console",
+      "yaw_deg": 90,
+      "box": [
+        175,
+        550,
+        210,
+        639
+      ]
+    },
+    {
+      "room": "kitchen",
+      "type": "fridge",
+      "label": "Fridge",
+      "yaw_deg": 180,
+      "box": [
+        348,
+        662,
+        420,
+        726
+      ]
+    },
+    {
+      "room": "kitchen",
+      "type": "kitchen_run",
+      "label": "Sink -> Hob",
+      "yaw_deg": 180,
+      "box": [
+        425,
+        670,
+        719,
+        726
+      ]
+    },
+    {
+      "room": "loggia",
+      "type": "washer",
+      "label": "Wash",
+      "yaw_deg": 180,
+      "box": [
+        759,
+        670,
+        816,
+        724
+      ]
+    },
+    {
+      "room": "master_bed",
+      "type": "bed",
+      "label": "Master Bed",
+      "yaw_deg": -90,
+      "premium": true,
+      "box": [
+        667,
+        94,
+        845,
+        252
+      ]
+    },
+    {
+      "room": "master_bed",
+      "type": "wardrobe",
+      "label": "Wardrobe",
+      "yaw_deg": 180,
+      "premium": true,
+      "box": [
+        683,
+        305,
+        838,
+        355
+      ],
+      "mirror_x": false,
+      "shelf_door": "living_master"
+    },
+    {
+      "room": "master_bed",
+      "type": "vanity",
+      "label": "Desk",
+      "yaw_deg": -90,
+      "premium": true,
+      "box": [
+        794,
+        261,
+        845,
+        304
+      ]
+    },
+    {
+      "room": "master_wc",
+      "type": "vanity_mirror",
+      "label": "Sink",
+      "yaw_deg": -90,
+      "live_mirror": true,
+      "box": [
+        803,
+        365,
+        845,
+        471
+      ]
+    },
+    {
+      "room": "master_wc",
+      "type": "toilet",
+      "label": "WC",
+      "yaw_deg": -90,
+      "box": [
+        747,
+        491,
+        805,
+        532
+      ]
+    },
+    {
+      "room": "master_wc",
+      "type": "rain_shower",
+      "label": "Shower",
+      "yaw_deg": 90,
+      "box": [
+        546,
+        467,
+        680,
+        544
+      ],
+      "recessed": true,
+      "drain_side": "left"
+    },
+    {
+      "room": "bed2",
+      "type": "bed",
+      "label": "Bed 2",
+      "yaw_deg": 90,
+      "box": [
+        25,
+        92,
+        199,
+        245
+      ]
+    },
+    {
+      "room": "bed2",
+      "type": "wardrobe",
+      "label": "Wardrobe",
+      "yaw_deg": 180,
+      "box": [
+        27,
+        388,
+        177,
+        440
+      ],
+      "mirror_x": true,
+      "shelf_door": "living_bed2"
+    },
+    {
+      "room": "bed2",
+      "type": "vanity",
+      "label": "Desk",
+      "yaw_deg": 90,
+      "box": [
+        25,
+        265,
+        71,
+        361
+      ]
+    },
+    {
+      "room": "common_wc",
+      "type": "vanity_mirror",
+      "label": "Sink",
+      "yaw_deg": 90,
+      "box": [
+        25,
+        450,
+        66,
+        514
+      ]
+    },
+    {
+      "room": "common_wc",
+      "type": "toilet",
+      "label": "WC",
+      "yaw_deg": 90,
+      "box": [
+        25,
+        533,
+        83,
+        574
+      ]
+    },
+    {
+      "room": "common_wc",
+      "type": "rain_shower",
+      "label": "Shower",
+      "yaw_deg": 180,
+      "box": [
+        25,
+        599,
+        165,
+        675
+      ],
+      "recessed": true,
+      "drain_side": "right"
+    }
+  ],
+  "tour": {
+    "title": "Zurich 3 · 1615",
+    "splat": "zr3_1615",
+    "walks": [
+      [
+        [
+          394,
+          413
+        ],
+        [
+          610,
+          413
+        ],
+        [
+          727,
+          413
+        ]
+      ],
+      [
+        [
+          244,
+          503
+        ],
+        [
+          109,
+          503
+        ]
+      ],
+      [
+        [
+          610,
+          413
+        ],
+        [
+          610,
+          185
+        ]
+      ],
+      [
+        [
+          235,
+          690
+        ],
+        [
+          235,
+          518
+        ],
+        [
+          345,
+          518
+        ],
+        [
+          345,
+          380
+        ]
+      ],
+      [
+        [
+          316,
+          604
+        ],
+        [
+          788,
+          604
+        ]
+      ]
+    ],
+    "views": [
+      [
+        "living",
+        [
+          338,
+          1.46,
+          430
+        ],
+        [
+          402,
+          1.18,
+          171
+        ],
+        67
+      ],
+      [
+        "balcony",
+        [
+          437,
+          1.8,
+          61
+        ],
+        [
+          410,
+          -30,
+          -2900
+        ],
+        67
+      ],
+      [
+        "kitchen",
+        [
+          343,
+          1.48,
+          564
+        ],
+        [
+          527,
+          1.17,
+          715
+        ],
+        75
+      ],
+      [
+        "master",
+        [
+          575,
+          1.41,
+          74
+        ],
+        [
+          769,
+          1.07,
+          259
+        ],
+        72
+      ],
+      [
+        "ensuite",
+        [
+          691,
+          1.39,
+          409
+        ],
+        [
+          825,
+          1.1,
+          445
+        ],
+        88
+      ],
+      [
+        "bedroom",
+        [
+          246,
+          1.45,
+          304
+        ],
+        [
+          90,
+          1.03,
+          158
+        ],
+        71
+      ],
+      [
+        "master_alcove",
+        [
+          461,
+          1.42,
+          412
+        ],
+        [
+          813,
+          1.27,
+          412
+        ],
+        81
+      ],
+      [
+        "entry",
+        [
+          263,
+          1.47,
+          678
+        ],
+        [
+          171,
+          1.09,
+          525
+        ],
+        75
+      ],
+      [
+        "loggia",
+        [
+          758,
+          1.44,
+          589
+        ],
+        [
+          789,
+          0.89,
+          705
+        ],
+        80
+      ],
+      [
+        "common",
+        [
+          159,
+          1.34,
+          492
+        ],
+        [
+          42,
+          1.04,
+          553
+        ],
+        94
+      ],
+      [
+        "galley",
+        [
+          695,
+          1.5,
+          606
+        ],
+        [
+          305,
+          1.16,
+          652
+        ],
+        70
+      ],
+      [
+        "wardrobe",
+        [
+          237,
+          1.43,
+          80
+        ],
+        [
+          103,
+          1.18,
+          412
+        ],
+        65
+      ],
+      [
+        "console",
+        [
+          328,
+          1.43,
+          578
+        ],
+        [
+          170,
+          1.14,
+          552
+        ],
+        68
+      ],
+      [
+        "shower",
+        [
+          715,
+          1.41,
+          507
+        ],
+        [
+          545,
+          1.22,
+          507
+        ],
+        75
+      ],
+      [
+        "tea",
+        [
+          491,
+          1.1,
+          346
+        ],
+        [
+          378,
+          0.53,
+          230
+        ],
+        57
+      ],
+      [
+        "alcove_shelf",
+        [
+          592,
+          1.4,
+          216
+        ],
+        [
+          724,
+          1.17,
+          334
+        ],
+        69
+      ],
+      [
+        "loggia_view",
+        [
+          774.6,
+          1.55,
+          599.3
+        ],
+        [
+          904.8,
+          1.05,
+          677.4
+        ],
+        62
+      ],
+      [
+        "bed2_entry",
+        [
+          349.2,
+          1.45,
+          357.1
+        ],
+        [
+          163.5,
+          1.2,
+          412.6
+        ],
+        62
+      ],
+      [
+        "skyline",
+        [
+          419,
+          1.65,
+          66
+        ],
+        [
+          410,
+          -7,
+          -3550
+        ],
+        65
+      ],
+      [
+        "living_dining",
+        [
+          331,
+          1.56,
+          643
+        ],
+        [
+          453,
+          1.12,
+          302
+        ],
+        57
+      ]
+    ]
+  },
+  "trace": {
+    "source": "https://chungcuvinoceanpark.vn/wp-content/uploads/2026/12/mat-bang-tang-10-12-14-30-toa-zr3-vinhomes-ocean-park-hd.jpg",
+    "crop_xywh": [
+      1420,
+      797,
+      230,
+      198
+    ],
+    "reference_width": 900,
+    "origin": [
+      410,
+      430
+    ],
+    "area_m2": 74.6,
+    "stack": "CH15",
+    "owner_unit": "1615",
+    "video_unit": "1615",
+    "identity_confirmed": true
+  }
+}

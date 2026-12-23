@@ -1,0 +1,7 @@
+samples/
+scratch/
+target/
+node_modules/
+.DS_Store
+*.log
+__pycache__/

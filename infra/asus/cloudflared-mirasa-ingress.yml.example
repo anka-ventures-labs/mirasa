@@ -1,0 +1,87 @@
+# Example Cloudflare Tunnel ingress snippet for Mirasa on `anka-asus-ci` (§2.1, §2.3).
+#
+# Merge these exact host rules into the existing supervised `cloudflared` config
+# ABOVE the final catch-all `service: http_status:404` rule.
+#
+# SECURITY INVARIANTS:
+# - All public Mirasa traffic enters via loopback Caddy on http://127.0.0.1:3200.
+# - NEVER expose PostgreSQL (:55434), Next.js directly (:3110), private ops Caddy (:8846),
+#   or MinIO (:9000/:9001) through the Cloudflare Tunnel.
+#
+# EDGE RULES FOR mirasa-tours.atumplatform.com (dashboard or API; the tunnel cannot set them).
+# Not yet tried on the real zone. Run the checks in README.md, "Tours and the shared engine".
+#
+# 1. Cache Rules
+#    a. starts_with(http.request.uri.path, "/tours/")  -> Bypass cache.
+#       A tour can be withdrawn at any moment; the origin sends `private, no-store`.
+#    b. starts_with(http.request.uri.path, "/engine/") -> Eligible for cache, edge TTL "use
+#       cache-control header if present, bypass cache if not". Without this rule .wasm is not
+#       cached at all. No custom cache key and no "ignore query string" are needed.
+#    Never set an edge TTL by status code: it would store refusals.
+# 2. Compression Rule: disable compression for this host. The origin sends stored Brotli.
+# 3. Turn off for this host everything that edits HTML or JS: Rocket Loader, Email Address
+#    Obfuscation, Automatic HTTPS Rewrites, JavaScript Detections, RUM injection, Polish. An
+#    edited body no longer matches its ETag, and Cloudflare re-encodes what it edits.
+# 4. Optional: tell the origin what the visitor accepts.
+#    Cloudflare sends `Accept-Encoding: br, gzip` to the origin whatever the visitor sent, and
+#    may transform the result. Verify the actual response through the tunnel. Use the Worker
+#    so that `br;q=0`, `identity;q=0` and 406 are decided on the visitor's own header.
+#
+#    Worker on route mirasa-tours.atumplatform.com/tours/*  (request.cf.clientAcceptEncoding
+#    is the documented source of the original value):
+#
+#      export default {
+#        fetch(request) {
+#          const headers = new Headers(request.headers);
+#          // Always overwritten, also when empty: a visitor can send this header too.
+#          headers.set("X-Mirasa-Client-Accept-Encoding", request.cf?.clientAcceptEncoding ?? "");
+#          return fetch(new Request(request, { headers }), { cf: { cacheTtl: 0 } });
+#        },
+#      };
+#
+#    /engine/* does not need it. One cached copy there serves every visitor, so the origin
+#    looks only at the Accept-Encoding of whoever asks, which is Cloudflare.
+#
+#    Transform Rule instead of a Worker (Modify Request Header, "Set dynamic"):
+#      when   http.host eq "mirasa-tours.atumplatform.com"
+#      set    X-Mirasa-Client-Accept-Encoding = http.request.headers["accept-encoding"][0]
+#    Cloudflare does not document whether that field holds the visitor's value or its own.
+#    Send `Accept-Encoding: br;q=0` through it first, and use the Worker if br comes back.
+#
+#    Order: deploy the rule, delete the `header_up -X-Mirasa-Client-Accept-Encoding` line in
+#    the Caddyfile, set TRUSTED_CLIENT_ACCEPT_ENCODING_HEADER in .env.prod, restart. Undo in
+#    the opposite order. With the variable set and the header missing, everything is sent
+#    uncompressed: slower, never wrong.
+
+tunnel: <EXISTING_CLOUDFLARE_TUNNEL_UUID>
+credentials-file: /etc/cloudflared/<EXISTING_CLOUDFLARE_TUNNEL_UUID>.json
+
+ingress:
+  # --- Mirasa App (Caddy loopback :3200 -> Next.js 127.0.0.1:3110; /api/ops & /api/cron -> 404) ---
+  - hostname: mirasa.atumplatform.com
+    service: http://127.0.0.1:3200
+    originRequest:
+      connectTimeout: 30s
+      keepAliveTimeout: 90s
+      httpHostHeader: mirasa.atumplatform.com
+
+  # --- Mirasa Tours (cookieless origin; GET/HEAD published tour bundles) ---
+  - hostname: mirasa-tours.atumplatform.com
+    service: http://127.0.0.1:3200
+    originRequest:
+      connectTimeout: 30s
+      keepAliveTimeout: 90s
+      httpHostHeader: mirasa-tours.atumplatform.com
+
+  # --- Mirasa Direct Multipart Uploads (signed PUT + OPTIONS -> MinIO private drafts prefix) ---
+  - hostname: mirasa-uploads.atumplatform.com
+    service: http://127.0.0.1:3200
+    originRequest:
+      connectTimeout: 30s
+      keepAliveTimeout: 90s
+      httpHostHeader: mirasa-uploads.atumplatform.com
+
+  # --- Keep existing sibling host rules (e.g. nobitax.atumplatform.com) untouched below ---
+
+  # Required deny catch-all rule (must stay last)
+  - service: http_status:404

@@ -1,0 +1,1813 @@
+{
+  "schema": "mirasa.copy/1",
+  "version": 1,
+  "authority": "Gemini 4 Neon (Playbook Copywriting Authority)",
+  "locales": {
+    "vi": {
+      "common": {
+        "brand": "Mirasa",
+        "locale_vi": "Tiếng Việt",
+        "locale_en": "English",
+        "close": "Đóng",
+        "cancel": "Hủy",
+        "save": "Lưu",
+        "submit": "Gửi",
+        "retry": "Thử lại",
+        "copy": "Sao chép",
+        "copied": "Đã sao chép",
+        "loading": "Đang tải...",
+        "back": "Quay lại",
+        "confirm": "Xác nhận",
+        "view_all": "Xem tất cả",
+        "open_external": "Mở bằng trình duyệt",
+        "unknown_error": "Có lỗi xảy ra. Bạn thử lại sau ít giây nhé.",
+        "network_error": "Không kết nối được máy chủ. Bạn kiểm tra mạng rồi thử lại nhé.",
+        "rate_limited": "Bạn thao tác hơi nhanh. Chờ một lát rồi thử lại nhé."
+      },
+      "site": {
+        "header": {
+          "brand_aria": "Mirasa — Trang chủ",
+          "nav_explore": "Khám phá",
+          "nav_homes_for_rent": "Căn đang cho thuê",
+          "nav_for_owners": "Dành cho chủ nhà",
+          "nav_list_property": "Đăng căn 3D miễn phí",
+          "nav_list_short": "Đăng căn",
+          "nav_account": "Tài khoản",
+          "nav_sign_in": "Đăng nhập",
+          "nav_sign_out": "Đăng xuất",
+          "language_toggle_aria": "Đổi ngôn ngữ",
+          "menu_open_aria": "Mở trình đơn điều hướng",
+          "menu_close_aria": "Đóng trình đơn điều hướng",
+          "account_menu_aria": "Mở trình đơn tài khoản",
+          "pending_questions_badge_aria": "{count} câu hỏi đang chờ trả lời",
+          "credits_summary": "{tours} lượt tour · {mira} hỏi Mira"
+        },
+        "footer": {
+          "tagline": "Đi thử từng phòng trước khi đến xem. Căn hộ thật, ảnh thật, thông tin rõ ràng.",
+          "col_explore": "Khám phá",
+          "col_owners": "Chủ nhà",
+          "col_company": "Mirasa",
+          "link_explore": "Căn đang cho thuê",
+          "link_how_mira_works": "Cách Mira trả lời",
+          "link_list_free": "Đăng căn miễn phí",
+          "link_how_it_works": "Cách hoạt động",
+          "link_account": "Tài khoản",
+          "link_privacy": "Quyền riêng tư",
+          "link_terms": "Điều khoản",
+          "link_support": "Hỗ trợ",
+          "support_email": "support@atumplatform.com",
+          "location": "Hà Nội, Việt Nam",
+          "platform_note": "Thuộc Atum Platform",
+          "copyright": "© Mirasa",
+          "dimension_disclaimer": "Kích thước trong tour 3D là ước lượng, không thay thế đo đạc thực tế."
+        },
+        "not_found": {
+          "eyebrow": "404",
+          "heading": "Không tìm thấy trang này",
+          "body": "Liên kết có thể đã thay đổi, hết hạn hoặc căn hộ không còn hiển thị công khai.",
+          "cta_home": "Về trang chủ",
+          "cta_list": "Đăng căn 3D miễn phí"
+        }
+      },
+      "landing": {
+        "hero": {
+          "heading": "Đi thử từng phòng trước khi đến xem",
+          "support_verified": "Căn hộ thật, dựng 3D theo mặt bằng tòa nhà. Điều gì chưa rõ, Mirasa nói rõ.",
+          "support_estimated": "Căn hộ thật, dựng 3D từ ảnh và video thật. Điều gì chưa rõ, Mirasa nói rõ.",
+          "enter_3d_cta": "Vào xem 3D",
+          "view_listing_cta": "Xem chi tiết căn hộ",
+          "owner_pending_banner": "{count} câu hỏi đang chờ bạn trả lời",
+          "owner_pending_cta": "Mở tài khoản"
+        },
+        "photo_pair": {
+          "heading": "Ảnh thật và tour 3D của cùng một phòng",
+          "subtitle": "Ảnh chụp trực tiếp tại căn hộ đặt cạnh không gian 3D dựng theo mặt bằng để bạn tự kiểm chứng.",
+          "real_label": "Ảnh chụp tại căn hộ",
+          "render_verified_label": "Dựng 3D theo mặt bằng",
+          "render_estimated_label": "Dựng 3D từ ảnh và video thật"
+        },
+        "mira_proof": {
+          "heading": "Mira không đoán",
+          "subtitle": "Trợ lý Mira chỉ trả lời theo những gì chủ nhà và mặt bằng đã xác nhận. Thiếu thông tin nào, Mira nói rõ và chuyển thẳng câu hỏi cho chủ nhà.",
+          "example_confirmed_q": "Đã gồm thuế, phí chưa?",
+          "example_confirmed_a": "Chưa. Người thuê làm việc trực tiếp với ban quản lý tòa nhà.",
+          "example_unknown_q": "Phí quản lý bao nhiêu?",
+          "example_unknown_a": "Chủ nhà chưa cung cấp.",
+          "example_ask_cta": "Hỏi chủ nhà"
+        },
+        "owner_section": {
+          "heading": "Bạn có căn hộ cho thuê hoặc cần bán?",
+          "step_1_title": "Gửi ảnh và video",
+          "step_1_body": "Chụp các phòng và quay một đoạn video đi liền mạch bằng điện thoại.",
+          "step_2_title": "Mirasa đối chiếu và dựng 3D",
+          "step_2_body": "Đối chiếu mặt bằng tòa nhà, dựng tour 3D và xóa dữ liệu riêng tư khỏi tệp trước khi đăng.",
+          "step_3_title": "Nhận trang riêng",
+          "step_3_body": "Chia sẻ liên kết với tour 3D, ảnh thật và Mira chỉ trả lời theo thông tin bạn đã xác nhận.",
+          "cta": "Đăng căn miễn phí",
+          "footnote": "Căn đầu tiên miễn phí. Hoàn thiện trong vòng 3 ngày làm việc."
+        },
+        "homes": {
+          "section_heading": "Căn đang hiển thị",
+          "badge_3d": "3D",
+          "fee_excluded_short": "chưa gồm phí"
+        }
+      },
+      "legal": {
+        "privacy": {
+          "title": "Chính sách quyền riêng tư",
+          "subtitle": "Cách Mirasa thu thập, sử dụng, bảo vệ và xóa dữ liệu cá nhân của bạn.",
+          "last_updated_label": "Cập nhật lần cuối",
+          "last_updated_date": "22/12/2026",
+          "toc_heading": "Nội dung chính",
+          "summary_heading": "Tóm tắt ngắn gọn",
+          "summary_body": "Mirasa chỉ thu thập những thông tin cần thiết để bạn đăng nhập, hẹn xem nhà, đặt câu hỏi cho chủ nhà hoặc gửi tư liệu dựng tour 3D. Chúng tôi không chạy quảng cáo, không gắn trình theo dõi quảng cáo của bên thứ ba và không bao giờ bán dữ liệu của bạn.",
+          "sections": {
+            "operator": {
+              "title": "1. Đơn vị vận hành và liên hệ",
+              "body": "Mirasa là nền tảng giới thiệu căn hộ qua tour 3D tương tác thuộc hệ sinh thái Atum Platform (mirasa.atumplatform.com), hoạt động tại Hà Nội, Việt Nam.\n\nMọi câu hỏi về quyền riêng tư hoặc yêu cầu xử lý dữ liệu cá nhân, vui lòng liên hệ qua email support@atumplatform.com."
+            },
+            "data_collected": {
+              "title": "2. Dữ liệu chúng tôi thu thập",
+              "body": "Tài khoản: khi bạn đăng nhập bằng Google hoặc mã 6 số qua email, Mirasa lưu địa chỉ email, tên hiển thị (nếu có từ Google), phiên đăng nhập và mã thiết bị chống lạm dụng để bảo vệ hệ thống.\n\nYêu cầu xem nhà và câu hỏi cho chủ nhà: tên, số điện thoại, Zalo (nếu bạn cung cấp), email, thời gian mong muốn, lời nhắn và nội dung câu hỏi. Thông tin liên hệ chỉ được chuyển cho người đăng căn hộ mà bạn chủ động liên hệ.\n\nHồ sơ dựng tour 3D: địa chỉ căn hộ, ảnh chụp phòng, video quay đi bộ và bản vẽ mặt bằng do chủ nhà hoặc môi giới tải lên. Mọi tệp gốc được lưu riêng tư; siêu dữ liệu nhạy cảm như EXIF, tọa độ GPS và âm thanh gốc đều được xóa trước khi xuất bản tệp công khai.\n\nKhông theo dõi quảng cáo: Mirasa chỉ dùng cookie kỹ thuật cần thiết cho đăng nhập, bảo mật và giới thiệu bạn bè. Chúng tôi không sử dụng cookie quảng cáo hay trình theo dõi của bên thứ ba."
+            },
+            "google_sign_in": {
+              "title": "3. Dữ liệu từ Đăng nhập với Google",
+              "body": "Nếu bạn chọn Tiếp tục với Google, Mirasa chỉ yêu cầu quyền đọc địa chỉ email và thông tin hồ sơ cơ bản để tạo hoặc xác thực tài khoản của bạn.\n\nMirasa không bao giờ bán, cho thuê hoặc chia sẻ dữ liệu tài khoản Google cho bên quảng cáo hay bên môi giới dữ liệu, và tuân thủ Chính sách Dữ liệu Người dùng Dịch vụ API của Google."
+            },
+            "mira_ai": {
+              "title": "4. Cách trợ lý AI Mira xử lý câu hỏi",
+              "body": "Mira chỉ trả lời dựa trên các thông tin đã được chủ nhà hoặc mặt bằng xác nhận trên trang căn hộ. Khi bạn đặt câu hỏi tự do, hệ thống loại bỏ số điện thoại, email và thông tin định danh cá nhân (PII) cũng như mã căn riêng tư trước khi lưu trữ hoặc gửi tới mô hình xử lý.\n\nMirasa ưu tiên cấu hình suy luận không lưu giữ (zero-retention) với nhà cung cấp mô hình AI và không dùng câu hỏi của bạn để bán hay phục vụ quảng cáo."
+            },
+            "retention": {
+              "title": "5. Thời gian lưu trữ dữ liệu",
+              "body": "Tệp ảnh, video và bản vẽ gốc tải lên để dựng tour 3D: lưu riêng tư và tự động xóa sau 90 ngày kể từ khi tour xuất bản, hoặc sau 14 ngày nếu hồ sơ bị từ chối hoặc bạn hủy yêu cầu. Bản nháp chưa gửi bị bỏ quên sẽ tự động xóa sau 30 ngày.\n\nThông tin khách hẹn xem nhà, câu hỏi gửi chủ nhà và lịch sử trò chuyện với Mira: lưu trữ tối đa 12 tháng theo quy định về bảo vệ dữ liệu cá nhân, sau đó tự động xóa hoặc ẩn danh.\n\nCookie ghi nhận mã giới thiệu bạn bè: hết hạn sau 90 ngày."
+            },
+            "sharing_processors": {
+              "title": "6. Chia sẻ dữ liệu và hạ tầng xử lý",
+              "body": "Thông tin liên hệ trên biểu mẫu hẹn xem nhà chỉ được gửi trực tiếp tới người đăng tin của đúng căn hộ đó.\n\nĐể vận hành dịch vụ ổn định và an toàn, Mirasa sử dụng các nhà cung cấp hạ tầng thiết yếu cho lưu trữ đám mây, bảo mật chống spam, xác thực Google, gửi email giao dịch và suy luận AI theo các cam kết bảo mật chặt chẽ. Một số máy chủ hạ tầng có thể đặt ngoài lãnh thổ Việt Nam và áp dụng biện pháp bảo vệ tương đương.\n\nMirasa không bán dữ liệu cá nhân và không chia sẻ số điện thoại của bạn cho các môi giới khác."
+            },
+            "your_rights": {
+              "title": "7. Quyền của bạn đối với dữ liệu cá nhân",
+              "body": "Theo quy định bảo vệ dữ liệu cá nhân hiện hành tại Việt Nam, bạn có quyền yêu cầu truy cập, kiểm tra, chỉnh sửa, xóa dữ liệu cá nhân, rút lại sự đồng ý đã cấp hoặc yêu cầu gỡ bỏ tin đăng và đóng tài khoản bất cứ lúc nào.\n\nĐể thực hiện bất kỳ quyền nào ở trên, hãy gửi email từ địa chỉ đăng ký của bạn tới support@atumplatform.com. Chúng tôi sẽ tiếp nhận và phản hồi sớm nhất."
+            },
+            "changes": {
+              "title": "8. Thay đổi chính sách",
+              "body": "Khi chính sách này có cập nhật quan trọng, chúng tôi sẽ thay đổi ngày cập nhật ở đầu trang và thông báo phù hợp tới người dùng. Mọi thắc mắc xin gửi về support@atumplatform.com."
+            }
+          }
+        },
+        "terms": {
+          "title": "Điều khoản sử dụng",
+          "subtitle": "Quy định khi xem căn hộ, hỏi Mira hoặc đăng căn hộ 3D trên Mirasa.",
+          "last_updated_label": "Cập nhật lần cuối",
+          "last_updated_date": "22/12/2026",
+          "toc_heading": "Nội dung chính",
+          "summary_heading": "Tóm tắt ngắn gọn",
+          "summary_body": "Mirasa là nền tảng hiển thị căn hộ thật bằng tour 3D, ảnh thực tế và trợ lý Mira chỉ dựa trên thông tin đã xác nhận. Mirasa không phải là bên tham gia hợp đồng thuê hay mua bán; mọi điều khoản giao dịch do người xem nhà và chủ nhà hoặc môi giới trực tiếp thỏa thuận.",
+          "sections": {
+            "about": {
+              "title": "1. Dịch vụ của Mirasa",
+              "body": "Mirasa (thuộc hệ sinh thái Atum Platform tại mirasa.atumplatform.com) cung cấp không gian xem căn hộ 3D tương tác được dựng từ ảnh, video thực tế và mặt bằng, đi kèm trợ lý AI Mira trả lời dựa trên dữ liệu đã xác nhận.\n\nMirasa chỉ đóng vai trò nền tảng cung cấp thông tin và công cụ trình bày. Mirasa không phải là đơn vị môi giới đại diện giao dịch, không thu tiền đặt cọc hộ và không phải là một bên trong hợp đồng thuê hoặc mua bán bất động sản."
+            },
+            "eligibility": {
+              "title": "2. Điều kiện sử dụng và tài khoản",
+              "body": "Bạn cần đủ 18 tuổi trở lên và có đầy đủ năng lực hành vi dân sự để tạo tài khoản, để lại thông tin liên hệ hoặc gửi hồ sơ đăng căn hộ trên Mirasa.\n\nBạn cam kết cung cấp địa chỉ email hợp lệ (không dùng email tạm dùng một lần) và tự chịu trách nhiệm bảo mật quyền truy cập tài khoản của mình."
+            },
+            "accuracy_disclaimers": {
+              "title": "3. Minh bạch thông tin và giới hạn trách nhiệm số liệu",
+              "body": "Mặt bằng đã đối chiếu và mặt bằng ước tính: mỗi căn hộ đều nêu rõ bố cục 3D được đối chiếu theo mặt bằng tầng công bố của tòa nhà hay được ước tính từ ảnh và video thực tế.\n\nKích thước ước lượng: mọi kích thước hiển thị trong mô hình 3D chỉ nhằm mục đích tham khảo trực quan và không thay thế bản đo đạc thực tế hay hồ sơ pháp lý của căn hộ.\n\nThuế, phí và điều khoản giao dịch: người thuê hoặc người mua cần tự xác minh lại tiền thuê, tiền cọc, phí quản lý, thuế và các quy định của ban quản lý tòa nhà trực tiếp với chủ nhà hoặc đơn vị phụ trách trước khi ký kết. Mira không cung cấp tư vấn pháp lý, thuế hay đàm phán hợp đồng."
+            },
+            "credits_referrals": {
+              "title": "4. Lượt dựng tour 3D miễn phí và chương trình giới thiệu",
+              "body": "Mỗi tài khoản xác minh hợp lệ được tặng ưu đãi khởi tạo gồm 1 lượt dựng tour 3D miễn phí và 10 lượt hỏi tự do với Mira (mỗi người chỉ nhận một lần).\n\nKhi bạn gửi hồ sơ dựng tour 3D, hệ thống tạm giữ 1 lượt và chỉ trừ khi tour xuất bản thành công. Nếu bạn hủy trước khi tiếp nhận hoặc hồ sơ không thể thực hiện, lượt dựng tour sẽ được hoàn lại nguyên vẹn.\n\nLượt thưởng giới thiệu bạn bè được cộng theo hạn mức chống lạm dụng (tối đa 5 lượt tự động, không quá 3 lượt/ngày; các lượt tiếp theo được đội ngũ kiểm duyệt thủ công). Mirasa có quyền từ chối hoặc thu hồi lượt thưởng nếu phát hiện tài khoản ảo hoặc gian lận."
+            },
+            "lister_rights_conduct": {
+              "title": "5. Quyền đối với tư liệu tải lên và hành vi bị cấm",
+              "body": "Khi tải ảnh, video, mặt bằng và thông tin căn hộ lên Mirasa, bạn xác nhận mình có quyền hợp pháp để chia sẻ các tư liệu đó và cho phép Mirasa kiểm duyệt thủ công, xóa siêu dữ liệu riêng tư (EXIF/GPS/âm thanh) và tái dựng thành trang căn hộ 3D công khai theo mức hiển thị vị trí bạn đã chọn.\n\nNghiêm cấm các hành vi: đăng tin sai sự thật hoặc không có quyền đối với căn hộ, tải lên hình ảnh xâm phạm quyền riêng tư của người khác, thu thập trái phép dữ liệu người dùng, gửi thư rác hoặc tìm cách vượt qua giới hạn bảo mật của hệ thống.\n\nMirasa có quyền ẩn hoặc gỡ bỏ tin đăng vi phạm mà không cần báo trước. Để báo cáo vi phạm hoặc yêu cầu gỡ bỏ, vui lòng dùng nút Báo cáo tin đăng hoặc gửi email tới support@atumplatform.com."
+            },
+            "availability_liability": {
+              "title": "6. Tính sẵn sàng của dịch vụ và luật áp dụng",
+              "body": "Mirasa nỗ lực duy trì dịch vụ ổn định và chính xác, nhưng cung cấp nền tảng theo hiện trạng và không cam kết dịch vụ không bao giờ gián đoạn hay bảo đảm kết quả giao dịch thuê, mua bán.\n\nĐiều khoản này được điều chỉnh theo pháp luật Việt Nam. Mọi tranh chấp phát sinh ưu tiên giải quyết thông qua trao đổi thiện chí."
+            },
+            "contact": {
+              "title": "7. Liên hệ và cập nhật điều khoản",
+              "body": "Chúng tôi có thể cập nhật Điều khoản sử dụng theo sự phát triển của sản phẩm và thay đổi pháp lý; ngày cập nhật luôn được hiển thị rõ ở đầu trang.\n\nMọi câu hỏi về Điều khoản sử dụng, vui lòng liên hệ Mirasa tại Hà Nội, Việt Nam qua email support@atumplatform.com."
+            }
+          }
+        }
+      },
+      "listing": {
+        "rent_price_label": "Giá thuê",
+        "sale_price_label": "Giá bán",
+        "top_bar": {
+          "supply_cta": "Đăng căn miễn phí"
+        },
+        "hero": {
+          "eyebrow": "Căn hộ có tour 3D",
+          "price_suffix_monthly": "/tháng",
+          "move_in_total_label": "Tổng dự kiến khi nhận nhà (cọc + trả trước)",
+          "fee_caveat_prefix": "Lưu ý về phí",
+          "dimension_caveat": "Kích thước trong mô hình 3D chỉ mang tính ước lượng, không thay thế bản đo đạc thực tế.",
+          "photos_count": "{count} ảnh gốc",
+          "video_available": "Có video quay thực tế",
+          "tour_ready_badge": "Có tour 3D tương tác"
+        },
+        "tour_card": {
+          "enter_cta": "Vào xem 3D · {sizeMb} MB",
+          "size_disclosure": "Tour 3D chỉ tải khi bạn bấm vào (khoảng {sizeMb} MB).",
+          "metered_confirm_title": "Tải tour 3D có dung lượng lớn?",
+          "metered_confirm_body": "Tour 3D nặng khoảng {sizeMb} MB. Bạn có thể xem bộ ảnh chụp tại căn hộ và video ngay bên dưới nếu muốn tiết kiệm dung lượng hoặc thời gian tải.",
+          "metered_confirm_cta": "Vẫn vào xem 3D",
+          "slow_connection_title": "Kết nối mạng đang chậm — vẫn mở tour 3D?",
+          "slow_connection_body": "Tour 3D nặng khoảng {sizeMb} MB và có thể mất thêm thời gian tải. Bạn có thể xem ảnh chụp tại căn hộ và video ngay bên dưới trong lúc chờ.",
+          "loading_label": "Đang mở tour 3D…",
+          "loading_sublabel": "Lần đầu tải có thể mất vài giây tùy tốc độ mạng.",
+          "loading_progress": "Đang tải {percent}%",
+          "view_photos_while_loading": "Xem ảnh thật trong lúc chờ",
+          "retry_cta": "Tải lại tour 3D",
+          "webgl_unsupported_title": "Trình duyệt chưa hỗ trợ xem 3D",
+          "webgl_unsupported_body": "Bạn vẫn có thể xem đủ ảnh gốc, video thực tế và hỏi Mira ngay trên trang này.",
+          "webview_notice_title": "Xem mượt hơn trên trình duyệt ngoài",
+          "webview_notice_body": "Trình duyệt trong ứng dụng (Zalo, Facebook, TikTok) thường giới hạn đồ họa 3D. Bạn có thể xem ảnh và video bên dưới hoặc mở liên kết bằng Safari / Chrome.",
+          "webview_copy_link": "Sao chép liên kết",
+          "webview_try_3d": "Thử mở 3D tại đây",
+          "webgl_lost_title": "Khung hình 3D tạm gián đoạn",
+          "webgl_lost_body": "Thiết bị vừa giải phóng bộ nhớ đồ họa. Bạn bấm tải lại hoặc xem bộ ảnh gốc bên dưới nhé.",
+          "open_in_browser": "Mở bằng Safari / Chrome"
+        },
+        "plan_badge": {
+          "verified_label": "Mặt bằng đã đối chiếu",
+          "verified_tooltip": "Bố cục 3D đã được đối chiếu với mặt bằng tầng điển hình của tòa nhà và xác nhận đúng căn.",
+          "estimated_label": "Mặt bằng ước tính",
+          "estimated_tooltip": "Bố cục 3D được dựng từ ảnh và video thực tế, chưa có bản vẽ mặt bằng xác thực.",
+          "source_label": "Nguồn đối chiếu",
+          "stack_label": "Trục căn"
+        },
+        "fact_states": {
+          "confirmed_badge": "Đã xác nhận",
+          "excluded_badge": "Không bao gồm",
+          "unknown_badge": "Chưa có thông tin",
+          "withheld_badge": "Không hiển thị công khai",
+          "ask_owner_chip": "Hỏi chủ nhà",
+          "contact_for_detail_chip": "Liên hệ để biết thêm",
+          "provenance_labels": {
+            "owner_intake": "Chủ nhà / môi giới cung cấp",
+            "owner_qa_reply": "Chủ nhà trả lời",
+            "verified_plan": "Đối chiếu từ mặt bằng",
+            "media_observed": "Ghi nhận từ ảnh thực tế",
+            "operator": "Đội ngũ Mirasa xác nhận",
+            "system_default": "Mặc định hệ thống"
+          },
+          "floor_band_labels": {
+            "low": "Tầng thấp",
+            "mid": "Tầng trung",
+            "high": "Tầng cao"
+          },
+          "furnishing_labels": {
+            "full": "Đầy đủ nội thất",
+            "basic": "Nội thất cơ bản",
+            "bare": "Nhà trống"
+          },
+          "pet_policy_labels": {
+            "allowed": "Cho nuôi thú cưng",
+            "cats_only": "Chỉ cho nuôi mèo",
+            "small_pets": "Cho nuôi thú cưng nhỏ",
+            "not_allowed": "Không cho nuôi thú cưng",
+            "negotiable": "Thỏa thuận với chủ nhà"
+          },
+          "parking_policy_labels": {
+            "included": "Đã gồm suất gửi xe",
+            "paid_available": "Có bãi gửi xe (tính phí riêng)",
+            "waitlist": "Đăng ký chờ suất gửi xe",
+            "not_available": "Không có chỗ gửi xe"
+          },
+          "legal_status_labels": {
+            "pink_book": "Sổ hồng lâu dài",
+            "red_book": "Sổ đỏ",
+            "spa_contract": "Hợp đồng mua bán (HĐMB)",
+            "pending_book": "Đang chờ cấp sổ",
+            "lease_50yr": "Sở hữu 50 năm"
+          },
+          "direction_labels": {
+            "North": "Bắc",
+            "Northeast": "Đông Bắc",
+            "East": "Đông",
+            "Southeast": "Đông Nam",
+            "South": "Nam",
+            "Southwest": "Tây Nam",
+            "West": "Tây",
+            "Northwest": "Tây Bắc"
+          },
+          "smoking_policy_labels": {
+            "allowed": "Cho phép hút thuốc",
+            "balcony_only": "Chỉ hút thuốc ngoài ban công",
+            "not_allowed": "Không hút thuốc"
+          },
+          "sublease_policy_labels": {
+            "allowed": "Cho phép cho thuê lại",
+            "with_owner_consent": "Cần chủ nhà đồng ý",
+            "not_allowed": "Không cho thuê lại / ở ghép"
+          },
+          "property_type_labels": {
+            "ResidentialLease": "Cho thuê",
+            "Residential": "Cần bán"
+          },
+          "property_sub_type_labels": {
+            "Apartment": "Căn hộ chung cư",
+            "Condominium": "Căn hộ cao cấp",
+            "Townhouse": "Nhà phố",
+            "SingleFamilyResidence": "Nhà riêng / Biệt thự"
+          },
+          "utilities_labels": {
+            "Electricity": "Điện",
+            "Water": "Nước",
+            "Internet": "Internet",
+            "CableTV": "Truyền hình cáp",
+            "TrashCollection": "Thu gom rác",
+            "HotWater": "Nước nóng trung tâm"
+          },
+          "building_amenities_labels": {
+            "Elevator": "Thang máy",
+            "Pool": "Bể bơi",
+            "Gym": "Phòng gym",
+            "Security24h": "An ninh 24/7",
+            "Playground": "Sân chơi trẻ em",
+            "Lounge": "Sảnh cư dân",
+            "BBQ": "Khu BBQ",
+            "Park": "Công viên"
+          }
+        },
+        "sections": {
+          "facts_title": "Thông tin căn hộ",
+          "home_title": "Căn hộ",
+          "home_and_furnishing_title": "Căn hộ và nội thất",
+          "costs_terms_title": "Chi phí & điều kiện",
+          "building_area_title": "Tòa nhà và khu vực",
+          "updated_at": "Cập nhật {date}",
+          "provenance_summary": "Thông tin do chủ nhà hoặc môi giới cung cấp, trừ mục có ghi chú.",
+          "from_floor_plan_note": "theo mặt bằng",
+          "area_label": "Khu vực",
+          "status_for_rent": "Đang cho thuê",
+          "status_for_sale": "Đang bán",
+          "gallery_title": "Ảnh thực tế căn hộ",
+          "gallery_subtitle": "Ảnh chụp tại căn hộ, không dựng bằng máy tính. Dữ liệu riêng tư (EXIF/GPS) đã được xóa trước khi đăng.",
+          "video_title": "Video quay thực tế căn hộ",
+          "video_subtitle": "Quay liền mạch qua từng phòng để bạn hình dung đúng không gian thật.",
+          "video_no_audio_note": "Âm thanh gốc đã được tắt để bảo vệ quyền riêng tư.",
+          "faq_title": "Hỏi đáp từ chủ nhà",
+          "owner_answered_tag": "Chủ nhà trả lời",
+          "map_location_note": "Vị trí hiển thị theo tòa nhà để bảo mật thông tin căn hộ."
+        },
+        "price_panel": {
+          "move_in_heading": "Cần có khi nhận nhà",
+          "deposit_line": "Đặt cọc, {months} tháng",
+          "advance_line": "Trả trước, {months} tháng",
+          "move_in_total_row": "Tổng",
+          "fees_unclear": "Chưa rõ đã gồm phí",
+          "available_now": "Nhận nhà ngay",
+          "quarterly_payment_note": "Thanh toán theo quý (3 tháng/lần)",
+          "price_per_sqm": "{price}/m²",
+          "price_ask_owner": "Giá: Hỏi chủ nhà",
+          "area_ask_owner": "Diện tích: Hỏi chủ nhà",
+          "owner_bar_status": "Tin đăng của bạn",
+          "owner_bar_preview_as_visitor": "Xem như khách",
+          "owner_bar_manage_cta": "Quản lý tin",
+          "owner_bar_reply_cta": "Trả lời câu hỏi",
+          "owner_bar_copy_link": "Sao chép liên kết",
+          "owner_bar_add_fact": "Bổ sung",
+          "contact_privacy_short": "Gửi tới chủ nhà. Số của bạn không hiển thị công khai.",
+          "not_shown_publicly": "Không hiển thị công khai"
+        },
+        "media": {
+          "render_3d_badge": "Dựng 3D",
+          "real_photo_note": "Ảnh chụp tại căn hộ, không dựng bằng máy tính",
+          "real_photo_caption": "Ảnh chụp tại căn hộ",
+          "render_3d_plan_caption": "Dựng 3D theo mặt bằng",
+          "render_3d_media_caption": "Dựng 3D từ ảnh và video thật",
+          "tab_photos": "Ảnh ({count})",
+          "tab_3d": "3D",
+          "tab_video": "Video",
+          "tab_floor_plan": "Mặt bằng",
+          "view_all_photos": "Xem {count} ảnh",
+          "watch_video_cta": "Xem video",
+          "share_cta": "Chia sẻ",
+          "view_on_map": "Xem vị trí tòa nhà trên bản đồ"
+        },
+        "mobile_bar": {
+          "ask_mira": "Mira",
+          "book_viewing": "Hẹn xem nhà"
+        },
+        "room_browser": {
+          "section_title": "Đi theo phòng",
+          "stand_here_cta": "Đứng ở đây trong 3D"
+        },
+        "missing_facts": {
+          "remaining_count": "Còn {count} thông tin chưa có",
+          "summary_line": "Chủ nhà và mặt bằng đã xác nhận {confirmed} mục. {unknown} mục chưa có.",
+          "summary_with_excluded": "Chủ nhà và mặt bằng đã xác nhận {confirmed} mục. Thuế và phí không bao gồm. {unknown} mục chưa có.",
+          "ask_missing_cta": "Hỏi chủ nhà về các mục còn thiếu"
+        },
+        "room_labels": {
+          "living_dining": "Phòng khách & bàn ăn",
+          "living": "Phòng khách",
+          "dining": "Khu bàn ăn",
+          "balcony": "Ban công",
+          "kitchen": "Khu bếp",
+          "galley": "Bếp nhìn ra sảnh",
+          "loggia": "Lô gia giặt phơi",
+          "entry": "Sảnh vào",
+          "common_wc": "Nhà vệ sinh chung",
+          "common": "Nhà vệ sinh chung",
+          "master_bedroom": "Phòng ngủ Master",
+          "master": "Phòng ngủ Master",
+          "master_ensuite": "Nhà vệ sinh Master",
+          "ensuite": "Nhà vệ sinh Master",
+          "bedroom_2": "Phòng ngủ 2",
+          "bedroom": "Phòng ngủ 2",
+          "bedroom_3": "Phòng ngủ 3",
+          "master_alcove": "Hành lang phòng Master",
+          "wardrobe": "Tủ quần áo phòng ngủ 2",
+          "console": "Tủ sảnh vào",
+          "shower": "Khu tắm đứng Master",
+          "tea": "Bàn trà phòng khách",
+          "alcove_shelf": "Kệ phòng Master",
+          "skyline": "Tầm nhìn từ ban công",
+          "bathroom": "Phòng vệ sinh"
+        },
+        "quick_answers": {
+          "section_title": "Hỏi nhanh về căn hộ này",
+          "input_placeholder": "Hỏi về giá thuê, đặt cọc, phí quản lý, thú cưng...",
+          "send_cta": "Hỏi",
+          "chips": {
+            "rent_and_deposit": "Giá thuê và tiền cọc?",
+            "move_in_total": "Tổng tiền cần đóng lúc nhận nhà?",
+            "fees_included": "Đã bao gồm thuế, phí chưa?",
+            "management_fee": "Phí quản lý bao nhiêu?",
+            "min_lease": "Thuê tối thiểu mấy tháng?",
+            "pets": "Có nuôi thú cưng được không?",
+            "parking": "Chỗ gửi xe thế nào?",
+            "furnishing": "Nội thất gồm những gì?"
+          }
+        },
+        "lead_form": {
+          "trigger_cta": "Liên hệ về căn hộ này",
+          "book_viewing_cta": "Hẹn xem nhà",
+          "zalo_same_checkbox": "Số này dùng Zalo",
+          "add_note_toggle": "Thêm lời nhắn",
+          "not_shown_publicly": "Không hiển thị công khai",
+          "title": "Để lại thông tin liên hệ",
+          "subtitle": "Chủ nhà hoặc người phụ trách căn hộ sẽ liên hệ trực tiếp với bạn.",
+          "name_label": "Tên của bạn",
+          "name_placeholder": "Ví dụ: Minh Anh",
+          "phone_label": "Số điện thoại",
+          "phone_placeholder": "Ví dụ: 0912 345 678",
+          "email_label": "Email",
+          "email_placeholder": "tenban@example.com",
+          "zalo_label": "Zalo (không bắt buộc)",
+          "zalo_placeholder": "Số Zalo nếu khác số điện thoại",
+          "intent_label": "Bạn đang quan tâm điều gì?",
+          "intent_viewing": "Hẹn xem nhà trực tiếp",
+          "intent_question": "Hỏi thêm thông tin",
+          "intent_offer": "Trao đổi điều kiện thuê / mua",
+          "preferred_time_label": "Thời gian tiện liên hệ (không bắt buộc)",
+          "preferred_time_placeholder": "Ví dụ: Chiều thứ 7 hoặc sau 18h",
+          "message_label": "Lời nhắn (không bắt buộc)",
+          "message_placeholder": "Chia sẻ thêm thời gian dự kiến hoặc nhu cầu của bạn...",
+          "contact_required_error": "Bạn cần nhập ít nhất số điện thoại hoặc email.",
+          "privacy_notice": "Thông tin liên hệ của bạn chỉ được chuyển cho người đăng căn hộ này để phản hồi yêu cầu. Mirasa lưu giữ tối đa 12 tháng theo quy định bảo vệ dữ liệu cá nhân và không chia sẻ cho bên thứ ba.",
+          "consent_checkbox": "Tôi đồng ý gửi thông tin liên hệ cho người đăng tin theo thông báo trên.",
+          "consent_required_error": "Bạn cần xác nhận đồng ý trước khi gửi.",
+          "submit_cta": "Gửi yêu cầu liên hệ",
+          "submitting_cta": "Đang gửi...",
+          "success_title": "Đã gửi thông tin liên hệ",
+          "success_body": "Yêu cầu của bạn đã được chuyển tới người phụ trách căn hộ. Họ sẽ chủ động liên hệ lại với bạn sớm nhất.",
+          "turnstile_error": "Xác minh bảo mật chưa hoàn tất. Bạn thử tải lại ô xác minh rồi gửi lại nhé.",
+          "turnstile_loading": "Đang xác minh trình duyệt..."
+        },
+        "ask_owner": {
+          "dialog_title": "Gửi câu hỏi tới chủ nhà",
+          "dialog_subtitle": "Câu hỏi sẽ được chuyển trực tiếp cho chủ nhà. Khi có phản hồi, thông tin sẽ được cập nhật rõ ràng.",
+          "question_label": "Câu hỏi của bạn",
+          "question_placeholder": "Ví dụ: Phí quản lý hàng tháng bao nhiêu? Có nuôi mèo được không?",
+          "notify_email_label": "Email nhận câu trả lời (không bắt buộc)",
+          "notify_email_placeholder": "tenban@example.com",
+          "notify_opt_in": "Gửi email báo cho tôi ngay khi chủ nhà trả lời.",
+          "disclosure_notice": "Vui lòng không nhập số điện thoại hay thông tin cá nhân vào câu hỏi. Hệ thống sẽ ẩn thông tin nhạy cảm trước khi chuyển tới chủ nhà.",
+          "submit_cta": "Gửi câu hỏi",
+          "success_title": "Đã chuyển câu hỏi tới chủ nhà",
+          "success_body": "Câu hỏi của bạn đã được ghi nhận và gửi tới chủ nhà.",
+          "success_with_notify": "Câu hỏi đã được gửi tới chủ nhà. Mira sẽ báo qua email ngay khi có phản hồi.",
+          "storage_failed_error": "Chưa lưu được câu hỏi lúc này. Nội dung của bạn vẫn còn nguyên — bạn bấm gửi lại nhé.",
+          "turnstile_error": "Xác minh bảo mật chưa hoàn tất. Nội dung của bạn vẫn được giữ nguyên — bạn thử lại nhé.",
+          "char_limit_note": "Tối đa 500 ký tự.",
+          "no_email_warning": "Không có email, bạn sẽ không nhận được thông báo khi chủ nhà trả lời.",
+          "prefill_questions": {
+            "management_fee_vnd": "Phí quản lý mỗi tháng là bao nhiêu và tính theo tháng hay theo m²?",
+            "utilities": "Tiền điện, nước và internet tính theo giá nhà nước hay giá dịch vụ tòa nhà?",
+            "min_lease_months": "Thời gian thuê tối thiểu là bao nhiêu tháng?",
+            "availability_date": "Căn hộ có thể nhận nhà từ ngày nào?",
+            "furnishing_level": "Căn hộ đã có đầy đủ nội thất hay nội thất cơ bản, và gồm những đồ nào?",
+            "pet_policy": "Căn hộ có cho nuôi thú cưng (chó hoặc mèo) không?",
+            "parking_policy": "Chỗ gửi xe máy và ô tô của tòa nhà hiện thế nào, phí mỗi tháng bao nhiêu?",
+            "foreigner_registration_supported": "Chủ nhà có hỗ trợ đăng ký tạm trú cho người nước ngoài không?",
+            "balcony_direction": "Ban công căn hộ hướng nào?",
+            "main_door_direction": "Cửa chính căn hộ hướng nào?",
+            "legal_status": "Tình trạng pháp lý hiện tại của căn hộ là gì (sổ hồng, HĐMB)?"
+          }
+        },
+        "report": {
+          "link_label": "Báo cáo tin đăng",
+          "dialog_title": "Báo cáo tin đăng này",
+          "dialog_body": "Nếu tin đăng sai sự thật, lộ thông tin riêng tư hoặc dùng hình ảnh không có quyền chia sẻ, hãy báo để đội ngũ Mirasa kiểm tra ngay.",
+          "reason_placeholder": "Mô tả ngắn vấn đề bạn gặp...",
+          "submit_cta": "Gửi báo cáo",
+          "success_body": "Cảm ơn bạn. Đội ngũ Mirasa đã ghi nhận báo cáo và sẽ kiểm tra sớm."
+        },
+        "og_templates": {
+          "lease_title": "Cho thuê căn hộ {beds}PN {title} · {subdivision}",
+          "lease_title_no_unit": "Cho thuê căn hộ {beds}PN tại {building}, {subdivision}",
+          "sale_title": "Bán căn hộ {beds}PN {title} · {subdivision}",
+          "sale_title_no_unit": "Bán căn hộ {beds}PN tại {building}, {subdivision}",
+          "lease_description_with_price": "{beds} phòng ngủ, {baths} vệ sinh, {area} m² tại {location}. Giá {price}/tháng ({fee_note}). Xem tour 3D và ảnh gốc trên Mirasa.",
+          "lease_description_no_price": "{beds} phòng ngủ, {baths} vệ sinh, {area} m² tại {location}. Xem tour 3D tương tác và ảnh thực tế trên Mirasa.",
+          "site_name": "Mirasa"
+        },
+        "supply_cta": {
+          "page_banner_title": "Bạn có căn hộ cho thuê hoặc cần bán?",
+          "page_banner_body": "Chỉ cần ảnh và video quay bằng điện thoại — Mirasa dựng tour 3D miễn phí cho căn đầu tiên của bạn.",
+          "page_banner_cta": "Tạo tour 3D đầu tiên miễn phí"
+        }
+      },
+      "hud": {
+        "mira_button_label": "Hỏi Mira",
+        "guide_supply_cta_label": "Tour 3D đầu tiên miễn phí — đăng căn của bạn",
+        "nudge_supply_cta": "Có căn hộ muốn đăng? Tour 3D đầu tiên miễn phí",
+        "return_to_tour": "Quay lại tour 3D",
+        "jump_to_room_chip": "Xem {room} trong 3D",
+        "open_photo_chip": "Xem ảnh gốc: {label}",
+        "eyebrow": "Mirasa · Tour 3D trực tiếp"
+      },
+      "mira": {
+        "drawer_title": "Mira · Trợ lý căn hộ",
+        "honest_heading": "Mira không đoán",
+        "drawer_subtitle": "Chỉ trả lời từ thông tin đã xác nhận — không đoán mò.",
+        "status_checking": "Mira đang kiểm tra thông tin căn hộ...",
+        "input_placeholder_anon": "Tra nhanh giá, cọc, phí, phòng...",
+        "input_placeholder_signed_in": "Hỏi Mira bất kỳ điều gì về căn hộ này...",
+        "send_cta": "Gửi",
+        "disclosure_note": "Câu hỏi chưa có thông tin trên tin đăng sẽ được chuyển trực tiếp tới chủ nhà.",
+        "anon_banner": {
+          "title": "Tra cứu nhanh miễn phí — không cần đăng nhập",
+          "body": "Muốn hỏi đáp tự do hơn với Mira? Đăng nhập để nhận ngay 10 lượt hỏi miễn phí và 1 tour 3D miễn phí cho căn hộ của bạn.",
+          "signin_cta": "Đăng nhập nhận 10 lượt hỏi miễn phí",
+          "saved_draft_notice": "Câu hỏi của bạn đã được giữ lại — đăng nhập xong bấm gửi là được nhé."
+        },
+        "quota": {
+          "remaining_badge": "Còn {count}/10 lượt hỏi Mira",
+          "free_quick_note": "Các câu hỏi tra cứu nhanh và chuyển phòng 3D luôn miễn phí, không trừ lượt.",
+          "limit_reached_title": "Bạn đã dùng hết 10 lượt hỏi Mira miễn phí",
+          "limit_reached_body": "Bạn vẫn có thể tra cứu nhanh thông tin căn hộ, xem tour 3D, gửi câu hỏi cho chủ nhà hoặc để lại liên hệ bình thường nhé.",
+          "resting_title": "Mira đang tạm nghỉ hôm nay",
+          "resting_body": "Hạn mức hỏi đáp trong ngày đã hết. Bạn vẫn có thể tra cứu nhanh thông tin đã niêm yết hoặc gửi câu hỏi trực tiếp cho chủ nhà."
+        },
+        "responses": {
+          "confirmed_prefix": "Theo thông tin đã xác nhận",
+          "excluded_prefix": "Lưu ý không bao gồm",
+          "unknown_recorded": "Thông tin về {field} chưa có trên tin đăng — Mira đã chuyển câu hỏi này tới chủ nhà giúp bạn.",
+          "unknown_not_recorded": "Thông tin về {field} chưa được chủ nhà ghi trên tin đăng. Bạn có thể gửi câu hỏi trực tiếp tới chủ nhà bên dưới.",
+          "withheld_notice": "Thông tin về {field} không hiển thị công khai theo yêu cầu của người đăng. Bạn để lại thông tin liên hệ để trao đổi trực tiếp nhé.",
+          "fallback_honest": "Mira chưa đủ dữ liệu đã xác nhận để trả lời chắc chắn câu hỏi này (lượt này không bị trừ). Bạn có thể gửi câu hỏi trực tiếp cho chủ nhà hoặc để lại thông tin liên hệ bên dưới.",
+          "owner_replied_banner": "Chủ nhà vừa trả lời câu hỏi của bạn.",
+          "room_jumped": "Đã đưa bạn đến {room} trong tour 3D.",
+          "photo_opened": "Đang mở ảnh gốc: {label}.",
+          "lead_form_offered": "Bạn để lại thông tin bên dưới để chủ nhà hoặc người phụ trách liên hệ trực tiếp nhé.",
+          "legal_tax_decline": "Mira không tư vấn pháp lý, thuế hay đàm phán hợp đồng. Bạn để lại thông tin để trao đổi trực tiếp với chủ nhà nhé.",
+          "move_in_calc_summary": "Tổng tiền dự kiến khi nhận nhà là {total} ({deposit} tháng đặt cọc + {advance} tháng thanh toán trước)."
+        }
+      },
+      "auth_account": {
+        "signin": {
+          "title": "Đăng nhập Mirasa",
+          "subtitle": "Dùng email hoặc Google — không cần nhớ mật khẩu.",
+          "benefit_badge": "Tặng 1 tour 3D miễn phí + 10 lượt hỏi Mira",
+          "referral_bound_label": "Mã giới thiệu áp dụng",
+          "email_label": "Địa chỉ email",
+          "email_placeholder": "tenban@gmail.com",
+          "send_otp_cta": "Gửi mã xác nhận",
+          "otp_label": "Mã xác nhận 6 số",
+          "otp_placeholder": "Nhập mã trong email",
+          "otp_sent_notice": "Đã gửi mã xác nhận tới {email}. Nhớ kiểm tra thêm mục Quảng cáo hoặc Spam nếu chưa thấy nhé.",
+          "otp_expiry_note": "Mã có hiệu lực trong 10 phút.",
+          "verify_otp_cta": "Xác nhận và đăng nhập",
+          "resend_otp_cta": "Gửi lại mã",
+          "google_cta": "Tiếp tục với Google",
+          "webview_google_hidden_note": "Đăng nhập Google không hỗ trợ trong trình duyệt ứng dụng. Bạn dùng mã xác nhận qua email ở trên nhé.",
+          "disposable_email_error": "Vui lòng dùng địa chỉ email chính thức (không hỗ trợ email dùng một lần).",
+          "otp_invalid_error": "Mã xác nhận chưa đúng hoặc đã hết hạn. Bạn kiểm tra lại nhé.",
+          "turnstile_error": "Vui lòng hoàn tất bước xác minh trước khi gửi mã.",
+          "consent_notice": "Khi đăng nhập, bạn đồng ý để Mirasa dùng email của bạn cho việc xác thực tài khoản và lưu giữ lịch sử hỏi đáp với Mira tối đa 12 tháng theo quy định bảo vệ dữ liệu cá nhân. Mirasa không bán dữ liệu của bạn và bạn có thể rút lại đồng ý bất cứ lúc nào.",
+          "context_mira_subtitle": "Đăng nhập để hỏi Mira tự do, tặng 10 lượt miễn phí.",
+          "context_create_subtitle": "Đăng nhập để tạo tour 3D đầu tiên miễn phí.",
+          "email_code_explainer": "Mirasa gửi mã 6 số, không cần mật khẩu.",
+          "email_required_error": "Vui lòng nhập địa chỉ email của bạn.",
+          "pilot_restricted_notice": "Mirasa đang mở theo lời mời trong giai đoạn thử nghiệm. Nếu bạn cần hỗ trợ đăng nhập, hãy nhắn tới support@atumplatform.com.",
+          "privacy_link_label": "Chính sách quyền riêng tư",
+          "terms_link_label": "Điều khoản sử dụng"
+        },
+        "account": {
+          "page_title": "Tài khoản của bạn",
+          "tour_credits_label": "Lượt dựng tour 3D",
+          "tour_credits_available": "Khả dụng: {count}",
+          "tour_credits_reserved": "Đang giữ cho yêu cầu: {count}",
+          "chat_messages_label": "Lượt hỏi Mira miễn phí",
+          "chat_messages_remaining": "Còn {count}/10 lượt",
+          "duplicate_identity_notice": "Tài khoản đã xác minh thành công. Email này đã nhận ưu đãi khởi tạo ở một tài khoản khác trước đó nên không cộng thêm lượt miễn phí.",
+          "my_listings_title": "Căn hộ của bạn",
+          "my_listings_empty": "Bạn chưa đăng căn hộ nào. Dùng lượt miễn phí để tạo tour 3D đầu tiên nhé.",
+          "questions_inbox_title": "Câu hỏi từ khách xem nhà",
+          "questions_inbox_empty": "Chưa có câu hỏi mới nào từ khách xem nhà.",
+          "sign_out_cta": "Đăng xuất"
+        },
+        "dashboard": {
+          "properties_title": "Bất động sản của tôi",
+          "properties_subtitle": "Các căn bạn đã đăng trên Mirasa, kèm trạng thái, khách quan tâm và câu hỏi đang chờ bạn.",
+          "properties_empty_title": "Bạn chưa có bất động sản nào",
+          "properties_empty_body": "Tạo tour 3D đầu tiên để căn của bạn có trang riêng và bắt đầu nhận khách quan tâm.",
+          "properties_empty_cta": "Tạo tour 3D đầu tiên",
+          "add_property_cta": "Thêm bất động sản",
+          "properties_unavailable": "Chưa tải được bất động sản và khách quan tâm. Bạn thử lại sau ít phút nhé.",
+          "status_published": "Đang hiển thị",
+          "status_draft": "Bản nháp",
+          "status_paused": "Tạm ẩn",
+          "status_closed": "Đã chốt",
+          "status_archived": "Đã lưu trữ",
+          "leads_stat_label": "Khách quan tâm",
+          "open_questions_stat_label": "Câu hỏi chờ trả lời",
+          "updated_label": "Cập nhật {date}",
+          "view_listing_cta": "Xem trang",
+          "leads_title": "Khách quan tâm gần đây",
+          "leads_subtitle": "Mở từng khách để xem thông tin liên hệ và lời nhắn.",
+          "leads_empty_title": "Chưa có khách quan tâm nào",
+          "leads_empty_body": "Khi khách để lại thông tin trên trang căn hộ, bạn sẽ thấy họ ở đây và nhận email thông báo.",
+          "lead_open_cta": "Xem chi tiết",
+          "back_to_account": "Quay lại tài khoản",
+          "lead_property_label": "Bất động sản",
+          "lead_contact_title": "Thông tin liên hệ",
+          "lead_message_label": "Lời nhắn",
+          "tasks_heading": "Cần bạn xử lý",
+          "tasks_pending_questions": "{count} câu hỏi chờ trả lời · {title}",
+          "tasks_reply_cta": "Trả lời",
+          "tasks_needs_info": "Yêu cầu dựng tour cần bạn bổ sung thông tin",
+          "tasks_add_info_cta": "Bổ sung",
+          "requests_title": "Yêu cầu dựng tour 3D",
+          "requests_subtitle": "Theo dõi tiến độ dựng tour 3D từ hồ sơ bạn đã gửi.",
+          "requests_empty": "Chưa có yêu cầu dựng tour nào đang xử lý.",
+          "requests_submitted_on": "Gửi ngày {date}",
+          "requests_expected_by": "Dự kiến hoàn thiện {date}",
+          "requests_resume_draft_cta": "Tiếp tục hồ sơ",
+          "open_questions_email_hint": "Mở liên kết trả lời trong email thông báo từ Mirasa để phản hồi nhanh.",
+          "copy_listing_link_cta": "Sao chép liên kết",
+          "lead_call_cta": "Gọi",
+          "lead_zalo_cta": "Nhắn Zalo",
+          "lead_try_zalo_cta": "Thử Zalo với số này",
+          "lead_preferred_time_label": "Thời gian hẹn",
+          "lead_consent_label": "Đồng ý liên hệ",
+          "lead_retention_until": "Tự động xóa dữ liệu sau {date}",
+          "credits_inline_tour": "Lượt tour 3D: {count}",
+          "credits_inline_mira": "Hỏi Mira: {count}/10",
+          "credits_inline_reserved": "Đang giữ: {count}",
+          "referral_link_cta": "Mời bạn bè"
+        },
+        "credits": {
+          "consumed_label": "Đã sử dụng: {count}"
+        },
+        "referral": {
+          "card_title": "Mời bạn bè — nhận thêm tour 3D miễn phí",
+          "card_body": "Mỗi người bạn đăng ký và xác minh tài khoản qua liên kết này, bạn nhận thêm 1 lượt dựng tour 3D miễn phí — người được mời cũng nhận ngay 1 tour miễn phí và 10 lượt hỏi Mira.",
+          "code_label": "Mã giới thiệu của bạn",
+          "link_label": "Liên kết mời bạn bè",
+          "copy_cta": "Sao chép liên kết mời",
+          "copied_toast": "Đã sao chép liên kết giới thiệu!",
+          "stats_rewarded": "Đã nhận thưởng: {count} lượt",
+          "stats_held_review": "Đang chờ duyệt: {count}",
+          "cap_note": "Tự động cộng tối đa 5 lượt đầu tiên (tối đa 3 lượt/ngày); các lượt tiếp theo sẽ được đội ngũ Mirasa duyệt nhanh."
+        }
+      },
+      "intake": {
+        "status": {
+          "saved": "Đã lưu",
+          "saved_at": "Đã lưu {time}"
+        },
+        "pricing": {
+          "rent_label": "Cho thuê",
+          "sale_label": "Cần bán"
+        },
+        "submit": {
+          "active_job_error": "Bạn đang có một yêu cầu dựng tour 3D được xử lý. Vui lòng chờ hoàn tất hoặc hủy yêu cầu hiện tại trước khi gửi căn mới nhé."
+        },
+        "landing": {
+          "hero_title": "Biến ảnh và video điện thoại thành tour 3D căn hộ",
+          "hero_subtitle": "Khách xem nhà tự do đi qua từng phòng ngay trên trình duyệt, xem ảnh gốc và hỏi Mira 24/7. Miễn phí hoàn toàn cho căn đầu tiên.",
+          "how_it_works_title": "Cách hoạt động",
+          "step_1": "1. Nhập địa chỉ căn hộ, tải ảnh chụp từng phòng và video quay đi một vòng.",
+          "step_2": "2. Đội ngũ Mirasa đối chiếu mặt bằng, dựng tour 3D và xóa dữ liệu riêng tư trong ảnh/video.",
+          "step_3": "3. Nhận liên kết chia sẻ kèm trợ lý Mira chỉ trả lời theo thông tin bạn đã xác nhận.",
+          "turnaround_note": "Thời gian hoàn thiện dự kiến: trong vòng 3 ngày làm việc.",
+          "start_cta": "Bắt đầu tạo tour 3D miễn phí",
+          "resume_cta": "Tiếp tục hồ sơ",
+          "prepare_title": "Bạn cần chuẩn bị",
+          "prepare_body": "10–15 ảnh chụp các phòng, 1 video quay đi chậm liền mạch và mã căn hộ.",
+          "free_credit_badge": "Tặng miễn phí tour 3D đầu tiên khi xác minh tài khoản"
+        },
+        "checklist": {
+          "intro_title": "Chuẩn bị thông tin căn hộ",
+          "intro_body": "Bạn cứ điền lần lượt từng bước bên dưới. Mục nào chưa chắc chắn hãy để trống — Mirasa sẽ ghi rõ là chưa có thông tin thay vì tự đoán.",
+          "step_location": "1. Vị trí căn hộ",
+          "step_media": "2. Ảnh, video & mặt bằng",
+          "step_property": "3. Đặc điểm căn hộ",
+          "step_terms": "4. Giá và điều kiện",
+          "step_privacy": "5. Quyền riêng tư",
+          "step_review": "6. Xác nhận và gửi dựng tour",
+          "blank_is_unknown_note": "Mọi mục để trống sẽ hiển thị là \"Chưa có thông tin\" trên trang công khai.",
+          "most_asked_badge": "Khách hay hỏi nhất"
+        },
+        "location_card": {
+          "title": "Vị trí căn hộ",
+          "subtitle": "Điền đầy đủ tòa nhà, tầng và mã căn trong một bước để đội ngũ đối chiếu mặt bằng chính xác nhất.",
+          "address_label": "Tên dự án hoặc địa chỉ đường",
+          "city_label": "Thành phố / Tỉnh",
+          "development_label": "Khu đô thị / Dự án",
+          "building_label": "Tòa nhà / Tháp",
+          "floor_label": "Tầng",
+          "unit_label": "Mã căn (gồm cả chữ cái nếu có, ví dụ 1615 hoặc 12A05)",
+          "unit_helper": "Mã căn chính xác luôn được giữ riêng tư, trừ khi bạn chọn hiển thị công khai ở bước 5.",
+          "save_cta": "Lưu vị trí"
+        },
+        "media_card": {
+          "title": "Ảnh thực tế, video & mặt bằng",
+          "subtitle": "Có gì tải nấy — thiếu mặt bằng hay vài góc chụp vẫn gửi được, đội ngũ sẽ trao đổi thêm nếu cần.",
+          "photos_guide_title": "Ảnh chụp từng phòng",
+          "photos_guide_body": "Chụp rõ phòng khách, bếp, ban công, các phòng ngủ và đủ các phòng vệ sinh. Tối đa 40 ảnh (25 MB/ảnh).",
+          "walkthrough_guide_title": "Video quay đi bộ liền mạch",
+          "walkthrough_guide_body": "Quay chậm một mạch không cắt ghép, dừng nhẹ 1–2 giây ở mỗi khung cửa để rõ lối nối giữa các phòng, quay cả chiều đi ra và tránh hướng thẳng vào gương. Tối đa 2 video (800 MB/video).",
+          "plan_guide_title": "Bản vẽ mặt bằng (nếu có)",
+          "plan_guide_body": "Ảnh mặt bằng, PDF, DWG hoặc DXF giúp đối chiếu kích thước chuẩn hơn. Tối đa 5 tệp (30 MB/tệp).",
+          "limits_note": "Tổng dung lượng tối đa 2 GB cho mỗi hồ sơ. Tải lên tự động tiếp tục nếu mạng bị gián đoạn.",
+          "missing_optional_note": "Chưa có sẵn mặt bằng? Bạn cứ tiếp tục — đội ngũ sẽ tìm mặt bằng tầng điển hình theo tên tòa nhà.",
+          "upload_cta": "Chọn tệp để tải lên",
+          "uploading_label": "Đang tải lên ({percent}%)...",
+          "upload_failed_retry": "Tải lên bị gián đoạn — bấm để tiếp tục từ đoạn đã tải."
+        },
+        "property_card": {
+          "title": "Đặc điểm căn hộ",
+          "subtitle": "Điền những thông tin bạn chắc chắn (diện tích, số phòng, nội thất, hướng, ghi chú cải tạo).",
+          "renovation_notes_label": "Ghi chú cải tạo / sửa đổi bố cục (nếu có)",
+          "save_cta": "Lưu đặc điểm"
+        },
+        "terms_card": {
+          "title": "Giá và điều kiện giao dịch",
+          "subtitle": "Chọn rõ giữa \"Đã xác nhận\", \"Không bao gồm\" và để trống nếu chưa chắc chắn.",
+          "excluded_vs_blank_hint": "Chọn \"Không bao gồm\" khi bạn chắc chắn hạng mục đó không áp dụng (ví dụ: giá chưa gồm thuế, phí). Để trống nếu chưa xác nhận.",
+          "included_option": "Đã gồm",
+          "excluded_option": "Chưa gồm",
+          "unknown_option": "Chưa rõ",
+          "save_cta": "Lưu điều kiện"
+        },
+        "privacy_card": {
+          "title": "Mức hiển thị mã căn công khai",
+          "subtitle": "Chọn mức thông tin vị trí sẽ xuất hiện trên trang công khai và liên kết chia sẻ.",
+          "precision_exact_label": "Hiển thị chính xác tầng và mã căn",
+          "precision_exact_desc": "Phù hợp với chính chủ muốn minh bạch tối đa (ví dụ: Zurich 3 · 1615).",
+          "precision_floor_band_label": "Chỉ hiển thị khoảng tầng (Khuyên dùng cho môi giới)",
+          "precision_floor_band_desc": "Ẩn mã căn, số tầng chính xác và mã trục căn khỏi trang công khai, đường dẫn và ảnh xem trước.",
+          "precision_hidden_label": "Chỉ hiển thị tên tòa nhà / dự án",
+          "precision_hidden_desc": "Ẩn hoàn toàn mã căn, số tầng và cả khoảng tầng trên trang công khai.",
+          "exact_recall_warning": "Lưu ý: nếu sau này bạn chuyển từ hiển thị chính xác sang ẩn mã căn, Mirasa sẽ đổi liên kết mới và xóa bộ nhớ đệm, nhưng không thể thu hồi các ảnh chụp màn hình đã lưu trước đó."
+        },
+        "review_card": {
+          "title": "Kiểm tra & gửi dựng tour 3D",
+          "rights_attestation_title": "Xác nhận quyền chia sẻ hình ảnh & thông tin",
+          "rights_attestation_body": "Tôi xác nhận mình có quyền hợp pháp để cung cấp ảnh, video và thông tin căn hộ này, và đồng ý để đội ngũ Mirasa kiểm duyệt thủ công trước khi xuất bản.",
+          "consent_retention_notice": "Quyền riêng tư & lưu trữ dữ liệu: tệp gốc bạn tải lên được lưu riêng tư, xóa dữ liệu nhạy cảm (EXIF/GPS/âm thanh) trước khi tạo bản công khai, và tự động xóa sau 90 ngày kể từ khi xuất bản (hoặc 14 ngày nếu hủy/từ chối). Dữ liệu khách liên hệ và hội thoại được lưu tối đa 12 tháng theo quy định bảo vệ dữ liệu cá nhân. Bạn có quyền yêu cầu gỡ tin đăng hoặc rút lại đồng ý bất cứ lúc nào.",
+          "attestation_checkbox": "Tôi xác nhận quyền cung cấp tư liệu và đồng ý với chính sách xử lý dữ liệu nêu trên.",
+          "submit_cta": "Gửi yêu cầu dựng tour 3D (dùng 1 lượt)",
+          "credit_hold_note": "Hệ thống sẽ tạm giữ 1 lượt dựng tour 3D và chỉ trừ khi tour xuất bản thành công. Nếu hồ sơ bị từ chối hoặc bạn hủy trước khi tiếp nhận, lượt sẽ được hoàn lại ngay.",
+          "no_credit_notice": "Bạn hiện chưa có lượt dựng tour 3D khả dụng. Mời bạn bè qua liên kết giới thiệu trong trang Tài khoản để nhận thêm lượt miễn phí nhé."
+        },
+        "job_states": {
+          "submitted": "Đã gửi — đang chờ tiếp nhận",
+          "accepted": "Đã tiếp nhận — chuẩn bị dựng tour",
+          "in_progress": "Đang dựng tour 3D",
+          "needs_info": "Cần bạn bổ sung thêm thông tin",
+          "review": "Đang kiểm tra chất lượng trước khi xuất bản",
+          "published": "Đã xuất bản công khai",
+          "rejected": "Không thể thực hiện (đã hoàn lượt)",
+          "cancelled": "Đã hủy (đã hoàn lượt)",
+          "needs_info_reply_cta": "Phản hồi yêu cầu bổ sung",
+          "cancel_job_cta": "Hủy yêu cầu này"
+        }
+      },
+      "owner_qa": {
+        "page_title": "Trả lời câu hỏi khách xem nhà",
+        "question_label": "Khách hỏi về",
+        "asked_count": "{count} khách đã hỏi câu này",
+        "answer_label": "Câu trả lời của bạn",
+        "answer_placeholder": "Nhập thông tin rõ ràng, chính xác...",
+        "publish_toggle_label": "Cập nhật công khai lên trang căn hộ",
+        "publish_toggle_hint": "Khi bật, câu trả lời sẽ trở thành thông tin đã xác nhận để Mira tự động trả lời các khách tiếp theo. Khi tắt, câu trả lời chỉ gửi riêng cho khách đã hỏi.",
+        "private_only_note": "Mặc định tắt — câu trả lời chỉ gửi cho khách hỏi nếu bạn không chọn công khai.",
+        "submit_reply_cta": "Gửi câu trả lời",
+        "dismiss_cta": "Bỏ qua câu hỏi này",
+        "replied_success": "Đã gửi câu trả lời tới khách hỏi.",
+        "published_success": "Đã gửi câu trả lời và cập nhật thông tin công khai lên trang căn hộ.",
+        "dismissed_success": "Đã bỏ qua câu hỏi này.",
+        "fact_state_label": "Trạng thái thông tin",
+        "fact_state_confirmed": "Đã xác nhận",
+        "fact_state_excluded": "Không bao gồm",
+        "select_placeholder": "— Chọn một mục —",
+        "boolean_yes_label": "Có / Hỗ trợ",
+        "boolean_no_label": "Không",
+        "optional_note_label": "Thêm ghi chú (không bắt buộc)",
+        "optional_note_placeholder": "Ghi thêm chi tiết nếu cần...",
+        "publish_option_public": "Trả lời và cập nhật trang căn hộ",
+        "publish_option_private": "Chỉ trả lời người hỏi",
+        "expired_title": "Liên kết trả lời đã hết hạn hoặc đã được sử dụng",
+        "expired_body": "Vì lý do bảo mật, mỗi liên kết trả lời chỉ có hiệu lực trong thời gian giới hạn. Bạn có thể đăng nhập tài khoản để theo dõi hoạt động căn hộ.",
+        "expired_signin_cta": "Đăng nhập tài khoản",
+        "all_questions_link": "Về trang tài khoản",
+        "next_question_cta": "Xem câu hỏi tiếp theo",
+        "error_invalid_value": "Giá trị nhập chưa hợp lệ. Bạn kiểm tra lại rồi gửi nhé.",
+        "error_version_conflict": "Trang căn hộ vừa được cập nhật mới hơn. Bạn tải lại trang rồi gửi lại nhé.",
+        "error_already_answered": "Câu hỏi này đã được trả lời trước đó."
+      },
+      "emails": {
+        "otp_signin": {
+          "subject": "Mã đăng nhập Mirasa của bạn: {code}",
+          "heading": "Mã xác nhận đăng nhập",
+          "body": "Nhập mã 6 số dưới đây để đăng nhập vào Mirasa. Mã có hiệu lực trong 10 phút và chỉ dùng một lần: {code}",
+          "cta_label": "Mở Mirasa",
+          "footer": "Nếu bạn không yêu cầu đăng nhập, hãy bỏ qua email này."
+        },
+        "owner_new_lead": {
+          "subject": "[Mirasa] Có khách quan tâm căn hộ {title}",
+          "heading": "Bạn có một yêu cầu liên hệ mới",
+          "body": "Một khách xem tour 3D căn hộ {title} vừa để lại thông tin liên hệ. Mở Mirasa để xem chi tiết và phản hồi trực tiếp.",
+          "cta_label": "Xem yêu cầu liên hệ",
+          "footer": "Bạn nhận email này vì là người quản lý tin đăng trên Mirasa."
+        },
+        "owner_first_question": {
+          "subject": "[Mirasa] Khách hỏi thông tin chưa có trên tin {title}",
+          "heading": "Khách xem nhà vừa đặt câu hỏi mới",
+          "body": "Khách hỏi về căn hộ {title}: \"{question}\". Vì thông tin này chưa có trên tin đăng, Mira không tự đoán mà chuyển thẳng tới bạn.",
+          "cta_label": "Trả lời câu hỏi này",
+          "footer": "Bạn có thể trả lời riêng cho khách hoặc chọn cập nhật công khai lên tin đăng."
+        },
+        "owner_question_digest": {
+          "subject": "[Mirasa] Có {count} câu hỏi mới về căn hộ {title}",
+          "heading": "Tổng hợp câu hỏi từ khách xem nhà",
+          "body": "Khách xem căn hộ {title} vừa gửi {count} câu hỏi chưa có trong thông tin niêm yết. Mở Mirasa để trả lời và cập nhật tin đăng nếu cần.",
+          "cta_label": "Xem và trả lời các câu hỏi",
+          "footer": "Mirasa gộp thông báo tối đa 1 lần mỗi 6 giờ để không làm phiền bạn."
+        },
+        "asker_answer_notification": {
+          "subject": "[Mirasa] Chủ nhà đã trả lời câu hỏi của bạn về {title}",
+          "heading": "Đã có phản hồi từ chủ nhà",
+          "body": "Với câu hỏi của bạn về {title}: \"{question}\" — chủ nhà trả lời: \"{answer}\".",
+          "cta_label": "Quay lại xem căn hộ",
+          "footer": "Bạn nhận email này vì đã đăng ký nhận thông báo khi chủ nhà phản hồi trên Mirasa."
+        },
+        "job_accepted": {
+          "subject": "[Mirasa] Đã tiếp nhận hồ sơ dựng tour 3D cho {title}",
+          "heading": "Hồ sơ của bạn đã được tiếp nhận",
+          "body": "Đội ngũ Mirasa đã tiếp nhận yêu cầu dựng tour 3D cho {title} và sẽ bắt đầu đối chiếu mặt bằng. Thời gian hoàn thiện dự kiến trong vòng 3 ngày làm việc.",
+          "cta_label": "Theo dõi tiến độ",
+          "footer": "Lượt dựng tour 3D của bạn chỉ được trừ khi tour xuất bản thành công."
+        },
+        "job_needs_info": {
+          "subject": "[Mirasa] Cần bổ sung thông tin cho hồ sơ {title}",
+          "heading": "Đội ngũ cần bạn xác nhận thêm",
+          "body": "Trong quá trình kiểm tra hồ sơ {title}, đội ngũ có câu hỏi cần bạn làm rõ: \"{note}\". Vui lòng phản hồi trong Mirasa trong vòng 14 ngày để tiếp tục dựng tour.",
+          "cta_label": "Phản hồi ngay",
+          "footer": "Nếu quá 14 ngày không có phản hồi, yêu cầu sẽ tự động đóng và hoàn lại lượt dựng tour."
+        },
+        "job_published": {
+          "subject": "[Mirasa] Tour 3D căn hộ {title} đã sẵn sàng chia sẻ!",
+          "heading": "Tour 3D của bạn đã xuất bản",
+          "body": "Tour 3D tương tác cùng ảnh gốc và trợ lý Mira cho căn hộ {title} đã chính thức lên sóng. Bạn có thể chia sẻ liên kết ngay cho khách xem nhà.",
+          "cta_label": "Mở trang căn hộ 3D",
+          "footer": "Bạn có thể cập nhật thông tin hoặc trả lời câu hỏi khách bất cứ lúc nào trong trang Tài khoản."
+        },
+        "job_rejected": {
+          "subject": "[Mirasa] Cập nhật về hồ sơ dựng tour 3D {title}",
+          "heading": "Chưa thể thực hiện yêu cầu dựng tour",
+          "body": "Đội ngũ Mirasa chưa thể dựng tour 3D cho hồ sơ {title} với lý do: \"{reason}\". Lượt dựng tour 3D của bạn đã được hoàn lại nguyên vẹn vào tài khoản.",
+          "cta_label": "Xem tài khoản của bạn",
+          "footer": "Bạn có thể chuẩn bị lại tư liệu và gửi hồ sơ mới bất cứ lúc nào."
+        }
+      }
+    },
+    "en": {
+      "common": {
+        "brand": "Mirasa",
+        "locale_vi": "Tiếng Việt",
+        "locale_en": "English",
+        "close": "Close",
+        "cancel": "Cancel",
+        "save": "Save",
+        "submit": "Submit",
+        "retry": "Try again",
+        "copy": "Copy",
+        "copied": "Copied",
+        "loading": "Loading...",
+        "back": "Back",
+        "confirm": "Confirm",
+        "view_all": "View all",
+        "open_external": "Open in browser",
+        "unknown_error": "Something went wrong. Please try again in a moment.",
+        "network_error": "Couldn't reach the server. Check your connection and try again.",
+        "rate_limited": "Too many requests. Please wait a moment and try again."
+      },
+      "site": {
+        "header": {
+          "brand_aria": "Mirasa — Home",
+          "nav_explore": "Explore",
+          "nav_homes_for_rent": "Homes for rent",
+          "nav_for_owners": "For owners",
+          "nav_list_property": "List free in 3D",
+          "nav_list_short": "List home",
+          "nav_account": "Account",
+          "nav_sign_in": "Sign in",
+          "nav_sign_out": "Sign out",
+          "language_toggle_aria": "Switch language",
+          "menu_open_aria": "Open navigation menu",
+          "menu_close_aria": "Close navigation menu",
+          "account_menu_aria": "Open account menu",
+          "pending_questions_badge_aria": "{count} unanswered questions",
+          "credits_summary": "{tours} tour credit(s) · {mira} Mira left"
+        },
+        "footer": {
+          "tagline": "Walk through every room before you visit. Real apartments, real photos, clear facts.",
+          "col_explore": "Explore",
+          "col_owners": "For owners",
+          "col_company": "Mirasa",
+          "link_explore": "Homes for rent",
+          "link_how_mira_works": "How Mira answers",
+          "link_list_free": "List your property",
+          "link_how_it_works": "How it works",
+          "link_account": "Account",
+          "link_privacy": "Privacy",
+          "link_terms": "Terms",
+          "link_support": "Support",
+          "support_email": "support@atumplatform.com",
+          "location": "Hanoi, Vietnam",
+          "platform_note": "Part of Atum Platform",
+          "copyright": "© Mirasa",
+          "dimension_disclaimer": "3D tour dimensions are estimates and do not replace an in-person survey."
+        },
+        "not_found": {
+          "eyebrow": "404",
+          "heading": "Page not found",
+          "body": "This link may have changed, expired, or the listing is no longer publicly available.",
+          "cta_home": "Back to home",
+          "cta_list": "List free in 3D"
+        }
+      },
+      "landing": {
+        "hero": {
+          "heading": "Walk through every room before you visit",
+          "support_verified": "Real homes, rebuilt in 3D from the building's floor plan. If something isn't known, we say so.",
+          "support_estimated": "Real homes, rebuilt in 3D from real photos and video. If something isn't known, we say so.",
+          "enter_3d_cta": "Enter 3D tour",
+          "view_listing_cta": "View apartment details",
+          "owner_pending_banner": "{count} question(s) waiting for your reply",
+          "owner_pending_cta": "Open account"
+        },
+        "photo_pair": {
+          "heading": "Real photo and 3D tour of the same room",
+          "subtitle": "A photograph taken inside the apartment alongside the 3D reconstruction, so you can verify every angle yourself.",
+          "real_label": "Photographed in the apartment",
+          "render_verified_label": "3D render from floor plan",
+          "render_estimated_label": "3D render from real photos & video"
+        },
+        "mira_proof": {
+          "heading": "Mira doesn't guess",
+          "subtitle": "Mira answers strictly from facts confirmed by the owner and floor plan. When a detail isn't confirmed, Mira says so and forwards your question to the owner.",
+          "example_confirmed_q": "Are taxes and fees included?",
+          "example_confirmed_a": "No. The renter deals directly with building management.",
+          "example_unknown_q": "What is the monthly management fee?",
+          "example_unknown_a": "Not provided by the owner yet.",
+          "example_ask_cta": "Ask owner"
+        },
+        "owner_section": {
+          "heading": "Have an apartment to rent or sell?",
+          "step_1_title": "Share photos & video",
+          "step_1_body": "Take room photos and one slow continuous walkthrough on your phone.",
+          "step_2_title": "Mirasa verifies & builds 3D",
+          "step_2_body": "We verify the building floor plan, reconstruct the 3D tour, and strip private metadata before publishing.",
+          "step_3_title": "Get your listing page",
+          "step_3_body": "Share a dedicated page with the 3D tour, real photos, and Mira answering strictly from your confirmed facts.",
+          "cta": "List free in 3D",
+          "footnote": "Your first 3D tour is free. Ready within 3 working days."
+        },
+        "homes": {
+          "section_heading": "Available homes",
+          "badge_3d": "3D",
+          "fee_excluded_short": "fees not included"
+        }
+      },
+      "legal": {
+        "privacy": {
+          "title": "Privacy Policy",
+          "subtitle": "How Mirasa collects, uses, protects, and deletes your personal data.",
+          "last_updated_label": "Last updated",
+          "last_updated_date": "December 22, 2026",
+          "toc_heading": "Contents",
+          "summary_heading": "Plain-language summary",
+          "summary_body": "Mirasa only collects what is needed for you to sign in, request a viewing, ask an owner a question, or submit media to build a 3D tour. We run no advertisements, load zero third-party ad trackers, and never sell your personal data.",
+          "sections": {
+            "operator": {
+              "title": "1. Who operates Mirasa",
+              "body": "Mirasa is an interactive 3D apartment showcase platform operated as part of Atum Platform (mirasa.atumplatform.com), based in Hanoi, Vietnam.\n\nFor any privacy question or personal data request, please email support@atumplatform.com."
+            },
+            "data_collected": {
+              "title": "2. Data we collect",
+              "body": "Account data: when you sign in with Google or a 6-digit email code, Mirasa stores your email address, optional display name (if provided by Google), session credentials, and an anti-abuse device token to protect the service.\n\nViewing requests and owner questions: your name, phone number, Zalo number (if provided), email address, preferred contact time, message, and question text. Contact details are shared solely with the lister of the specific property you contact.\n\n3D tour submissions: apartment location details, room photos, walkthrough videos, and floor plans uploaded by owners or agents. Raw uploads remain private; sensitive metadata including EXIF tags, GPS coordinates, and original audio is stripped before public assets are published.\n\nZero ad tracking: Mirasa uses only essential technical cookies for sign-in, abuse prevention, and referral attribution. We do not use third-party advertising trackers or marketing cookies."
+            },
+            "google_sign_in": {
+              "title": "3. Google Sign-In data",
+              "body": "When you choose Continue with Google, Mirasa requests only your email address and basic profile name to create or authenticate your account.\n\nWe never sell, rent, or share Google user data with advertisers or data brokers, and we handle Google account data in compliance with the Google API Services User Data Policy."
+            },
+            "mira_ai": {
+              "title": "4. How Mira AI processes questions",
+              "body": "Mira answers strictly from facts confirmed by the owner or verified floor plan on each listing. When you ask a free-form question, phone numbers, email addresses, and other personal identifiers (PII) as well as private unit numbers are redacted before storage or model processing.\n\nMirasa prioritizes zero-retention inference with model providers and never uses your conversations for advertising or data sales."
+            },
+            "retention": {
+              "title": "5. Data retention schedule",
+              "body": "Raw intake photos, videos, and floor plans uploaded for 3D reconstruction: stored privately and deleted automatically 90 days after publication, or 14 days after a submission is rejected or cancelled. Abandoned unsubmitted drafts are deleted after 30 days.\n\nVisitor viewing requests, owner questions, and Mira chat history: retained for up to 12 months in line with personal data protection rules, then deleted or anonymized.\n\nReferral attribution cookie: expires after 90 days."
+            },
+            "sharing_processors": {
+              "title": "6. Data sharing and service providers",
+              "body": "Contact details submitted through a viewing request are delivered only to the owner or agent managing that listing.\n\nTo operate reliably and securely, Mirasa relies on essential infrastructure providers for cloud hosting, security checks, Google authentication, transactional email delivery, and AI inference under strict confidentiality obligations. Some infrastructure servers may operate outside Vietnam with equivalent contractual safeguards.\n\nMirasa never sells personal data and never passes your phone number to unrelated brokers."
+            },
+            "your_rights": {
+              "title": "7. Your privacy rights",
+              "body": "Under applicable personal data protection laws in Vietnam, you may request access to, review, correction, or deletion of your personal data, withdraw consent, or request listing takedown and account deletion at any time.\n\nTo exercise any of these rights, email support@atumplatform.com from your registered address and we will respond promptly."
+            },
+            "changes": {
+              "title": "8. Updates to this policy",
+              "body": "If we make material updates to this policy, we will update the date at the top of this page and notify users where appropriate. Questions can always be sent to support@atumplatform.com."
+            }
+          }
+        },
+        "terms": {
+          "title": "Terms of Service",
+          "subtitle": "Terms for browsing listings, asking Mira, or submitting a property in 3D on Mirasa.",
+          "last_updated_label": "Last updated",
+          "last_updated_date": "December 22, 2026",
+          "toc_heading": "Contents",
+          "summary_heading": "Plain-language summary",
+          "summary_body": "Mirasa showcases real apartments through interactive 3D walkthroughs, real photos, and Mira, an assistant grounded strictly in confirmed facts. Mirasa is an information showcase platform and is not a party to any lease or sale agreement.",
+          "sections": {
+            "about": {
+              "title": "1. What Mirasa provides",
+              "body": "Mirasa (part of Atum Platform at mirasa.atumplatform.com) builds and hosts interactive 3D apartment tours from real media and floor plans, paired with Mira, a fact-grounded assistant.\n\nMirasa acts solely as a listing showcase and information platform. Mirasa is not a real estate brokerage party to transactions, does not hold rental deposits, and is not a party to any lease or purchase contract."
+            },
+            "eligibility": {
+              "title": "2. Eligibility and accounts",
+              "body": "You must be at least 18 years old and legally able to enter agreements to create an account, submit a viewing inquiry, or list a property on Mirasa.\n\nYou agree to use a valid, non-disposable email address and to keep your account access secure."
+            },
+            "accuracy_disclaimers": {
+              "title": "3. Factual honesty and disclaimers",
+              "body": "Verified vs. estimated floor plans: every listing states whether its 3D layout was verified against the building's published floor plan or estimated from real photos and video.\n\nDimensions are estimates: 3D measurements are visual estimates only and do not replace an on-site measurement or legal survey.\n\nTaxes, fees, and direct terms: prospective renters and buyers must confirm rent, deposits, management fees, taxes, and building-management rules directly with the owner, agent, or building management before signing any contract. Mira does not provide legal, tax, or contract negotiation advice."
+            },
+            "credits_referrals": {
+              "title": "4. Free first tour and referral credits",
+              "body": "Verified accounts receive a one-time starter allowance of 1 free 3D tour credit and 10 free Mira messages per person.\n\nSubmitting a 3D tour request reserves 1 credit and consumes it only upon successful publication. Credits are refunded automatically if you cancel before acceptance or if a submission is declined.\n\nReferral credits follow anti-abuse limits (up to 5 automatic credits, maximum 3 per day; additional referrals undergo manual review). Mirasa may withhold or revoke credits obtained through duplicate accounts or abuse."
+            },
+            "lister_rights_conduct": {
+              "title": "5. Media rights and acceptable use",
+              "body": "By uploading photos, videos, floor plans, and listing facts, you confirm that you have the lawful right to share that material and authorize Mirasa to review it manually, strip private metadata (EXIF/GPS/audio), and publish the resulting 3D listing according to your chosen unit privacy setting.\n\nYou may not submit false or unauthorized listings, upload media that violates another person's privacy or intellectual property, scrape user data, send spam, or attempt to bypass security controls.\n\nMirasa may pause or remove violating listings without prior notice. To report a listing or request removal, use the Report listing link or email support@atumplatform.com."
+            },
+            "availability_liability": {
+              "title": "6. Service availability and governing law",
+              "body": "Mirasa is provided on an \"as is\" basis. While we work to keep listings accurate and available, we do not guarantee uninterrupted service or any specific rental or sale outcome.\n\nThese terms are governed by the laws of Vietnam, and any disputes will first be addressed through good-faith resolution."
+            },
+            "contact": {
+              "title": "7. Contact and updates",
+              "body": "We may update these Terms of Service as Mirasa evolves or legal requirements change; the latest update date is shown at the top of this page.\n\nFor questions about these terms, contact Mirasa in Hanoi, Vietnam at support@atumplatform.com."
+            }
+          }
+        }
+      },
+      "listing": {
+        "rent_price_label": "Monthly rent",
+        "sale_price_label": "Asking price",
+        "top_bar": {
+          "supply_cta": "List yours free"
+        },
+        "hero": {
+          "eyebrow": "3D walkthrough listing",
+          "price_suffix_monthly": "/month",
+          "move_in_total_label": "Estimated move-in subtotal (deposit + advance)",
+          "fee_caveat_prefix": "Fee note",
+          "dimension_caveat": "3D dimensions are estimates, not survey data.",
+          "photos_count": "{count} original photos",
+          "video_available": "Walkthrough video included",
+          "tour_ready_badge": "Interactive 3D tour"
+        },
+        "tour_card": {
+          "enter_cta": "Enter 3D tour · {sizeMb} MB",
+          "size_disclosure": "The 3D tour downloads only when you tap to enter (~{sizeMb} MB).",
+          "metered_confirm_title": "Load large 3D tour download?",
+          "metered_confirm_body": "The 3D tour is about {sizeMb} MB. Browse the real photos and walkthrough video below if you'd rather save data or wait time.",
+          "metered_confirm_cta": "Enter 3D tour anyway",
+          "slow_connection_title": "Slow connection detected — still open 3D tour?",
+          "slow_connection_body": "The 3D tour is about {sizeMb} MB and may take longer to load. You can browse the real photos and walkthrough video below instead.",
+          "loading_label": "Opening 3D tour…",
+          "loading_sublabel": "First load takes a few seconds depending on your connection.",
+          "loading_progress": "Loading {percent}%",
+          "view_photos_while_loading": "View real photos while loading",
+          "retry_cta": "Reload 3D tour",
+          "webgl_unsupported_title": "3D view isn't supported in this browser",
+          "webgl_unsupported_body": "You can still browse all original photos, watch the walkthrough video, and ask Mira right here.",
+          "webview_notice_title": "Smoother in your full browser",
+          "webview_notice_body": "In-app browsers (Zalo, Facebook, TikTok) often limit 3D performance. Browse the photos and video below, or open this link in Safari or Chrome.",
+          "webview_copy_link": "Copy link",
+          "webview_try_3d": "Try 3D here",
+          "webgl_lost_title": "3D view paused unexpectedly",
+          "webgl_lost_body": "Your device reset the 3D view to free memory. Reload the tour or browse the original photos below.",
+          "open_in_browser": "Open in Safari / Chrome"
+        },
+        "plan_badge": {
+          "verified_label": "Verified floor plan",
+          "verified_tooltip": "3D layout verified against the building's published floor plan and confirmed for this unit.",
+          "estimated_label": "Estimated floor plan",
+          "estimated_tooltip": "3D layout reconstructed from real photos and video without a verified floor plan.",
+          "source_label": "Plan source",
+          "stack_label": "Unit stack"
+        },
+        "fact_states": {
+          "confirmed_badge": "Confirmed",
+          "excluded_badge": "Not included",
+          "unknown_badge": "Not listed yet",
+          "withheld_badge": "Not shown publicly",
+          "ask_owner_chip": "Ask owner",
+          "contact_for_detail_chip": "Contact for details",
+          "provenance_labels": {
+            "owner_intake": "Provided by owner / agent",
+            "owner_qa_reply": "Answered by owner",
+            "verified_plan": "Verified from floor plan",
+            "media_observed": "Observed in listing photos",
+            "operator": "Verified by Mirasa",
+            "system_default": "System default"
+          },
+          "floor_band_labels": {
+            "low": "Low floor",
+            "mid": "Mid floor",
+            "high": "High floor"
+          },
+          "furnishing_labels": {
+            "full": "Fully furnished",
+            "basic": "Basic furnishing",
+            "bare": "Unfurnished"
+          },
+          "pet_policy_labels": {
+            "allowed": "Pets allowed",
+            "cats_only": "Cats only",
+            "small_pets": "Small pets allowed",
+            "not_allowed": "No pets allowed",
+            "negotiable": "Negotiable with owner"
+          },
+          "parking_policy_labels": {
+            "included": "Parking included",
+            "paid_available": "Paid parking available",
+            "waitlist": "Parking waitlist",
+            "not_available": "No parking available"
+          },
+          "legal_status_labels": {
+            "pink_book": "Pink book (long-term ownership)",
+            "red_book": "Red book",
+            "spa_contract": "Sale & Purchase Agreement (SPA)",
+            "pending_book": "Ownership certificate pending",
+            "lease_50yr": "50-year ownership"
+          },
+          "direction_labels": {
+            "North": "North",
+            "Northeast": "Northeast",
+            "East": "East",
+            "Southeast": "Southeast",
+            "South": "South",
+            "Southwest": "Southwest",
+            "West": "West",
+            "Northwest": "Northwest"
+          },
+          "smoking_policy_labels": {
+            "allowed": "Smoking allowed",
+            "balcony_only": "Balcony only",
+            "not_allowed": "No smoking"
+          },
+          "sublease_policy_labels": {
+            "allowed": "Subleasing allowed",
+            "with_owner_consent": "With owner consent",
+            "not_allowed": "No subleasing or sharing"
+          },
+          "property_type_labels": {
+            "ResidentialLease": "For rent",
+            "Residential": "For sale"
+          },
+          "property_sub_type_labels": {
+            "Apartment": "Apartment",
+            "Condominium": "Condominium",
+            "Townhouse": "Townhouse",
+            "SingleFamilyResidence": "House / Villa"
+          },
+          "utilities_labels": {
+            "Electricity": "Electricity",
+            "Water": "Water",
+            "Internet": "Internet",
+            "CableTV": "Cable TV",
+            "TrashCollection": "Trash collection",
+            "HotWater": "Central hot water"
+          },
+          "building_amenities_labels": {
+            "Elevator": "Elevator",
+            "Pool": "Swimming pool",
+            "Gym": "Gym",
+            "Security24h": "24/7 security",
+            "Playground": "Playground",
+            "Lounge": "Resident lounge",
+            "BBQ": "BBQ area",
+            "Park": "Park"
+          }
+        },
+        "sections": {
+          "facts_title": "Property details",
+          "home_title": "The apartment",
+          "home_and_furnishing_title": "Apartment & furnishing",
+          "costs_terms_title": "Costs & terms",
+          "building_area_title": "Building & area",
+          "updated_at": "Updated {date}",
+          "provenance_summary": "Information provided by the owner or agent, unless noted otherwise.",
+          "from_floor_plan_note": "from floor plan",
+          "area_label": "Area",
+          "status_for_rent": "For rent",
+          "status_for_sale": "For sale",
+          "gallery_title": "Original photos",
+          "gallery_subtitle": "Photographed in the apartment, not computer-generated. Private metadata (EXIF/GPS) is removed before publishing.",
+          "video_title": "Walkthrough video",
+          "video_subtitle": "One continuous take from room to room so you can judge true space and finish.",
+          "video_no_audio_note": "Audio has been removed for privacy.",
+          "faq_title": "Owner Q&A",
+          "owner_answered_tag": "Owner reply",
+          "map_location_note": "Pin marks the building only to protect unit privacy."
+        },
+        "price_panel": {
+          "move_in_heading": "Due at move-in",
+          "deposit_line": "Deposit, {months} month(s)",
+          "advance_line": "Advance, {months} month(s)",
+          "move_in_total_row": "Total",
+          "fees_unclear": "Fee inclusion not confirmed",
+          "available_now": "Available now",
+          "quarterly_payment_note": "Paid quarterly (every 3 months)",
+          "price_per_sqm": "{price}/m²",
+          "price_ask_owner": "Price: Ask owner",
+          "area_ask_owner": "Area: Ask owner",
+          "owner_bar_status": "Your listing",
+          "owner_bar_preview_as_visitor": "Preview as visitor",
+          "owner_bar_manage_cta": "Manage listing",
+          "owner_bar_reply_cta": "Answer questions",
+          "owner_bar_copy_link": "Copy link",
+          "owner_bar_add_fact": "Add",
+          "contact_privacy_short": "Sent to the owner. Your number is never shown publicly.",
+          "not_shown_publicly": "Not shown publicly"
+        },
+        "media": {
+          "render_3d_badge": "3D render",
+          "real_photo_note": "Photographed in the apartment, not computer-generated",
+          "real_photo_caption": "Photographed in the apartment",
+          "render_3d_plan_caption": "3D render from floor plan",
+          "render_3d_media_caption": "3D render from real photos & video",
+          "tab_photos": "Photos ({count})",
+          "tab_3d": "3D",
+          "tab_video": "Video",
+          "tab_floor_plan": "Floor plan",
+          "view_all_photos": "See all {count} photos",
+          "watch_video_cta": "Watch video",
+          "share_cta": "Share",
+          "view_on_map": "View building location on map"
+        },
+        "mobile_bar": {
+          "ask_mira": "Mira",
+          "book_viewing": "Book a viewing"
+        },
+        "room_browser": {
+          "section_title": "Room by room",
+          "stand_here_cta": "Stand here in 3D"
+        },
+        "missing_facts": {
+          "remaining_count": "{count} details not provided yet",
+          "summary_line": "{confirmed} details confirmed by the owner and floor plan. {unknown} not provided yet.",
+          "summary_with_excluded": "{confirmed} details confirmed by the owner and floor plan. Taxes and fees not included. {unknown} not provided yet.",
+          "ask_missing_cta": "Ask owner about missing details"
+        },
+        "room_labels": {
+          "living_dining": "Living & dining",
+          "living": "Living room",
+          "dining": "Dining area",
+          "balcony": "Balcony",
+          "kitchen": "Kitchen",
+          "galley": "Kitchen galley",
+          "loggia": "Utility loggia",
+          "entry": "Entry",
+          "common_wc": "Shared bathroom",
+          "common": "Shared bathroom",
+          "master_bedroom": "Master bedroom",
+          "master": "Master bedroom",
+          "master_ensuite": "Master ensuite",
+          "ensuite": "Ensuite bathroom",
+          "bedroom_2": "Bedroom 2",
+          "bedroom": "Bedroom 2",
+          "bedroom_3": "Bedroom 3",
+          "master_alcove": "Master alcove",
+          "wardrobe": "Bedroom 2 wardrobe",
+          "console": "Entry console",
+          "shower": "Ensuite shower",
+          "tea": "Coffee table",
+          "alcove_shelf": "Master shelf",
+          "skyline": "Balcony view",
+          "bathroom": "Bathroom"
+        },
+        "quick_answers": {
+          "section_title": "Quick answers about this apartment",
+          "input_placeholder": "Ask about rent, deposit, fees, pets, parking...",
+          "send_cta": "Ask",
+          "chips": {
+            "rent_and_deposit": "Rent & deposit?",
+            "move_in_total": "Move-in subtotal?",
+            "fees_included": "Are taxes & fees included?",
+            "management_fee": "Management fee?",
+            "min_lease": "Minimum lease?",
+            "pets": "Are pets allowed?",
+            "parking": "Parking availability?",
+            "furnishing": "Is it furnished?"
+          }
+        },
+        "lead_form": {
+          "trigger_cta": "Contact about this listing",
+          "book_viewing_cta": "Book a viewing",
+          "zalo_same_checkbox": "This number uses Zalo",
+          "add_note_toggle": "Add a note",
+          "not_shown_publicly": "Not shown publicly",
+          "title": "Leave your contact details",
+          "subtitle": "The owner or agent will reach out to you directly.",
+          "name_label": "Your name",
+          "name_placeholder": "e.g. Minh Anh",
+          "phone_label": "Phone number",
+          "phone_placeholder": "e.g. 0912 345 678",
+          "email_label": "Email",
+          "email_placeholder": "you@example.com",
+          "zalo_label": "Zalo (optional)",
+          "zalo_placeholder": "Zalo number if different from phone",
+          "intent_label": "What are you interested in?",
+          "intent_viewing": "Schedule an in-person viewing",
+          "intent_question": "Ask for more details",
+          "intent_offer": "Discuss lease or purchase terms",
+          "preferred_time_label": "Preferred time to reach you (optional)",
+          "preferred_time_placeholder": "e.g. Saturday afternoon or after 6 PM",
+          "message_label": "Message (optional)",
+          "message_placeholder": "Share your timeline or questions...",
+          "contact_required_error": "Please enter at least a phone number or an email address.",
+          "privacy_notice": "Your contact details are shared only with the owner or agent of this listing to reply to your inquiry. Mirasa retains inquiry records for up to 12 months under personal data protection rules and never sells your data.",
+          "consent_checkbox": "I agree to share my contact details with the owner or agent under the notice above.",
+          "consent_required_error": "Please confirm consent before submitting.",
+          "submit_cta": "Send inquiry",
+          "submitting_cta": "Sending...",
+          "success_title": "Inquiry sent",
+          "success_body": "Your inquiry has been sent to the owner or agent. They'll get in touch with you directly.",
+          "turnstile_error": "Security check didn't complete. Please retry the check and submit again.",
+          "turnstile_loading": "Verifying browser..."
+        },
+        "ask_owner": {
+          "dialog_title": "Ask the owner",
+          "dialog_subtitle": "We'll forward your question straight to the owner and update you once they reply.",
+          "question_label": "Your question",
+          "question_placeholder": "e.g. What is the monthly management fee? Are cats allowed?",
+          "notify_email_label": "Email for the reply (optional)",
+          "notify_email_placeholder": "you@example.com",
+          "notify_opt_in": "Email me as soon as the owner replies.",
+          "disclosure_notice": "Please avoid sharing phone numbers or personal details in your question. Sensitive info is removed before forwarding to the owner.",
+          "submit_cta": "Send question",
+          "success_title": "Question sent to the owner",
+          "success_body": "Your question has been logged and forwarded to the owner.",
+          "success_with_notify": "Your question has been sent to the owner. We'll email you as soon as they answer.",
+          "storage_failed_error": "Couldn't save your question right now. Your text is still here — please try sending again.",
+          "turnstile_error": "Security check didn't complete. Your question is still here — please try again.",
+          "char_limit_note": "Up to 500 characters.",
+          "no_email_warning": "Without an email, we can't notify you when the owner replies.",
+          "prefill_questions": {
+            "management_fee_vnd": "What is the monthly management fee, and is it charged per month or per m²?",
+            "utilities": "Are electricity, water, and internet billed at utility rates or building rates?",
+            "min_lease_months": "What is the minimum lease term in months?",
+            "availability_date": "When is the apartment available for move-in?",
+            "furnishing_level": "Is the apartment fully or partly furnished, and what items are included?",
+            "pet_policy": "Are pets (dogs or cats) allowed in this apartment?",
+            "parking_policy": "What is the parking availability for motorbikes and cars, and what are the monthly fees?",
+            "foreigner_registration_supported": "Does the owner support temporary residence registration for foreigners?",
+            "balcony_direction": "Which direction does the balcony face?",
+            "main_door_direction": "Which direction does the main door face?",
+            "legal_status": "What is the current ownership documentation status (pink book, SPA)?"
+          }
+        },
+        "report": {
+          "link_label": "Report listing",
+          "dialog_title": "Report this listing",
+          "dialog_body": "If this listing is inaccurate, exposes private details, or uses photos without permission, let the Mirasa team know so we can review it right away.",
+          "reason_placeholder": "Briefly describe the issue...",
+          "submit_cta": "Submit report",
+          "success_body": "Thank you. The Mirasa team has received your report and will review it shortly."
+        },
+        "og_templates": {
+          "lease_title": "{beds}BR Apartment for Rent · {title}, {subdivision}",
+          "lease_title_no_unit": "{beds}BR Apartment for Rent at {building}, {subdivision}",
+          "sale_title": "{beds}BR Apartment for Sale · {title}, {subdivision}",
+          "sale_title_no_unit": "{beds}BR Apartment for Sale at {building}, {subdivision}",
+          "lease_description_with_price": "{beds} bedrooms, {baths} bathrooms, {area} m² in {location}. {price}/month ({fee_note}). Explore the 3D tour and original photos on Mirasa.",
+          "lease_description_no_price": "{beds} bedrooms, {baths} bathrooms, {area} m² in {location}. Explore the interactive 3D tour and original photos on Mirasa.",
+          "site_name": "Mirasa"
+        },
+        "supply_cta": {
+          "page_banner_title": "Have an apartment to rent or sell?",
+          "page_banner_body": "Just share phone photos and a walkthrough video — your first 3D tour on Mirasa is free.",
+          "page_banner_cta": "Create your 1st 3D tour free"
+        }
+      },
+      "hud": {
+        "mira_button_label": "Ask Mira",
+        "guide_supply_cta_label": "1st 3D tour free — list your property",
+        "nudge_supply_cta": "Listing an apartment? Your 1st 3D tour is free",
+        "return_to_tour": "Return to 3D tour",
+        "jump_to_room_chip": "See {room} in 3D",
+        "open_photo_chip": "View original photo: {label}",
+        "eyebrow": "Mirasa · Live tour"
+      },
+      "mira": {
+        "drawer_title": "Mira · Property Assistant",
+        "honest_heading": "Mira doesn't guess",
+        "drawer_subtitle": "Answers strictly from confirmed facts — never guesses.",
+        "status_checking": "Checking listing facts...",
+        "input_placeholder_anon": "Look up rent, deposit, fees, or rooms...",
+        "input_placeholder_signed_in": "Ask Mira anything about this apartment...",
+        "send_cta": "Send",
+        "disclosure_note": "Questions not covered in the listing are forwarded directly to the owner.",
+        "anon_banner": {
+          "title": "Instant quick answers — no sign-in needed",
+          "body": "Want free-form chat with Mira? Sign in for 10 free messages plus 1 free 3D tour credit for your own listing.",
+          "signin_cta": "Sign in for 10 free Mira messages",
+          "saved_draft_notice": "Your question is saved — just hit Send after signing in."
+        },
+        "quota": {
+          "remaining_badge": "{count}/10 free Mira messages left",
+          "free_quick_note": "Quick fact lookups and 3D room jumps are always free and don't use a message.",
+          "limit_reached_title": "You've used all 10 free Mira messages",
+          "limit_reached_body": "You can still use quick fact lookups, explore the 3D tour, ask the owner directly, or leave your contact details.",
+          "resting_title": "Mira is resting for today",
+          "resting_body": "Today's assistant limit has been reached. Quick fact lookups and ask-the-owner still work normally."
+        },
+        "responses": {
+          "confirmed_prefix": "Confirmed on this listing",
+          "excluded_prefix": "Not included",
+          "unknown_recorded": "{field} isn't listed yet — I've sent this question to the owner for you.",
+          "unknown_not_recorded": "{field} isn't in the listed info yet. You can send this question directly to the owner below.",
+          "withheld_notice": "{field} isn't shown publicly at the owner's or agent's request. Leave your contact details to inquire directly.",
+          "fallback_honest": "I can't verify a reliable answer to that from the confirmed listing data (this message wasn't charged). You can forward the question to the owner or use the contact form below.",
+          "owner_replied_banner": "The owner answered your question.",
+          "room_jumped": "Jumped to {room} in the 3D tour.",
+          "photo_opened": "Opening original photo: {label}.",
+          "lead_form_offered": "Leave your details below so the owner or agent can reach out directly.",
+          "legal_tax_decline": "I can't give legal or tax advice or negotiate terms. Please use the contact form to speak directly with the owner.",
+          "move_in_calc_summary": "Estimated move-in subtotal is {total} ({deposit} month deposit + {advance} months paid in advance)."
+        }
+      },
+      "auth_account": {
+        "signin": {
+          "title": "Sign in to Mirasa",
+          "subtitle": "Sign in with email or Google — no password needed.",
+          "benefit_badge": "1 free 3D tour credit + 10 free Mira messages",
+          "referral_bound_label": "Referral applied",
+          "email_label": "Email address",
+          "email_placeholder": "you@gmail.com",
+          "send_otp_cta": "Send sign-in code",
+          "otp_label": "6-digit code",
+          "otp_placeholder": "Enter the code from your email",
+          "otp_sent_notice": "We sent a 6-digit code to {email}. Check Spam or Promotions if it doesn't arrive shortly.",
+          "otp_expiry_note": "Code expires in 10 minutes.",
+          "verify_otp_cta": "Verify & sign in",
+          "resend_otp_cta": "Resend code",
+          "google_cta": "Continue with Google",
+          "webview_google_hidden_note": "Google sign-in isn't supported in in-app browsers. Use the email code above instead.",
+          "disposable_email_error": "Please use a standard email address (disposable addresses aren't supported).",
+          "otp_invalid_error": "That code is incorrect or has expired. Please check and try again.",
+          "turnstile_error": "Please complete the security check before requesting a code.",
+          "consent_notice": "By signing in, you agree to Mirasa using your email for account verification and retaining your Mira chat history for up to 12 months under personal data protection rules. We never sell your data, and you can withdraw consent at any time.",
+          "context_mira_subtitle": "Sign in to chat freely with Mira — includes 10 free messages.",
+          "context_create_subtitle": "Sign in to create your first 3D tour for free.",
+          "email_code_explainer": "We'll email a 6-digit code — no password needed.",
+          "email_required_error": "Please enter your email address.",
+          "pilot_restricted_notice": "Mirasa is currently in invite-only pilot access. Contact support@atumplatform.com if you need sign-in help.",
+          "privacy_link_label": "Privacy Policy",
+          "terms_link_label": "Terms of Service"
+        },
+        "account": {
+          "page_title": "Your account",
+          "tour_credits_label": "3D tour credits",
+          "tour_credits_available": "Available: {count}",
+          "tour_credits_reserved": "Reserved for active job: {count}",
+          "chat_messages_label": "Free Mira messages",
+          "chat_messages_remaining": "{count}/10 remaining",
+          "duplicate_identity_notice": "Account verified. This email already claimed the signup bonus on another account, so no duplicate credits were added.",
+          "my_listings_title": "Your listings",
+          "my_listings_empty": "You haven't submitted a listing yet. Use your free credit to create your first 3D tour.",
+          "questions_inbox_title": "Visitor questions",
+          "questions_inbox_empty": "No visitor questions yet.",
+          "sign_out_cta": "Sign out"
+        },
+        "dashboard": {
+          "properties_title": "My properties",
+          "properties_subtitle": "Every property you've listed on Mirasa, with its status, leads and questions waiting on you.",
+          "properties_empty_title": "No properties yet",
+          "properties_empty_body": "Create your first 3D tour to give your property its own page and start receiving leads.",
+          "properties_empty_cta": "Create your first 3D tour",
+          "add_property_cta": "Add a property",
+          "properties_unavailable": "We couldn't load your properties and leads. Please try again in a few minutes.",
+          "status_published": "Live",
+          "status_draft": "Draft",
+          "status_paused": "Paused",
+          "status_closed": "Closed",
+          "status_archived": "Archived",
+          "leads_stat_label": "Leads",
+          "open_questions_stat_label": "Unanswered questions",
+          "updated_label": "Updated {date}",
+          "view_listing_cta": "View listing",
+          "leads_title": "Recent leads",
+          "leads_subtitle": "Open a lead to see their contact details and message.",
+          "leads_empty_title": "No leads yet",
+          "leads_empty_body": "When a visitor leaves their details on your listing page, they'll appear here and you'll get an email.",
+          "lead_open_cta": "View details",
+          "back_to_account": "Back to account",
+          "lead_property_label": "Property",
+          "lead_contact_title": "Contact details",
+          "lead_message_label": "Message",
+          "tasks_heading": "Needs your attention",
+          "tasks_pending_questions": "{count} unanswered question(s) · {title}",
+          "tasks_reply_cta": "Answer",
+          "tasks_needs_info": "Your 3D tour request needs more detail",
+          "tasks_add_info_cta": "Add details",
+          "requests_title": "3D tour requests",
+          "requests_subtitle": "Track the progress of your submitted 3D tour builds.",
+          "requests_empty": "No active 3D tour requests right now.",
+          "requests_submitted_on": "Submitted {date}",
+          "requests_expected_by": "Expected by {date}",
+          "requests_resume_draft_cta": "Resume draft",
+          "open_questions_email_hint": "Open the reply link in your Mirasa notification email to answer right away.",
+          "copy_listing_link_cta": "Copy link",
+          "lead_call_cta": "Call",
+          "lead_zalo_cta": "Message on Zalo",
+          "lead_try_zalo_cta": "Try Zalo with this number",
+          "lead_preferred_time_label": "Preferred time",
+          "lead_consent_label": "Contact consent",
+          "lead_retention_until": "Data auto-deleted after {date}",
+          "credits_inline_tour": "3D tour credits: {count}",
+          "credits_inline_mira": "Mira messages: {count}/10",
+          "credits_inline_reserved": "Reserved: {count}",
+          "referral_link_cta": "Invite friends"
+        },
+        "credits": {
+          "consumed_label": "Used: {count}"
+        },
+        "referral": {
+          "card_title": "Invite friends — earn free 3D tours",
+          "card_body": "For every friend who signs up and verifies through your link, you earn 1 free 3D tour credit — and they get 1 free tour plus 10 free Mira messages.",
+          "code_label": "Your referral code",
+          "link_label": "Invite link",
+          "copy_cta": "Copy invite link",
+          "copied_toast": "Invite link copied!",
+          "stats_rewarded": "Credits earned: {count}",
+          "stats_held_review": "Pending review: {count}",
+          "cap_note": "Up to 5 referrals are credited automatically (max 3 per day); additional referrals go through a quick review."
+        }
+      },
+      "intake": {
+        "status": {
+          "saved": "Saved",
+          "saved_at": "Saved {time}"
+        },
+        "pricing": {
+          "rent_label": "For rent",
+          "sale_label": "For sale"
+        },
+        "submit": {
+          "active_job_error": "You already have a 3D tour request in progress. Please wait for it to finish or cancel it before submitting another listing."
+        },
+        "landing": {
+          "hero_title": "Turn phone photos & video into an interactive 3D apartment tour",
+          "hero_subtitle": "Let prospective renters and buyers walk through every room in their browser, inspect original photos, and ask Mira 24/7. Your first 3D tour is free.",
+          "how_it_works_title": "How it works",
+          "step_1": "1. Share your apartment location, room photos, and a slow continuous walkthrough video.",
+          "step_2": "2. The Mirasa team verifies the floor plan, builds your 3D tour, and removes private media metadata.",
+          "step_3": "3. Get a shareable listing page with Mira answering strictly from your confirmed facts.",
+          "turnaround_note": "Typical turnaround: within 3 working days.",
+          "start_cta": "Start your free 3D tour",
+          "resume_cta": "Resume your draft",
+          "prepare_title": "What you'll need",
+          "prepare_body": "10–15 room photos, one slow continuous walkthrough video, and the unit number.",
+          "free_credit_badge": "1st 3D tour free once you verify your account"
+        },
+        "checklist": {
+          "intro_title": "Prepare your listing",
+          "intro_body": "Fill in each step below at your own pace. Leave anything unconfirmed blank — Mirasa marks it as \"Not listed yet\" instead of guessing.",
+          "step_location": "1. Apartment location",
+          "step_media": "2. Photos, video & floor plan",
+          "step_property": "3. Property details",
+          "step_terms": "4. Price & terms",
+          "step_privacy": "5. Unit privacy",
+          "step_review": "6. Review & submit",
+          "blank_is_unknown_note": "Blank fields are published as \"Not listed yet\" on the public page.",
+          "most_asked_badge": "Most asked"
+        },
+        "location_card": {
+          "title": "Apartment location",
+          "subtitle": "Share the development or street address, city, building, floor, and unit in one step so we can match the exact floor plan.",
+          "address_label": "Development or street address",
+          "city_label": "City / Province",
+          "development_label": "Development / Project",
+          "building_label": "Tower / Building",
+          "floor_label": "Floor",
+          "unit_label": "Unit number (include any letter suffix, e.g. 1615 or 12A05)",
+          "unit_helper": "Your exact unit stays private unless you choose to show it publicly in step 5.",
+          "save_cta": "Save location"
+        },
+        "media_card": {
+          "title": "Photos, walkthrough video & floor plan",
+          "subtitle": "Upload whatever you have — missing a floor plan or a few angles won't block your submission.",
+          "photos_guide_title": "Room photos",
+          "photos_guide_body": "Capture the living room, kitchen, balcony, bedrooms, and every bathroom. Up to 40 photos (25 MB each).",
+          "walkthrough_guide_title": "Continuous walkthrough video",
+          "walkthrough_guide_body": "Film slowly in one continuous take, pause 1–2 seconds at each doorway, walk the reverse route, and avoid filming mirrors head-on. Up to 2 videos (800 MB each).",
+          "plan_guide_title": "Existing floor plan (optional)",
+          "plan_guide_body": "A floor plan image, PDF, DWG, or DXF helps verify exact proportions. Up to 5 files (30 MB each).",
+          "limits_note": "Up to 2 GB total per draft. Resumable uploads pick up right where they left off if your connection drops.",
+          "missing_optional_note": "No floor plan handy? Go ahead anyway — our team searches for the building's typical floor plan.",
+          "upload_cta": "Choose files to upload",
+          "uploading_label": "Uploading ({percent}%)...",
+          "upload_failed_retry": "Upload interrupted — tap to resume."
+        },
+        "property_card": {
+          "title": "Property details",
+          "subtitle": "Fill in the facts you want confirmed (area, room counts, furnishing, orientations, renovation notes).",
+          "renovation_notes_label": "Renovation or layout notes (optional)",
+          "save_cta": "Save details"
+        },
+        "terms_card": {
+          "title": "Price & terms",
+          "subtitle": "Clearly distinguish between confirmed, explicitly not included, and left blank (unknown).",
+          "excluded_vs_blank_hint": "Choose \"Not included\" when you know an item doesn't apply (e.g., taxes and fees). Leave blank if unconfirmed.",
+          "included_option": "Included",
+          "excluded_option": "Not included",
+          "unknown_option": "Not sure yet",
+          "save_cta": "Save terms"
+        },
+        "privacy_card": {
+          "title": "Public unit precision",
+          "subtitle": "Choose how much location detail appears on the public page and share previews.",
+          "precision_exact_label": "Show exact floor and unit number",
+          "precision_exact_desc": "Best for direct owners who want full transparency (e.g., Zurich 3 · 1615).",
+          "precision_floor_band_label": "Show floor band only (Recommended for brokers)",
+          "precision_floor_band_desc": "Keeps exact unit, exact floor, and plan stack off the public page, URL slug, and link previews.",
+          "precision_hidden_label": "Show building / development only",
+          "precision_hidden_desc": "Hides exact unit, floor number, and floor band from all public views.",
+          "exact_recall_warning": "Note: switching later from exact to hidden retires revealing URLs and clears caches, but previously saved screenshots or copies can't be recalled."
+        },
+        "review_card": {
+          "title": "Review & submit for 3D reconstruction",
+          "rights_attestation_title": "Media rights & accuracy attestation",
+          "rights_attestation_body": "I confirm that I have the legal right to share these photos, videos, and listing details, and I agree to manual review before publication.",
+          "consent_retention_notice": "Privacy & retention notice: raw uploads stay private, sensitive metadata (EXIF/GPS/audio) is removed before public files are created, and raw originals are deleted 90 days after publication (or 14 days after cancellation or rejection). Lead inquiries and chat history are retained for up to 12 months under personal data protection rules. You may request takedown or withdraw consent at any time.",
+          "attestation_checkbox": "I attest my rights to this media and agree to the privacy and retention notice above.",
+          "submit_cta": "Submit for 3D tour (uses 1 credit)",
+          "credit_hold_note": "1 tour credit is reserved on submit and consumed only when published. If rejected or cancelled before acceptance, the credit is returned automatically.",
+          "no_credit_notice": "You don't have an available 3D tour credit right now. Share your referral link from your Account page to earn a free credit."
+        },
+        "job_states": {
+          "submitted": "Submitted — awaiting review",
+          "accepted": "Accepted — queued for 3D build",
+          "in_progress": "Building 3D tour",
+          "needs_info": "Needs more detail from you",
+          "review": "In final quality check",
+          "published": "Published live",
+          "rejected": "Declined (credit returned)",
+          "cancelled": "Cancelled (credit returned)",
+          "needs_info_reply_cta": "Send reply",
+          "cancel_job_cta": "Cancel submission"
+        }
+      },
+      "owner_qa": {
+        "page_title": "Answer visitor question",
+        "question_label": "Visitor asked about",
+        "asked_count": "Asked by {count} visitor(s)",
+        "answer_label": "Your answer",
+        "answer_placeholder": "Write a clear, accurate reply...",
+        "publish_toggle_label": "Publish to listing page",
+        "publish_toggle_hint": "When on, your reply becomes a confirmed fact so Mira can answer future visitors automatically. When off, it goes privately to the asker only.",
+        "private_only_note": "Off by default — your reply stays private unless you choose to publish it.",
+        "submit_reply_cta": "Send answer",
+        "dismiss_cta": "Dismiss question",
+        "replied_success": "Your answer has been sent to the visitor.",
+        "published_success": "Answer sent and published to your listing page.",
+        "dismissed_success": "Question dismissed.",
+        "fact_state_label": "Fact status",
+        "fact_state_confirmed": "Confirmed",
+        "fact_state_excluded": "Not included",
+        "select_placeholder": "— Select an option —",
+        "boolean_yes_label": "Yes / Supported",
+        "boolean_no_label": "No",
+        "optional_note_label": "Add a note (optional)",
+        "optional_note_placeholder": "Add extra context if helpful...",
+        "publish_option_public": "Reply and update listing page",
+        "publish_option_private": "Reply to this visitor only",
+        "expired_title": "This reply link has expired or was already used",
+        "expired_body": "For security, reply links expire after a limited time. Sign in to your account to view your listing activity.",
+        "expired_signin_cta": "Sign in to account",
+        "all_questions_link": "Go to account",
+        "next_question_cta": "Next open question",
+        "error_invalid_value": "Please enter a valid value and try again.",
+        "error_version_conflict": "This listing was just updated. Please reload and try again.",
+        "error_already_answered": "This question has already been answered."
+      },
+      "emails": {
+        "otp_signin": {
+          "subject": "Your Mirasa sign-in code: {code}",
+          "heading": "Sign-in verification code",
+          "body": "Enter this 6-digit code to sign in to Mirasa. It expires in 10 minutes and can be used once: {code}",
+          "cta_label": "Open Mirasa",
+          "footer": "If you didn't request this code, you can safely ignore this email."
+        },
+        "owner_new_lead": {
+          "subject": "[Mirasa] New inquiry for {title}",
+          "heading": "You have a new listing inquiry",
+          "body": "A visitor who viewed {title} left their contact details. Open Mirasa to see their inquiry and follow up directly.",
+          "cta_label": "View inquiry",
+          "footer": "You received this email as the owner of this listing on Mirasa."
+        },
+        "owner_first_question": {
+          "subject": "[Mirasa] Visitor question about {title}",
+          "heading": "A visitor asked about unlisted details",
+          "body": "Someone asked about {title}: \"{question}\". Because this isn't listed yet, Mira didn't guess and forwarded it straight to you.",
+          "cta_label": "Answer this question",
+          "footer": "You can reply privately or publish your answer directly to the listing."
+        },
+        "owner_question_digest": {
+          "subject": "[Mirasa] {count} new visitor questions about {title}",
+          "heading": "Summary of visitor questions",
+          "body": "Visitors viewing {title} asked {count} questions not yet covered in the listing. Open Mirasa to reply and optionally update your listing.",
+          "cta_label": "Review and answer questions",
+          "footer": "Mirasa batches follow-up alerts at most once every 6 hours."
+        },
+        "asker_answer_notification": {
+          "subject": "[Mirasa] The owner answered your question about {title}",
+          "heading": "Reply from the listing owner",
+          "body": "Regarding your question about {title}: \"{question}\" — the owner replied: \"{answer}\".",
+          "cta_label": "Return to listing",
+          "footer": "You received this email because you opted in to be notified when the owner replied."
+        },
+        "job_accepted": {
+          "subject": "[Mirasa] We've accepted your 3D tour request for {title}",
+          "heading": "Your submission has been accepted",
+          "body": "The Mirasa team has accepted your submission for {title} and started floor-plan verification. Typical turnaround is within 3 working days.",
+          "cta_label": "Track job status",
+          "footer": "Your 3D tour credit is only consumed once the tour is published."
+        },
+        "job_needs_info": {
+          "subject": "[Mirasa] Quick clarification needed for {title}",
+          "heading": "We need a bit more detail",
+          "body": "While reviewing {title}, our team has a question: \"{note}\". Please reply in Mirasa within 14 days so we can continue building your tour.",
+          "cta_label": "Reply now",
+          "footer": "If there's no reply within 14 days, the request closes automatically and your credit is returned."
+        },
+        "job_published": {
+          "subject": "[Mirasa] Your 3D tour for {title} is live!",
+          "heading": "Your 3D tour is published",
+          "body": "Your interactive 3D walkthrough, original photo gallery, and Mira assistant for {title} are now live and ready to share.",
+          "cta_label": "Open 3D listing page",
+          "footer": "You can update listing facts or answer visitor questions anytime from your Account page."
+        },
+        "job_rejected": {
+          "subject": "[Mirasa] Update on your 3D tour request for {title}",
+          "heading": "We couldn't complete this submission",
+          "body": "Our team couldn't complete the 3D tour for {title} for this reason: \"{reason}\". Your 3D tour credit has been returned to your account.",
+          "cta_label": "View your account",
+          "footer": "You're welcome to update your media and submit a new draft anytime."
+        }
+      }
+    }
+  }
+}

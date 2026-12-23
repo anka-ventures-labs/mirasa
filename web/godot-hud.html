@@ -1,0 +1,166 @@
+<!-- Mirasa Godot Web HUD. Fragment injected inside <div id="tour" hidden>. See docs/HUD.md. -->
+<svg class="hud-defs" aria-hidden="true" width="0" height="0">
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z M9 4v13.5 M15 6.5V20"/></symbol>
+  <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m4 18 5.5-5.5 3.5 3.5 2.5-2.5L20 18"/></symbol>
+  <symbol id="i-guide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.9v.5 M12 17.2v.1"/></symbol>
+  <symbol id="i-light" viewBox="0 0 24 24"><path d="M9 18h6 M10 21h4 M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></symbol>
+  <symbol id="i-drape" viewBox="0 0 24 24"><path d="M3 4h18 M5 4v16 M19 4v16 M5 20c2-4 2-10 4-16 M19 20c-2-4-2-10-4-16"/></symbol>
+  <symbol id="i-time" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2 M12 19.5v2 M2.5 12h2 M19.5 12h2 M5.3 5.3l1.4 1.4 M17.3 17.3l1.4 1.4 M5.3 18.7l1.4-1.4 M17.3 6.7l1.4-1.4"/></symbol>
+  <symbol id="i-room" viewBox="0 0 24 24"><path d="M5 21V4.5L14 3v18 M14 5h5v16 M3 21h18 M11 12v.5"/></symbol>
+  <symbol id="i-fold" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12 M18 6 6 18"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="i-controls" viewBox="0 0 24 24"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></symbol>
+  <symbol id="i-look" viewBox="0 0 24 24"><path d="M2 12Q12 -2 22 12Q12 26 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="hud-waves" d="M15.5 9a4.2 4.2 0 0 1 0 6 M18.2 6.5a7.8 7.8 0 0 1 0 11"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z M16 9.5l5 5 M21 9.5l-5 5"/></symbol>
+  <symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3 16.5 16.5 3 21 7.5 7.5 21z M7 12.5l2 2 M10 9.5l2.8 2.8 M13 6.5l2 2"/></symbol>
+  <symbol id="i-mira" viewBox="0 0 24 24"><path d="M12 3.5 14.3 9.7 20.5 12l-6.2 2.3L12 20.5l-2.3-6.2L3.5 12l6.2-2.3z"/></symbol>
+</svg>
+
+<div class="hud-top">
+  <div class="hud-id">
+    <span class="hud-eyebrow">Mirasa · Live tour</span>
+    <strong id="title">Tour</strong>
+    <span id="view-note" class="hud-note" hidden></span>
+  </div>
+  <nav class="hud-tools" aria-label="Tour tools">
+    <button id="map" class="hud-tool" type="button" aria-controls="plan" aria-pressed="false" aria-keyshortcuts="M" hidden>
+      <svg class="hud-ico"><use href="#i-map"/></svg><span class="hud-lbl">Map</span><kbd class="hud-key">M</kbd>
+    </button>
+    <button id="more" class="hud-tool" type="button" aria-controls="gallery" aria-haspopup="dialog" hidden>
+      <svg class="hud-ico"><use href="#i-photo"/></svg><span class="hud-lbl">Photos</span>
+    </button>
+    <button id="help" class="hud-tool" type="button" aria-controls="guide" aria-haspopup="dialog" aria-keyshortcuts="P">
+      <svg class="hud-ico"><use href="#i-guide"/></svg><span class="hud-lbl">Guide</span><kbd class="hud-key">P</kbd>
+    </button>
+  </nav>
+</div>
+
+<button id="mira" class="hud-tool hud-mira" type="button" data-hud-role="ask-mira" aria-haspopup="dialog" hidden>
+  <svg class="hud-ico"><use href="#i-mira"/></svg><span class="hud-lbl">Ask Mira</span>
+</button>
+
+<div id="plan" class="hud-panel" hidden>
+  <span class="hud-panel-tag">Floor plan</span>
+  <div class="hud-plan-frame"><img alt="Apartment floor plan"><span id="player"></span></div>
+</div>
+
+<div id="hint" class="hud-hint" role="status" aria-live="polite" hidden>
+  <p class="hud-hint-main"></p>
+  <button type="button" class="hud-hint-more"></button>
+</div>
+<div id="nudge" class="hud-nudge" role="status" aria-live="polite" hidden></div>
+
+<button id="action" class="hud-action" type="button" hidden></button>
+
+<div id="ruler" class="hud-panel hud-ruler" role="group" aria-label="Measure" hidden>
+  <div class="hud-ruler-head">
+    <button id="ruler-tape" class="hud-opt" type="button" aria-pressed="true">Tape</button>
+    <button id="ruler-fit" class="hud-opt" type="button" aria-pressed="false">Furniture fit</button>
+    <button id="ruler-fold" class="hud-x" type="button" aria-controls="ruler" aria-expanded="true" aria-label="Hide options"><svg class="hud-ico"><use href="#i-fold"/></svg></button>
+    <button id="ruler-close" class="hud-x" type="button" aria-label="Stop measuring" aria-keyshortcuts="T Escape"><svg class="hud-ico"><use href="#i-close"/></svg></button>
+  </div>
+  <p class="hud-ruler-read" role="status" aria-live="polite"><strong id="ruler-value"></strong><span id="ruler-tip"></span></p>
+  <div id="ruler-presets" class="hud-ruler-row" role="group" aria-label="Furniture size" hidden></div>
+  <div class="hud-ruler-row">
+    <button id="ruler-snap" class="hud-opt" type="button" aria-pressed="true">Snap to edges</button>
+    <button id="ruler-clear" class="hud-opt" type="button">Clear</button>
+    <button id="ruler-rotate" class="hud-opt" type="button" hidden>Rotate</button>
+    <button id="ruler-hide" class="hud-opt" type="button" aria-pressed="false" hidden>Hide furniture</button>
+  </div>
+  <p class="hud-badges"><span id="ruler-plan" class="hud-badge"></span><span id="ruler-furniture" class="hud-badge" hidden>Furniture: estimated</span></p>
+</div>
+
+<div class="hud-bottom">
+  <div id="pad" class="hud-pad" aria-label="Walk"><div id="stick"></div></div>
+  <button id="legend" class="hud-legend" type="button" aria-controls="guide" aria-haspopup="dialog"><span>Press</span> <kbd class="hud-key">P</kbd> <span>for controls</span></button>
+  <button id="dock-toggle" class="hud-tool hud-launcher" type="button" aria-expanded="false" aria-controls="dock-panel">
+    <svg class="hud-ico"><use href="#i-controls"/></svg>
+    <span class="hud-cap">Controls</span><span id="current-room" class="hud-val"></span>
+  </button>
+  <div id="dock-panel" class="hud-panel" role="group" aria-label="Apartment controls" hidden>
+    <label class="hud-rooms">
+      <span class="hud-cap"><svg class="hud-ico"><use href="#i-room"/></svg><span>Rooms</span></span>
+      <select id="room" aria-label="Jump to room" title="Jump to room"></select>
+    </label>
+    <button id="lights" class="hud-chip" type="button" aria-pressed="true" aria-keyshortcuts="E">
+      <svg class="hud-ico"><use href="#i-light"/></svg><span class="hud-cap">Lights</span><span class="hud-val" data-val>On</span>
+    </button>
+    <button id="drape" class="hud-chip" type="button" aria-pressed="false" aria-keyshortcuts="C">
+      <svg class="hud-ico"><use href="#i-drape"/></svg><span class="hud-cap">Curtains</span><span class="hud-val" data-val>Open</span>
+    </button>
+    <button id="time" class="hud-chip" type="button" aria-keyshortcuts="L">
+      <svg class="hud-ico"><use href="#i-time"/></svg><span class="hud-cap">Time</span><span class="hud-val" data-val>Midday</span>
+    </button>
+    <button id="sound" class="hud-chip" type="button" aria-pressed="false" aria-keyshortcuts="N" hidden>
+      <svg class="hud-ico"><use href="#i-mute"/></svg><span class="hud-name">Sound</span><span class="hud-val" data-val>Off</span>
+    </button>
+    <button id="measure" class="hud-chip" type="button" aria-pressed="false" aria-controls="ruler" aria-keyshortcuts="T" hidden>
+      <svg class="hud-ico"><use href="#i-ruler"/></svg><span class="hud-name">Measure</span>
+    </button>
+  </div>
+  <div id="look-pad" class="hud-pad" aria-label="Look">
+    <div id="look-stick"><svg class="hud-ico"><use href="#i-look"/></svg></div>
+  </div>
+</div>
+
+<div id="guide" class="hud-modal" role="dialog" aria-modal="true" aria-labelledby="guide-title" hidden>
+  <div class="hud-sheet">
+    <div class="hud-sheet-head">
+      <h2 id="guide-title">Controls Guide</h2>
+      <button id="guide-close" class="hud-x" type="button" aria-label="Close controls guide"><svg class="hud-ico"><use href="#i-close"/></svg></button>
+    </div>
+    <section class="hud-keys hud-only-kb" aria-label="Keyboard">
+      <ul class="hud-list">
+        <li><kbd class="hud-key">W A S D</kbd><span class="hud-dash"> — </span><span>Walk</span></li>
+        <li><kbd class="hud-key">Arrows / mouse drag</kbd><span class="hud-dash"> — </span><span>Look around</span></li>
+        <li><kbd class="hud-key">F</kbd><span class="hud-dash"> — </span><span>Interact, stand, or place</span></li>
+        <li><kbd class="hud-key">E</kbd><span class="hud-dash"> — </span><span>Toggle lights</span></li>
+        <li><kbd class="hud-key">C</kbd><span class="hud-dash"> — </span><span>Open / close curtains</span></li>
+        <li><kbd class="hud-key">L</kbd><span class="hud-dash"> — </span><span>Cycle time of day</span></li>
+        <li><kbd class="hud-key">1 – 9</kbd><span class="hud-dash"> — </span><span>Stand here in 3D</span></li>
+        <li data-feel="walk" hidden><kbd class="hud-key">Click floor</kbd><span class="hud-dash"> — </span><span>Walk there</span></li>
+        <li data-feel="walk" hidden><kbd class="hud-key">Shift</kbd><span class="hud-dash"> — </span><span>Walk faster</span></li>
+        <li data-feel="measure" hidden><kbd class="hud-key">T</kbd><span class="hud-dash"> — </span><span>Measure or try furniture</span></li>
+        <li data-feel="audio" hidden><kbd class="hud-key">N</kbd><span class="hud-dash"> — </span><span>Sound on or off</span></li>
+        <li><kbd class="hud-key">M</kbd><span class="hud-dash"> — </span><span>Floor plan map</span></li>
+        <li><kbd class="hud-key">P</kbd><span class="hud-dash"> — </span><span>Toggle controls guide</span></li>
+      </ul>
+      <p class="hud-rooms-line"></p>
+    </section>
+    <section class="hud-keys hud-only-touch" aria-label="Touch">
+      <ul class="hud-list">
+        <li><kbd class="hud-key">Left stick</kbd><span class="hud-dash"> — </span><span>Walk</span></li>
+        <li><kbd class="hud-key">Right stick / swipe</kbd><span class="hud-dash"> — </span><span>Look around</span></li>
+        <li data-feel="walk" hidden><kbd class="hud-key">Tap floor</kbd><span class="hud-dash"> — </span><span>Walk there</span></li>
+        <li><kbd class="hud-key">Tap object</kbd><span class="hud-dash"> — </span><span>Interact</span></li>
+        <li><kbd class="hud-key">Action button</kbd><span class="hud-dash"> — </span><span>Interact, stand, or place</span></li>
+      </ul>
+    </section>
+    <p class="hud-foot hud-only-kb">Press P or Esc to close</p>
+    <div id="guide-cta-wrap" class="hud-guide-cta" hidden>
+      <button id="guide-cta" class="hud-cta-btn" type="button">1st 3D tour free — list your property</button>
+    </div>
+  </div>
+</div>
+
+<div id="gallery" class="hud-modal hud-gallery" role="dialog" aria-modal="true" aria-labelledby="gallery-title" hidden>
+  <div id="bar" class="hud-sheet-head">
+    <h2 id="gallery-title">Original photos</h2>
+    <span id="photo-count" class="hud-count"></span>
+    <button id="close" class="hud-x" type="button" aria-label="Close photos"><svg class="hud-ico"><use href="#i-close"/></svg></button>
+  </div>
+  <div id="frames" class="hud-frames"></div>
+  <div id="viewer" class="hud-viewer" hidden>
+    <img id="viewer-img" alt="">
+    <div class="hud-viewer-bar">
+      <button id="viewer-prev" class="hud-x" type="button" aria-label="Previous photo"><svg class="hud-ico"><use href="#i-prev"/></svg></button>
+      <span id="viewer-cap"></span>
+      <button id="viewer-jump" class="hud-jump" type="button" hidden>Stand here in 3D</button>
+      <button id="viewer-next" class="hud-x" type="button" aria-label="Next photo"><svg class="hud-ico"><use href="#i-next"/></svg></button>
+      <button id="viewer-close" class="hud-x" type="button" aria-label="Close photo"><svg class="hud-ico"><use href="#i-close"/></svg></button>
+    </div>
+  </div>
+</div>
