@@ -27,6 +27,16 @@ Leftovers of the second-home run, fixed for every home, and the move to a public
 - **Bridge:** W8 timed out once in a full run (the room menu stayed hidden after a tap) and passed alone in 11 s. Not explained.
   If it comes back, look at a tap that lands while the stage is still switching.
 
+## Final builds
+
+Both homes built from `1f47b89` pass all 43 gates, the first time on one engine. Looked at beside the photos:
+
+- ZR3-1615: hazy white sky over the towers where the last release had dark blue, and a rail with two bars. Morning, evening and
+  night keep their own sky.
+- The second home: sky, rail and basins right. Its balcony view shows a strip of soft ground at the foot of the building that
+  no photo covers. It stays private.
+- W8 passed in both. The time-out of the first run did not come back.
+
 ## Repository
 
 The public repository starts with one commit. Everything before 2026-12-23 is in the private archive
