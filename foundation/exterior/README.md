@@ -93,7 +93,8 @@ some frame. The composer keeps the clear samples and drops the bars:
    from left to right. Below that line the picture stays solid, and beyond its two ends `haze` decides alone.
    `towers` marks where windows light up at night, as in `far` but in the side's own azimuths. A strip without it is a black
    hole at night. When a visitor can look down over a rail, below the strip, give `foot_deg` (about 5): the scene runs the last
-   row on down to the ground, so those lowest degrees are blurred into plain ground. Without it they turn into stripes.
+   row on down to the ground, so those lowest degrees are blurred into plain ground. Without it they turn into stripes,
+   and the unit is refused.
 
 The player shows a side only through its own openings, and the front through none of them, so two views never meet
 round a corner. With `mode: "strips"` a home has sides only. Then every facade is a side with its own `heading_deg`: 0 for a front that

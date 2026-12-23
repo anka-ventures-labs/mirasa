@@ -260,6 +260,11 @@ class Exported(unittest.TestCase):
                     fixtures.append(dict(at, mirror_x=mirror, size=blueprint.nominal_size(at)))
                 else:
                     props.append(dict(at, label=f"thing {'abcd'[i]} {item.id.replace('_', ' ')} {j}"))
+        # Homes are smaller than the catalog: a washstand once put its tap through the basin's rim.
+        for j, (item, style) in enumerate(holding):
+            if item.kind == "fixture":
+                at = dict(id=f"small_{j}", type=item.id, style=style, room="studio", pos=[60, 40 + 5 * j], yaw_deg=0)
+                fixtures.append(dict(at, size=[round(v * 0.86, 3) for v in blueprint.nominal_size(at)]))
         unit = self.unit(fixtures, props)
         # Ray counts matter for confidence in one unit, not for 200 copies of it.
         with patch.object(verify, "EXTERIOR_RAYS", 100):

@@ -368,32 +368,39 @@ def louver(s, p):
     "Openings",
     "opening",
     params=dict(
-        height=num(1.27, 0.9, 1.6), baluster_pitch=num(0.12, 0.06, 0.12),
+        height=num(1.27, 0.9, 1.6), baluster_pitch=num(0.11, 0.06, 0.12),
+        handrail=num(0.032, 0.02, 0.08, "Height of the handrail's profile, as seen from the room."),
+        baluster=num(0.013, 0.008, 0.03, "Width of an upright bar."),
         top_gap=num(0, 0, 0.3, "Height of an open band under the handrail, closed by a second bar."),
+        foot_gap=num(0, 0, 0.2, "Height of an open band over the kerb, closed by a bottom bar."),
         wires=num(0, 0, 0.2, "Distance between thin safety wires from the rail to the ceiling. 0 for none."),
     ),
     slots=dict(kerb="tile.floor", rail="metal.black", wires="metal.steel"),
 )
 def balcony_rail(s, p):
     """Kerb, balusters and handrail. The visitor may lean out over it."""
-    w, top = p["width"], p["height"]
+    w, top, thick, kerb = p["width"], p["height"], p["baluster"], 0.169
     s.box("tile.floor", 0, 0.074, 0, w, 0.19, 0.10)
-    s.box("metal.black", 0, top, 0, w, 0.047, 0.057, 0.009)
+    s.box("metal.black", 0, top, 0, w, p["handrail"], 0.057, p["handrail"] * 0.25)
+    # The balusters end in the handrail and the kerb, or in the bar that closes a band.
+    head, foot = top - p["top_gap"], kerb + p["foot_gap"]
+    for gap, y in ((p["top_gap"], head), (p["foot_gap"], foot)):
+        if gap:
+            s.box("metal.black", 0, y, 0, w, 0.018, 0.04, 0.004)
+    foot -= 0 if p["foot_gap"] else 0.05
     count = round(w / p["baluster_pitch"]) + 1
-    if p["top_gap"]:
-        bar = top - p["top_gap"]
-        s.box("metal.black", 0, bar, 0, w, 0.022, 0.045, 0.004)
-        for i, a in enumerate(np.linspace(-w / 2, w / 2, count)):
-            s.box("metal.black", a, bar / 2 + 0.08, 0, 0.015, bar - 0.16, 0.023)
-            if i % 8 == 0 or i == count - 1:
-                s.box("metal.black", a, (top + bar) / 2, 0, 0.03, top - bar, 0.03)
-    else:
-        for a in np.linspace(-w / 2, w / 2, count):
-            s.box("metal.black", a, top - 0.556, 0, 0.015, top - 0.17, 0.023)
+    for i, a in enumerate(np.linspace(-w / 2, w / 2, count)):
+        s.box("metal.black", a, (head + foot) / 2, 0, thick, head - foot, 0.023)
+        # A few of them are posts and cross the open bands.
+        if i % 8 == 0 or i == count - 1:
+            if p["top_gap"]:
+                s.box("metal.black", a, (top + head) / 2, 0, thick * 2, top - head, 0.03)
+            if p["foot_gap"]:
+                s.box("metal.black", a, (foot + kerb - 0.05) / 2, 0, thick * 2, foot - kerb + 0.05, 0.03)
     if p["wires"]:
         n = max(1, round(w / p["wires"]))
         for a in (np.arange(n) + 0.5) * w / n - w / 2:
-            s.rod("metal.steel", [a, top + 0.02, 0], [a, p["ceiling"], 0], 0.0015, k=5)
+            s.rod("metal.steel", [a, top, 0], [a, p["ceiling"], 0], 0.0015, k=5)
     s.solid(0, 0, w, 0.1, "rail")
     # Local -Z times the inward side points out of the unit.
     outward = np.round(-p["inward"] * s.T[:, 2]).astype(int) + 0

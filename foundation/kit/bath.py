@@ -135,12 +135,12 @@ def basin_mirror(s, p):
     """Stone washstand with a bowl, tap and a wall mirror."""
     x, w, h = p["basin_offset"], p["mirror_width"], p["mirror_height"]
     if p["style"] == "semi_recessed":
-        round_basin(s, x)
+        behind = round_basin(s, x)
     else:
         s.box("stone.counter", 0, 0.748, 0.268, 1.11, 0.177, 0.525, 0.009)
     with s.feature("basin"):
         if p["style"] == "semi_recessed":
-            with s.frame(x, 0.8365, 0.1):
+            with s.frame(x, 0.8365, behind):
                 tap(s, dict(height=0.2))
         else:
             bowl(s, "basin", x, 0.944, 0.371, 0.501, 0.384, "ceramic.white", 0.11)
@@ -167,17 +167,21 @@ def basin_mirror(s, p):
 
 
 def round_basin(s, x):
-    """A deep stone shelf with a round bowl that stands proud of its top and its front."""
+    """A deep stone shelf with a round bowl that stands proud of its top and its front.
+
+    Returns where the tap goes: between the splashback and the rim, however shallow the shelf."""
     kx, kz = stretch(s)
+    centre = max(0.574 * kz - 0.215, 0.085 + 0.213)
     s.box("stone.counter", 0, 0.73, 0.225, 1.11, 0.213, 0.45, 0.006)
     s.box("stone.counter", 0, 0.93, 0.012, 1.11, 0.187, 0.024, 0.003)
     # The bowl stays round however the shelf is proportioned.
-    with s.feature("basin"), s.frame(x, 0, 0.574 - 0.215 / kz, scale=(1 / kx, 1, 1 / kz)):
+    with s.feature("basin"), s.frame(x, 0, centre / kz, scale=(1 / kx, 1, 1 / kz)):
         # One closed body: the round underside hangs in front of the shelf, the hollow stays above it.
         s.vessel("basin", "ceramic.white", 0, 0.7, 0,
                  [(0.07, 0), (0.135, 0.018), (0.18, 0.062), (0.2, 0.125), (0.213, 0.2215)],
                  inner=[(0.202, 0.2215), (0.19, 0.18), (0.155, 0.152), (0, 0.145)], wall=0.011, k=56)  # fmt: skip
         s.disc("metal.chrome", 0, 0.8465, 0, 0.026, 0.003)
+    return (centre - 0.213 - 0.03) / kz
 
 
 @archetype(

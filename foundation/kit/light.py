@@ -42,7 +42,9 @@ NIGHT = 20.0
 PERIOD = 0.05
 # L7: a room in Compatibility against the same view in Forward+. Brightness as a ratio, warmth
 # as the ratio of red to blue. The middle view, and any single one.
+# A lit room reflects off the screen, so two pictures that are both nearly black look the same.
 ALIKE = dict(light=(1.12, 1.4), warmth=(1.12, 1.3))
+GLARE = 0.004
 BAKE_SECONDS, DRAFT_SECONDS, PEAK_MB = 900, 60, 3000
 
 
@@ -576,8 +578,8 @@ def alike(build, problems, report):
     def shades(path):
         with Image.open(path) as im:
             c = np.asarray(im.convert("RGB").resize((320, 180), Image.BOX)).astype("f8") / 255
-        c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4).reshape(-1, 3).mean(0)
-        return c.mean(), c[0] / max(c[2], 1e-4)
+        c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4).reshape(-1, 3).mean(0) + GLARE
+        return c.mean(), c[0] / c[2]
 
     views = [p for p in sorted((build / "shots").glob("*.png")) if (build / "compat" / p.name).is_file()]
     views = [p for p in views if not p.name.startswith("mirror_")]
