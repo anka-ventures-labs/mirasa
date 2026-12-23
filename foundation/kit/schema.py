@@ -267,6 +267,8 @@ def unit_schema():
         max=POINT,
         rects=arr(RECT, 1, 24),
         floor_y=num(-0.5, 0.5),
+        soffits=arr(obj(["min", "max", "height"], min=POINT, max=POINT, height=num(1.9, 6), finish=ROLE), 0, 16),
+        cornice=dict(type="boolean"),
         indoors=dict(type="boolean"),
         label_pos=POINT,
         finishes=obj(
@@ -354,6 +356,8 @@ def unit_schema():
                 ceiling_finish=ROLE,
                 wall_thickness=num(0.06, 0.4),
                 baseboard=obj(height=num(0, 0.3), finish=ROLE),
+                lamp_color=dict(type="string", pattern=r"^[0-9a-f]{6}$"),
+                cornice=obj(["height"], height=num(0, 0.3), depth=num(0.02, 0.3), finish=ROLE),
             ),
             rooms=arr(room, 1, 64),
             openings=arr(by_kind("kind", pick("opening"),

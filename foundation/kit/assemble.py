@@ -6,7 +6,7 @@ import numpy as np
 
 from .openings import curtain, landing
 from .registry import finish, get
-from .shell import boundaries, led_strip, room_slab
+from .shell import boundaries, crown, headroom, led_strip, room_slab, tile_wainscot
 
 NOMINAL_CEILING = 2.8
 
@@ -124,6 +124,9 @@ def opening(s, op, rooms, h, wall):
             soft = get("curtain")
             q = soft.fill(op["curtain"].get("style"), op["curtain"].get("params"))
             q.update(p | q, sill=p.get("sill", 0), height=p["height"])
+            # A curtain hangs from the ceiling just inside, which may be a lower box over the window.
+            step = inward * 0.2 * (-1 if cross else 1)
+            q["ceiling"] = headroom(rect, x + step * cross, z + step * (not cross), h)
             with s.frame(*frame):
                 curtain(s, q)
         if glazed:
@@ -135,6 +138,7 @@ def opening(s, op, rooms, h, wall):
                 ]
             )
         with s.frame(*frame):
+            skins(s, op, p, [(inward, rooms[op["from_room"]]), (-inward, rooms.get(op.get("to_room"), []))])
             item.build(s, p)
             if op.get("landing") is not None:
                 q = get("landing").fill(None, op["landing"])
@@ -142,6 +146,20 @@ def opening(s, op, rooms, h, wall):
                 # Outside the navigable unit, on the far side of the entrance.
                 with s.frame(yaw=pi if inward > 0 else 0, name="Landing"):
                     landing(s, q)
+
+
+def skins(s, op, p, sides):
+    """Carry a room's tile or paper on over and under an opening in its wall."""
+    pieces = []
+    if p["ceiling"] - p.get("height", p["ceiling"]) > 0.002:
+        pieces.append((p["height"], p["ceiling"], p["wall"] / 2))
+    if op["kind"] == "window" and p["sill"]:
+        pieces.append((0, p["sill"], 0.095))
+    for sign, rects in sides:
+        skin = next((r["wall_tile"] or (r["walls"] if r["walls"] != "wall.paint" else None) for r in rects), None)
+        for low, high, half in pieces if skin else ():
+            with s.owned(None, {"tile.cool": skin}):
+                tile_wainscot(s, dict(width=p["width"], y=(low + high) / 2, height=high - low, z=sign * (half + 0.004), depth=0.01))
 
 
 def flatten(unit, shell):
@@ -163,6 +181,8 @@ def flatten(unit, shell):
                     ceiling=shell.get("ceiling_finish", "wall.paint"),
                     wall_tile=chosen.get("wall_tile"),
                     downlights=light.get("downlights", "auto"),
+                    soffits=room.get("soffits", []),
+                    cornice=room.get("cornice", True),
                 )
             )
     return flat
@@ -177,6 +197,8 @@ def assemble(s, unit):
         ceiling_height=h, probes=[], daylight=[], curtains=[], rails=[], interactions=[]
     )
     s.spec["surfaces"] = []
+    if "lamp_color" in shell:
+        s.spec["lamp_color"] = shell["lamp_color"]
     fixtures, props = unit.get("fixtures", []), unit.get("props", [])
     rooms = {r["id"]: r for r in unit["rooms"]}
     overhead = [f for f in fixtures if get(f["type"], "fixture", "part").ceiling]
@@ -192,7 +214,7 @@ def assemble(s, unit):
                 and r["min"][1] <= z <= r["max"][1]
             ):
                 hung.add(fx["id"])
-                fixture(s, fx, r["floor_y"], h)
+                fixture(s, fx, r["floor_y"], headroom(r, x, z, h))
 
     for r in rects:
         room_slab(s, r, h, hang)
@@ -210,6 +232,18 @@ def assemble(s, unit):
             ),
         ),
     )
+    trim = shell.get("cornice")
+    crown(
+        s,
+        rects,
+        unit.get("openings", []),
+        h,
+        dict(
+            wall_thickness=shell.get("wall_thickness", 0.12),
+            cornice=trim and dict(get("cornice").fill(None, {k: v for k, v in trim.items() if k != "finish"}),
+                                  finish=trim.get("finish", "joinery.white")),
+        ),
+    )
     by_room = {}
     for r in rects:
         by_room.setdefault(r["id"], []).append(r)
@@ -225,7 +259,8 @@ def assemble(s, unit):
         carried.setdefault(key, []).append(item)
     for fx in fixtures:
         if fx["id"] not in hung:
-            fixture(s, fx, rooms[fx["room"]].get("floor_y", 0), h)
+            above = min(headroom(r, *fx["pos"], h) for r in by_room[fx["room"]])
+            fixture(s, fx, rooms[fx["room"]].get("floor_y", 0), above)
         for item in carried.get(fx["id"], []):
             prop(s, item)
     for item in carried.get(None, []):

@@ -281,8 +281,18 @@ def references(unit, roles):
             raise UnitError(f"{room['id']}: give either min and max, or rects")
         for name in room.get("finishes", {}).values():
             role(name, room["id"])
+        for q in room.get("soffits", []):
+            role(q.get("finish"), room["id"])
+            if q["min"][0] >= q["max"][0] or q["min"][1] >= q["max"][1]:
+                raise UnitError(f"{room['id']}: a soffit runs from min to max")
+            if q["height"] > unit["shell"]["ceiling_height"] - 0.01:
+                raise UnitError(f"{room['id']}: a soffit hangs below the ceiling")
+            shared = lambda rc, i: min(q["max"][i], rc["max"][i]) - max(q["min"][i], rc["min"][i])  # noqa: E731, B023
+            if not any(shared(rc, 0) > 1e-3 and shared(rc, 1) > 1e-3 for rc in room.get("rects", [room])):
+                raise UnitError(f"{room['id']}: a soffit lies outside its room")
     role(unit["shell"].get("baseboard", {}).get("finish"), "baseboard")
     role(unit["shell"].get("ceiling_finish"), "ceiling")
+    role(unit["shell"].get("cornice", {}).get("finish"), "cornice")
     for op in openings:
         item = get(op["kind"], "opening")
         for name in finish(item, op.get("finishes")).values():

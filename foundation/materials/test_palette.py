@@ -51,8 +51,23 @@ class Recipes(unittest.TestCase):
         self.assertEqual({"a"}, set(plain))
         self.assertTrue((full["a"] == plain["a"]).all())
 
+    def test_every_stone_figure_repeats_and_strength_pales_it(self):
+        for figure in ("vein", "band", "cloud", "trowel", "breccia", "sweep"):
+            with self.subTest(figure):
+                spec = dict(recipe="stone", base=[140, 140, 140], figure=figure, tiles=0, relief=False)
+                a, pale = self.draw(**spec)["a"].mean(2), self.draw(**spec, strength=0.2)["a"].mean(2)
+                self.assertGreater(a.std(), 2 * pale.std())
+                self.assertAlmostEqual(a.mean(), 140, delta=25)
+                # The step across the edge of the tile is no larger than the ones inside it.
+                self.assertLess(abs(a[0] - a[-1]).mean(), 2 * abs(np.diff(a, axis=0)).mean() + 2)
+                self.assertLess(abs(a[:, 0] - a[:, -1]).mean(), 2 * abs(np.diff(a, axis=1)).mean() + 2)
+
+    def test_combed_veneer_runs_one_way(self):
+        a = self.draw(recipe="combed", base=[150, 120, 90])["a"].mean(2)
+        self.assertGreater(abs(np.diff(a, axis=0)).mean(), 3 * abs(np.diff(a, axis=1)).mean())
+
     def test_pictures_are_fixed_and_every_motif_draws(self):
-        for motif in ("flowers", "leaves", "strokes", "hills", "dashes"):
+        for motif in ("flowers", "leaves", "strokes", "hills", "dashes", "towers", "mane", "cables", "houndstooth"):
             spec = dict(recipe="picture", motif=motif, ground=[200, 200, 200], colours=[[240, 90, 60], [40, 60, 120]])
             with self.subTest(motif):
                 a, b = self.draw(**spec)["a"], self.draw(**spec)["a"]

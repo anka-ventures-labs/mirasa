@@ -28,15 +28,18 @@ def flutes(s, m, x, y, z, w, h, pitch=0.045, deep=0.012):
     "wall_panel",
     "Joinery",
     "fixture",
-    styles=dict(plain={}, strips=dict(strips=4), rolls=dict(strips=3, strip_width=0.05)),
+    styles=dict(plain={}, strips=dict(strips=4), rolls=dict(strips=3, strip_width=0.05), ribbed=dict(strip_width=0.03)),
     params=dict(
         width=num(1.2, 0.1, 8),
-        height=num(2.7, 0.3, 3.2, "Drawn for a 2.8 m room and follows the ceiling."),
+        height=num(2.7, 0.05, 3.2, "Drawn for a 2.8 m room and follows the ceiling. A low one is a plinth."),
         bottom=num(0, 0, 2.5),
         depth=num(0.03, 0.008, 0.8),
         strips=whole(0, 0, 12, "Upright inlays, spread evenly. With the style rolls, pairs of padded half rounds."),
-        strip_width=num(0.05, 0.005, 0.2),
+        strip_width=num(0.05, 0.005, 0.2, "Of an inlay, or from one rib to the next."),
         joints=whole(0, 0, 8, "Fine upright joints that divide the panel evenly."),
+        rows=whole(0, 0, 8, "Fine level joints that divide the panel evenly."),
+        joint_width=num(0.004, 0.002, 0.03),
+        halo=pick("none", "none", "foot", "head", "both", "sides", note="Edges with a hidden light behind them."),
     ),
     slots=dict(panel="joinery.light", strip="timber.frame", joint="joinery.deep"),
     nominal=lambda p: (p["width"], p["depth"], 0, p["depth"] / 2),
@@ -44,9 +47,21 @@ def flutes(s, m, x, y, z, w, h, pitch=0.045, deep=0.012):
     collides=False,
 )
 def wall_panel(s, p):
-    """A flat facing on a wall: stone, timber, cloth or paint, with optional inlaid strips or padded rolls."""
+    """A flat or ribbed facing on a wall: stone, timber, cloth or paint, with optional inlays, padded rolls, joints and hidden light."""
     w, h, d, y = p["width"], p["height"], p["depth"], p["bottom"] + p["height"] / 2
-    s.box("joinery.light", 0, y, d / 2, w, h, d, 0.002)
+    if p["style"] == "ribbed":
+        deep = min(0.012, d * 0.45)
+        s.box("joinery.light", 0, y, (d - deep) / 2, w, h, d - deep, 0.002)
+        flutes(s, "joinery.light", 0, y, d - deep + 0.0005, w - 0.004, h - 0.004, p["strip_width"], deep)
+    else:
+        s.box("joinery.light", 0, y, d / 2, w, h, d, 0.002)
+    # The light lies in the shadow of the panel's edge and washes the wall beside it.
+    for at in {"foot": (-1,), "head": (1,), "both": (-1, 1)}.get(p["halo"], ()):
+        edge = y + at * (h / 2 + 0.006)
+        s.box("light", 0, edge, d * 0.35, w - 0.02, 0.01, 0.008)
+        s.glow((-w / 2, edge + at * 0.01, d * 0.6), (w / 2, edge + at * 0.01, d * 0.6), 1.0, 0.12)
+    for at in (-1, 1) if p["halo"] == "sides" else ():
+        s.box("light", at * (w / 2 + 0.006), y, d * 0.35, 0.01, h - 0.02, 0.008)
     for i in range(p["strips"]):
         x = ((i + 0.5) / p["strips"] - 0.5) * w * (0.86 if p["strips"] > 1 else 0)
         if p["style"] == "rolls":
@@ -57,7 +72,68 @@ def wall_panel(s, p):
         s.box("timber.frame", x, y, d + 0.001, p["strip_width"], h - 0.002, 0.006, 0.001)
     for i in range(p["joints"]):
         x = ((i + 1) / (p["joints"] + 1) - 0.5) * w
-        s.box("joinery.deep", x, y, d, 0.004, h - 0.002, 0.003)
+        s.box("joinery.deep", x, y, d, p["joint_width"], h - 0.002, 0.003)
+    for i in range(p["rows"]):
+        s.box("joinery.deep", 0, y + ((i + 1) / (p["rows"] + 1) - 0.5) * h, d, w - 0.002, p["joint_width"], 0.0032)
+
+
+@archetype(
+    "wall_moulding",
+    "Joinery",
+    "fixture",
+    params=dict(
+        width=num(2.4, 0.3, 8),
+        height=num(2.1, 0.2, 3),
+        bottom=num(0.25, 0, 2.5),
+        columns=whole(3, 1, 10, "Frames side by side."),
+        gap=num(0.12, 0.03, 0.5, "Wall between two frames."),
+        profile=num(0.03, 0.01, 0.08, "Width of the moulding."),
+    ),
+    slots=dict(body="joinery.white"),
+    nominal=lambda p: (p["width"], p["profile"] * 0.7, 0, p["profile"] * 0.35),
+    collides=False,
+)
+def wall_moulding(s, p):
+    """Picture-frame mouldings on a painted or papered wall. The wall shows inside them."""
+    b, deep, n = p["profile"], p["profile"] * 0.7, p["columns"]
+    w, h, y = (p["width"] - p["gap"] * (n - 1)) / n, p["height"], p["bottom"] + p["height"] / 2
+    for i in range(n):
+        x = (i - (n - 1) / 2) * (w + p["gap"])
+        for at, wide, thick in ((0, b, deep), (b * 0.8, b * 0.6, deep * 0.55)):
+            # A raised outer bead and a lower one inside it.
+            half, tall = w / 2 - at - wide / 2, h / 2 - at - wide / 2
+            for e in (-1, 1):
+                s.box("joinery.white", x + e * half, y, thick / 2, wide, 2 * tall + wide, thick, 0.003)
+                s.box("joinery.white", x, y + e * tall, thick / 2, 2 * half - wide, wide, thick, 0.003)
+
+
+@archetype(
+    "half_wall",
+    "Joinery",
+    "fixture",
+    params=dict(
+        width=num(2, 0.3, 6),
+        height=num(1.1, 0.4, 1.6),
+        depth=num(0.16, 0.08, 0.5),
+        ledge=num(0.05, 0, 0.2, "How far the ledge stands out in front."),
+        ledge_thickness=num(0.03, 0.01, 0.1),
+        joints=whole(0, 0, 8, "Fine upright joints in the front."),
+        lit=flag(False, "A light under the ledge."),
+    ),
+    slots=dict(body="joinery.mid", ledge="stone.counter", joint="joinery.deep"),
+    nominal=lambda p: (p["width"], p["depth"], 0, 0),
+    supports=lambda p: {"ledge": (0, p["height"], 0)},
+)
+def half_wall(s, p):
+    """A low wall with a ledge, as behind a counter or beside a stair."""
+    w, h, d, t = p["width"], p["height"], p["depth"], p["ledge_thickness"]
+    s.box("joinery.mid", 0, (h - t) / 2, 0, w, h - t, d, 0.002)
+    s.box("stone.counter", 0, h - t / 2, p["ledge"] / 2, w, t, d + p["ledge"], 0.004)
+    for i in range(p["joints"]):
+        s.box("joinery.deep", ((i + 1) / (p["joints"] + 1) - 0.5) * w, (h - t) / 2, d / 2, 0.004, h - t - 0.004, 0.003)
+    if p["lit"]:
+        s.box("light", 0, h - t - 0.006, d / 2 + 0.008, w - 0.04, 0.008, 0.01)
+        s.glow((-w / 2, h - t - 0.02, d / 2 + 0.03), (w / 2, h - t - 0.02, d / 2 + 0.03), 1.4, 0.15)
 
 
 @archetype(
@@ -151,7 +227,7 @@ def low_cabinet(s, p):
     styles=dict(doors={}, cubes=dict(columns=2, rows=2), shelf=dict(height=0.03)),
     params=dict(
         width=num(0.8, 0.2, 5),
-        height=num(0.6, 0.02, 1.6),
+        height=num(0.6, 0.02, 2.6),
         depth=num(0.3, 0.1, 0.7),
         bottom=num(1.5, 0.3, 2.6, "Underside above the floor."),
         columns=whole(2, 1, 8),

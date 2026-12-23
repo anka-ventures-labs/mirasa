@@ -83,6 +83,22 @@ def counter(s, p, cut=None):
             s.box("stone.counter", c, 0.853, z, 2 * half, 0.046, d, 0.003)
 
 
+def counter_round(s, m, w, d, top, thick, holes):
+    """A slab from z = 0 to its depth with a rectangular hole for each ``(x, z, width, depth)``.
+
+    The holes stand in one row and share their z and depth."""
+    y = top - thick / 2
+    _, z, _, deep = holes[0]
+    back, front = z - deep / 2, z + deep / 2
+    s.box(m, 0, y, back / 2, w, thick, back, 0.002)
+    s.box(m, 0, y, (front + d) / 2, w, thick, d - front, 0.002)
+    at = -w / 2
+    for x, _, wide, _ in sorted(holes):
+        s.box(m, (at + x - wide / 2) / 2, y, z, x - wide / 2 - at, thick, deep)
+        at = x + wide / 2
+    s.box(m, (at + w / 2) / 2, y, z, w / 2 - at, thick, deep)
+
+
 def bowl(s, label, x, y, z, w, d, m, depth):
     # Open top, separate side walls and a drain set into the bottom.
     with s.receptacle(label, x, y, z, w - 0.018, d - 0.018, depth - 0.0085):
@@ -391,7 +407,8 @@ def peninsula(s, p):
     "Kitchen",
     "fixture",
     styles=dict(
-        side_by_side={}, top_freezer=dict(controls=False, energy_label=False)
+        side_by_side={}, top_freezer=dict(controls=False, energy_label=False),
+        four_door=dict(controls=False, energy_label=False, over_cabinet=False),
     ),
     params=dict(
         controls=flag(True, "A touch panel on one door."),
@@ -411,10 +428,10 @@ def peninsula(s, p):
     ),
     nominal=lambda p: (0.92, 0.75, 0, 0.375),
     tall=True,
-    handed=dict(controls=lambda p: sign(p["control_side"])),
+    handed=dict(controls=lambda p: 0 if p["style"] == "four_door" and not p["controls"] else sign(p["control_side"])),
 )
 def fridge(s, p):
-    """Fridge freezer, side by side or with the freezer on top."""
+    """Fridge freezer: side by side, with the freezer on top, or two doors over two."""
     e = sign(p["control_side"])
     s.box("metal.black", 0, 0.965, 0.328, 0.914, 1.923, 0.651, 0.021)
     if p["style"] == "side_by_side":
@@ -423,6 +440,13 @@ def fridge(s, p):
                 "appliance.steel", j * 0.233, 0.99, 0.694, 0.451, 1.92, 0.097, 0.012, 2
             )
             s.box("metal.black", j * 0.019, 1.055, 0.741, 0.017, 1.66, 0.01, 0.004)
+        spot = 0.148
+    elif p["style"] == "four_door":
+        for j in (-1, 1):
+            for y, h in ((0.415, 0.75), (1.375, 1.15)):
+                s.box("appliance.steel", j * 0.2295, y, 0.694, 0.453, h, 0.097, 0.012, 2)
+        # Grip rails lie in the shadow between the upper and the lower doors.
+        s.box("metal.black", 0, 0.795, 0.68, 0.9, 0.012, 0.1)
         spot = 0.148
     else:
         for y, h in ((0.67, 1.28), (1.632, 0.636)):
@@ -469,6 +493,7 @@ def fridge(s, p):
     "Kitchen",
     "fixture",
     styles=dict(front_load={}),
+    params=dict(bottom=num(0, 0, 1.3, "Foot above the floor, for a dryer on top of a washer.")),
     slots=dict(
         case="metal.black",
         panel="panel.black",
@@ -476,10 +501,15 @@ def fridge(s, p):
         rim="metal.steel",
     ),
     nominal=(0.65, 0.62, 0, 0),
-    supports=dict(top=(0, 0.86, 0)),
+    supports=lambda p: {"top": (0, p["bottom"] + 0.86, 0)},
 )
 def washer(s, p):
-    """Front-loading washing machine."""
+    """Front-loading washing machine or dryer."""
+    with s.frame(0, p["bottom"], 0):
+        drum_machine(s)
+
+
+def drum_machine(s):
     s.box("metal.black", 0, 0.43, 0, 0.65, 0.86, 0.57, 0.02, 3)
     s.box("panel.black", 0, 0.772, 0.289, 0.626, 0.135, 0.025, 0.01)
     with s.frame(0, 0.402, 0.28, pitch=pi / 2):

@@ -8,7 +8,7 @@ from math import pi, sin
 
 import numpy as np
 
-from .kitchen import bowl, tap
+from .kitchen import bowl, counter_round, tap
 from .registry import archetype, flag, num, pick, side, sign, whole
 
 # Width and depth of a shower whose size is not given.
@@ -192,7 +192,8 @@ def round_basin(s, x):
     params=dict(
         controls=pick(
             "right", "none", "left", "right", note="Washlet panel. Facing the front."
-        )
+        ),
+        lid=pick("closed", "closed", "open", note="An open lid leans on the wall or the cistern."),
     ),
     slots=dict(
         body="ceramic.white",
@@ -240,7 +241,13 @@ def toilet(s, p):
         clear=False,
         k=48,
     )
-    s.disc(m, 0, 0.429, 0.422, 0.193, 0.041, 48, 1.43)
+    if p["lid"] == "open":
+        # The seat stays down round the open bowl.
+        s.ring(m, 0, 0.424, 0.417, 0.178, 0.018, k=48, ratio=1.45)
+        with s.frame(0, 0.435, 0.262 if p["style"] == "wall_hung" else 0.25, pitch=-pi / 2 + 0.12):
+            s.disc(m, 0, 0, 0.27, 0.186, 0.02, 48, 1.4)
+    else:
+        s.disc(m, 0, 0.429, 0.422, 0.193, 0.041, 48, 1.43)
     if p["controls"] != "none":
         e = sign(p["controls"])
         with s.feature("controls"):
@@ -393,3 +400,112 @@ def riser(s, e):
             ],
             0.008,
         )
+
+
+@archetype(
+    "wash_counter",
+    "Bath",
+    "fixture",
+    styles=dict(open_shelf={}, closed=dict(shelf=0)),
+    params=dict(
+        width=num(1.2, 0.6, 3),
+        depth=num(0.52, 0.4, 0.7),
+        basins=whole(1, 1, 2),
+        basin_offset=num(0, -0.8, 0.8, "A single bowl from the middle. Positive is right."),
+        apron=num(0.24, 0.1, 0.5, "Height of the drawer fronts under the top."),
+        shelf=num(0.32, 0, 0.6, "Height of an open shelf under the drawers. 0 for none."),
+        mirror_height=num(0.8, 0.4, 1.4),
+        mirror_depth=num(0.14, 0.02, 0.2, "A deep mirror is a cupboard."),
+        mirror_doors=whole(2, 1, 5),
+        backsplash=num(0.1, 0, 0.4),
+        lit=flag(True, "Thin lights over and under the mirror and under the cabinet."),
+    ),
+    slots=dict(
+        counter="stone.counter", bowl="ceramic.white", tap="metal.chrome",
+        body="joinery.dark", recess="joinery.deep", light="light",
+    ),
+    nominal=lambda p: (p["width"], p["depth"], 0, p["depth"] / 2),
+    supports=lambda p: {"top": (0, 0.85, p["depth"] / 2), "shelf": (0, 0.85 - 0.04 - p["apron"] - p["shelf"] + 0.02, p["depth"] / 2)},
+    handed=dict(basin=lambda p: int(np.sign(p["basin_offset"])) if p["basins"] == 1 else 0),
+    inventory=lambda p: {"basin": p["basins"]},
+)
+def wash_counter(s, p):
+    """Wall-hung washstand: a stone top with one or two sunken bowls, drawers, an open shelf and a wide mirror cupboard."""
+    w, d, top, t = p["width"], p["depth"], 0.85, 0.04
+    at = [p["basin_offset"]] if p["basins"] == 1 else [-w / 4, w / 4]
+    wide, deep = min(0.5, w / p["basins"] - 0.14), min(0.34, d - 0.17)
+    z = d / 2 + 0.035
+    counter_round(s, "stone.counter", w, d, top, t, [(x, z, wide, deep) for x in at])
+    if p["backsplash"]:
+        s.box("stone.counter", 0, top + p["backsplash"] / 2, 0.01, w, p["backsplash"], 0.02, 0.002)
+    with s.feature("basin"):
+        for x in at:
+            bowl(s, "basin", x, top - t + 0.004, z, wide, deep, "ceramic.white", 0.13)
+            with s.frame(x, top, z - deep / 2 - 0.05):
+                tap(s, dict(height=0.2))
+    # The drawers hang round the bowls: fronts and ends only, so nothing crosses them.
+    a = p["apron"]
+    low = top - t - a
+    s.box("joinery.dark", 0, low + a / 2, d - 0.022, w - 0.01, a, 0.02, 0.002)
+    s.box("joinery.deep", 0, low + a * 0.62, d - 0.0115, w - 0.012, 0.004, 0.003)
+    for e in (-1, 1):
+        s.box("joinery.dark", e * (w / 2 - 0.015), low + a / 2, (d - 0.032) / 2, 0.02, a, d - 0.032, 0.002)
+    s.box("joinery.dark", 0, low - 0.009, d / 2 - 0.006, w - 0.01, 0.018, d - 0.012, 0.002)
+    foot = low - 0.018
+    if p["shelf"]:
+        foot = low - p["shelf"]
+        s.box("joinery.dark", 0, foot + 0.01, d / 2 - 0.006, w - 0.01, 0.02, d - 0.012, 0.002)
+        s.box("joinery.deep", 0, (low + foot) / 2, 0.008, w - 0.01, low - foot, 0.014)
+        for e in (-1, 1):
+            s.box("joinery.dark", e * (w / 2 - 0.015), (low + foot) / 2, d / 2 - 0.006, 0.02, low - foot, d - 0.012, 0.002)
+    y0 = top + p["backsplash"] + 0.1
+    h, thick, y = p["mirror_height"], p["mirror_depth"], y0 + p["mirror_height"] / 2
+    s.box("joinery.dark", 0, y, thick / 2 - 0.003, w - 0.004, h - 0.004, thick - 0.006, 0.002)
+    s.box("mirror", 0, y, thick, w, h, 0.008, 0.001)
+    for i in range(1, p["mirror_doors"]):
+        s.box("joinery.deep", w * (i / p["mirror_doors"] - 0.5), y, thick + 0.004, 0.003, h, 0.002)
+    looking_glass(s, 0, y, thick + 0.0075, w - 0.004, h - 0.004)
+    if p["lit"]:
+        for v, reach in ((y0 - 0.008, 1.0), (y0 + h + 0.008, 1.3), (foot - 0.01, 0.9)):
+            s.box("light", 0, v, 0.05, w - 0.06, 0.008, 0.012)
+            s.glow((-w / 2 + 0.03, v, 0.07), (w / 2 - 0.03, v, 0.07), reach, 0.12)
+
+
+@archetype(
+    "bathtub",
+    "Bath",
+    "fixture",
+    params=dict(
+        length=num(1.5, 1.1, 2),
+        width=num(0.72, 0.6, 1),
+        height=num(0.54, 0.35, 0.7),
+        rim=num(0.07, 0.03, 0.25, "Stone round the bath."),
+        tap_side=side("right", "End with the filler and the hand shower."),
+    ),
+    slots=dict(skirt="stone.counter", bath="ceramic.white", tap="metal.chrome"),
+    nominal=lambda p: (p["length"], p["width"], 0, p["width"] / 2),
+    handed=dict(tap=lambda p: sign(p["tap_side"])),
+    inventory=lambda p: {"bathtub": 1},
+)
+def bathtub(s, p):
+    """A bath sunk into a stone surround, with its filler on the rim at one end."""
+    w, d, h, r, e = p["length"], p["width"], p["height"], p["rim"], sign(p["tap_side"])
+    end = max(r, 0.12)  # the filler stands on this end
+    long, deep = w - r - end - 0.02, d - 2 * r - 0.02
+    x, z = -e * (end - r) / 2, d / 2
+    counter_round(s, "stone.counter", w, d, h, 0.03, [(x, z, long, deep)])
+    s.box("stone.counter", 0, (h - 0.03) / 2, d - 0.015, w, h - 0.03, 0.03, 0.002)
+    for k in (-1, 1):
+        s.box("stone.counter", k * (w / 2 - 0.015), (h - 0.03) / 2, (d - 0.03) / 2, 0.03, h - 0.03, d - 0.03, 0.002)
+    bowl(s, "bathtub", x, h + 0.012, z, long, deep, "ceramic.white", h - 0.1)
+    # A rolled lip covers the joint between the bath and the stone.
+    for k in (-1, 1):
+        s.box("ceramic.white", x + k * (long / 2 + 0.008), h + 0.008, z, 0.034, 0.016, deep + 0.05, 0.007, 2)
+        s.box("ceramic.white", x, h + 0.008, z + k * (deep / 2 + 0.008), long - 0.018, 0.016, 0.034, 0.007, 2)
+    with s.feature("tap"), s.frame(e * (w / 2 - 0.05), h, z, yaw=-e * pi / 2):
+        m = "metal.chrome"
+        s.rod(m, [0, 0, 0], [0, 0.13, 0], 0.017)
+        s.beam(m, [[0, 0.125, -0.01], [0, 0.13, 0.08], [0, 0.11, 0.15]], 0.036, 0.014, k=8)
+        for k in (-1, 1):
+            s.disc(m, k * 0.11, 0, 0, 0.022, 0.05, 20)
+            s.box(m, k * 0.11, 0.06, 0.02, 0.014, 0.01, 0.06, 0.003)

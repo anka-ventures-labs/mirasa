@@ -28,7 +28,7 @@ Everything not in this table is written as in [schema.md](schema.md), with the s
 | top | `schema`: `mirasa.unit-trace/1` | `mirasa.unit-blueprint/2` |
 | top | `trace`: `origin`, `scale`, `note` | `evidence.scale` |
 | room | `boxes`: one or more `[left, top, right, bottom]` | `min` and `max`, or `rects` |
-| room | `label_pos`, `lighting.downlights`: pixels | metres |
+| room | `label_pos`, `lighting.downlights`, `min` and `max` of a soffit: pixels. Its `height` is in metres | metres |
 | opening | `span`: `[low, high]` along the wall, and `wall_coord` across it | `center`, `width`, `wall_coord` |
 | fixture | `box`: `[left, top, right, bottom]` as drawn on the plan, already turned | `pos`, `size` |
 | fixture | or `at`: its centre in pixels, with an optional `size` in metres | `pos`, `size` |

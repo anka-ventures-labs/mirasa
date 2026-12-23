@@ -16,11 +16,15 @@ from .registry import archetype, flag, num, pick, side, sign, whole
     styles=dict(
         platform_dimple=dict(throw=True), upholstered_channel=dict(throw=False),
         panel_box=dict(headboard_top=0.95), floor_slats=dict(headboard_top=0.8),
-        channel_box=dict(headboard_top=1.15),
+        channel_box=dict(headboard_top=1.15), thin_frame={},
     ),
     params=dict(
         headboard_top=num(1.241, 0.7, 1.8, "Upper edge of the headboard."),
         throw=flag(False, "A rolled fleece at the head end."),
+        duvet=num(0, 0, 0.5, "How far a quilted cover hangs over the sides and the foot. 0 leaves the mattress bare. "
+                             "It takes the finish of `throw`, and its turned back edge that of `topper`."),
+        channels=whole(12, 4, 16, "upholstered_channel: pads across the headboard."),
+        rows=whole(1, 1, 3, "upholstered_channel: pads one above the other."),
         drawers=whole(2, 0, 3, "Light fronts along each side of the base."),
     ),
     slots=dict(
@@ -36,17 +40,20 @@ from .registry import archetype, flag, num, pick, side, sign, whole
         slat_c="accent.leaf",
     ),
     nominal=(1.90, 2.17, 0, 1.085),
-    supports=lambda p: {"pillows": (0, {"floor_slats": 0.312, "panel_box": 0.562, "channel_box": 0.562}.get(p["style"], 0.62), 0.36)},
+    supports=lambda p: {"pillows": (0, {"floor_slats": 0.312, "panel_box": 0.562, "channel_box": 0.562, "thin_frame": 0.482}.get(p["style"], 0.62), 0.36)},
 )
 def bed(s, p):
-    """Bed with its head at local -Z: a platform, a white box, or a mattress on the floor."""
+    """Bed with its head at local -Z: a platform, a white box, a thin metal frame, or a mattress on the floor."""
     s.interaction(
         "lie",
         (0, 0.64, 1.12),
         eye=s.world_point(0, 0.865, 0.46),
         target=s.world_point(0, 1.87, 1.65),
     )
-    if p["style"] in ("panel_box", "channel_box", "floor_slats"):
+    if p["duvet"]:
+        top = {"floor_slats": 0.312, "panel_box": 0.562, "channel_box": 0.562, "thin_frame": 0.482}.get(p["style"], 0.62)
+        duvet(s, top, 0.92, 2.13, p["duvet"])
+    if p["style"] in ("panel_box", "channel_box", "floor_slats", "thin_frame"):
         return plain_bed(s, p)
     s.box("joinery.deep", 0, 0.196, 1.09, 1.856, 0.369, 2.153, 0.017)
     n = p["drawers"]
@@ -96,18 +103,12 @@ def bed(s, p):
             )
     else:
         s.box("joinery.deep", 0, 0.007 + tall / 2, 0.055, 1.902, tall, 0.123, 0.059, 4)
-        for i in range(12):
-            s.box(
-                "textile.light",
-                -0.836 + i * 0.152,
-                0.863 + lift,
-                0.132,
-                0.153,
-                0.706,
-                0.147,
-                0.057,
-                4,
-            )
+        n, rows = p["channels"], p["rows"]
+        for i in range(n):
+            for j in range(rows):
+                wide, high = 1.825 / n, 0.706 / rows
+                s.box("textile.light", (i - (n - 1) / 2) * wide, 0.863 + lift + (j - (rows - 1) / 2) * high, 0.132,
+                      wide + 0.001, high + 0.001 * (rows > 1), 0.147, 0.057 if n == 12 and rows == 1 else 0.03, 4 if n * rows < 13 else 2)
     if p["throw"]:
         fleece(s)
 
@@ -127,6 +128,15 @@ def plain_bed(s, p):
             with s.frame(-0.94 + wide * (i + 0.5), high / 2, 0.035, pitch=pi / 2):
                 s.prism(m, 0, 0, 0, wide - 0.004, 0.045, high, (0, 0, 0.48 * (wide - 0.004), 0.48 * (wide - 0.004)))
         return
+    if p["style"] == "thin_frame":
+        # No headboard: it stands against joinery, or folds up into it.
+        for e in (-1, 1):
+            s.box("timber.frame", e * 0.925, 0.25, 1.085, 0.05, 0.07, 2.17, 0.006)
+            s.box("timber.frame", 0, 0.25, 1.085 + e * 1.06, 1.8, 0.07, 0.05, 0.006)
+            s.box("timber.frame", e * 0.8, 0.11, 2.0, 0.05, 0.22, 0.05, 0.004)
+        s.box("joinery.deep", 0, 0.25, 1.085, 1.8, 0.03, 2.07)
+        s.cushion_at("textile.sheet", 0, 0.38, 1.1, 1.8, 0.2, 2.04, 0.05, 0.014)
+        return
     s.box("timber.frame", 0, 0.025, 1.1, 1.87, 0.05, 2.12, 0.002)
     s.box("joinery.white", 0, 0.225, 1.1, 1.88, 0.35, 2.13, 0.006)
     s.cushion_at("textile.sheet", 0, 0.46, 1.12, 1.82, 0.2, 2.03, 0.05, 0.014)
@@ -139,6 +149,39 @@ def plain_bed(s, p):
     for i in range(n):
         wide = 1.9 / n
         s.box("textile.light", -0.95 + wide * (i + 0.5), top / 2 + 0.16, 0.07, wide, top - 0.32, 0.1, 0.045, 2)
+
+
+def duvet(s, top, half, foot, hang):
+    """A quilted cover that lies on the mattress, hangs over three edges and is turned back at the head.
+
+    The cloth is laid out flat and each point is dropped over the nearest edge, so that the
+    corners of the foot fall in one soft cone, as cloth does."""
+    def lay(a, b, lift):
+        over = np.stack([np.maximum(abs(a) - half, 0) * np.sign(a), np.maximum(b - foot, 0)], -1)
+        far = np.linalg.norm(over, axis=-1)
+        way = over / np.maximum(far, 1e-6)[..., None]
+        bend = 0.07
+        turn = np.clip(far / bend, 0, 1) * pi / 2
+        out = bend * 0.64 * np.sin(turn) + 0.10 * np.maximum(far - bend, 0)
+        out = out + 0.014 * np.sin(9 * a + 7 * b) * np.clip(far / 0.2, 0, 1)
+        down = bend * 0.64 * (1 - np.cos(turn)) + 0.99 * np.maximum(far - bend, 0)
+        # Stitched seams hold the filling down along two families of slanting lines.
+        seams = [abs((k / 0.46 + 0.5) % 1 - 0.5) * 0.46 for k in (a + b, a - b)]
+        puff = 0.024 * (1 - np.exp(-((np.minimum(*seams) / 0.06) ** 2)))
+        puff = puff + 0.004 * np.sin(21 * a + 5 * np.sin(6 * b)) * np.sin(17 * b + 2)
+        lift = lift + puff * (1 - 0.55 * np.clip(far / 0.12, 0, 1))
+        flat = 1 - np.sin(turn)
+        return np.stack([np.clip(a, -half, half) + way[..., 0] * (out + lift * (1 - flat)), top + lift * flat - down,
+                         np.minimum(b, foot) + way[..., 1] * (out + lift * (1 - flat))], -1)
+
+    reach = half + hang
+    a, b = np.meshgrid(np.linspace(-reach, reach, 65), np.r_[np.linspace(0.8, foot, 34), np.linspace(foot, foot + hang, 11)[1:]])
+    a, b = a[::-1], b[::-1]
+    s.patch("textile.throw", lay(a, b, 0.024), uv=np.stack([a, b], -1))
+    # The turned back edge starts with a roll and lies on top.
+    a, b = np.meshgrid(np.linspace(-reach + 0.03, reach - 0.03, 65), np.linspace(1, 0, 11))
+    roll = np.sin(np.clip(b / 0.25, 0, 1) * pi / 2) * 0.04
+    s.patch("textile.sheet", lay(a, 0.72 + 0.4 * b, 0.014 + roll - 0.016 * np.clip((b - 0.85) / 0.15, 0, 1)), uv=np.stack([a, b * 0.4], -1))
 
 
 def fleece(s):
@@ -202,11 +245,14 @@ def bay_shelves(p):
     "Storage",
     "fixture",
     styles=dict(
-        hinged=dict(doors=3), hinged_short_pull=dict(doors=2), sliding=dict(doors=2)
+        hinged=dict(doors=3), hinged_short_pull=dict(doors=2), sliding=dict(doors=2),
+        hinged_pairs=dict(doors=4),
     ),
     params=dict(
         doors=whole(3, 1, 6),
         uppers=whole(0, 0, 8, "Small doors above the rail. 0 repeats the doors below."),
+        full_doors=flag(False, "Doors in one piece from the plinth to the top, without the rail."),
+        pull_length=num(1.1, 0.1, 2, "hinged_pairs only: the two bars where a pair of doors meets."),
         shelf_return=pick(
             "quarter_round",
             "none",
@@ -252,7 +298,8 @@ def wardrobe(s, p):
     for a, b in ((-1.1435, left), (right, end)):
         s.box("joinery.dark", (a + b) / 2, 1.392, 0.582, b - a, 2.78, 0.032, 0.003)
     span, mid = right - left, (left + right) / 2
-    for a, b in ((0.002, 0.051), (2.187, 2.239), (2.731, 2.782)):
+    full = p["full_doors"]
+    for a, b in ((0.002, 0.051), (2.731, 2.782)) if full else ((0.002, 0.051), (2.187, 2.239), (2.731, 2.782)):
         s.box("joinery.dark", mid, (a + b) / 2, 0.582, span, b - a, 0.032, 0.003)
     sliding = p["style"] == "sliding"
     for i in range(n):
@@ -263,17 +310,23 @@ def wardrobe(s, p):
             z = 0.553 + 0.026 * (i % 2)
             if i % 2:
                 a, b = a - 0.03, b + (0.03 if i < n - 1 else 0)
-        s.box("joinery.light", (a + b) / 2, 1.119, z, b - a, 2.13, 0.035, 0.004)
+        s.box("joinery.light", (a + b) / 2, 1.391 if full else 1.119, z, b - a, 2.674 if full else 2.13, 0.035, 0.004)
         if sliding:
             x = a + 0.045 if i == 0 else b - 0.045
             s.box("metal.black", x, 1.138, z + 0.0175, 0.024, 0.15, 0.004, 0.0015)
+        elif p["style"] == "hinged_pairs":
+            # The last door of an odd number stands alone and opens like the first of a pair.
+            x = a + 0.03 if i % 2 else b - 0.03
+            s.box("metal.black", x, 1.15, 0.612, 0.014, p["pull_length"], 0.014, 0.003)
+            for e in (-1, 1):
+                s.box("metal.black", x, 1.15 + e * (p["pull_length"] / 2 - 0.03), 0.602, 0.012, 0.014, 0.016)
         elif p["style"] == "hinged_short_pull":
             s.box("metal.black", b - 0.0405, 1.138, 0.611, 0.014, 0.207, 0.032, 0.005)
         elif i or n == 1:
             # An edge pull stands on the join, on the door that opens there.
             s.box("metal.black", a + 0.011, 1.138, 0.605, 0.018, 0.516, 0.02, 0.003)
     m = p["uppers"] or n
-    for i in range(m):
+    for i in range(0 if full else m):
         x = left + span * (i + 0.5) / m
         s.box("joinery.light", x, 2.485, 0.581, span / m - 0.006, 0.486, 0.035, 0.004)
     if shelf != "none":
@@ -416,6 +469,7 @@ def shoe_cabinet(s, p):
         depth=num(0.3, 0.18, 0.5),
         shelves=whole(5, 2, 9),
         base_doors=flag(False),
+        lit=flag(False, "A thin light under each board, near the back."),
     ),
     slots=dict(body="joinery.dark", back="joinery.deep", doors="joinery.light",
                pulls="metal.black"),
@@ -431,7 +485,11 @@ def bookshelf(s, p):
         s.box("joinery.dark", e * (w / 2 - 0.011), h / 2, 0, 0.022, h, d, 0.002)
     for y in _boards(p):
         s.box("joinery.dark", 0, y, 0, w - 0.044, 0.022, d, 0.002)
+        if p["lit"] and y > 0.3:
+            s.box("light", 0, y - 0.014, -d / 2 + 0.04, w - 0.08, 0.005, 0.01)
     s.box("joinery.deep", 0, h / 2, -d / 2 + 0.005, w - 0.044, h - 0.03, 0.008)
+    if p["lit"]:
+        s.glow((-w / 2 + 0.05, h * 0.5, d / 2), (w / 2 - 0.05, h * 0.5, d / 2), 1.0, 0.08)
     if p["base_doors"]:
         low, top = _boards(p)[0], _boards(p)[1]
         for e in (-1, 1):
@@ -444,6 +502,37 @@ def bookshelf(s, p):
 def _boards(p):
     n, h = p["shelves"], p["height"]
     return [0.06 + (h - 0.071) * i / n for i in range(n + 1)]
+
+
+@archetype(
+    "storage_rack",
+    "Storage",
+    "fixture",
+    params=dict(
+        width=num(1.2, 0.4, 3),
+        depth=num(0.4, 0.2, 0.8),
+        height=num(2, 0.6, 2.8),
+        shelves=whole(5, 2, 9),
+    ),
+    slots=dict(posts="metal.black", boards="joinery.white"),
+    nominal=lambda p: (p["width"], p["depth"], 0, 0),
+    supports=lambda p: {f"shelf_{i + 1}": (0, y + 0.02, 0) for i, y in enumerate(_tiers(p))},
+)
+def storage_rack(s, p):
+    """An open rack of slim angle posts and boards, for a store room."""
+    w, d, h = p["width"], p["depth"], p["height"]
+    for a in (-1, 1):
+        for b in (-1, 1):
+            s.box("metal.black", a * (w / 2 - 0.018), h / 2, b * (d / 2 - 0.002), 0.036, h, 0.004)
+            s.box("metal.black", a * (w / 2 - 0.002), h / 2, b * (d / 2 - 0.018), 0.004, h, 0.036)
+    for y in _tiers(p):
+        s.box("joinery.white", 0, y + 0.01, 0, w - 0.01, 0.02, d - 0.01, 0.002)
+        for b in (-1, 1):
+            s.box("metal.black", 0, y - 0.015, b * (d / 2 - 0.006), w - 0.01, 0.034, 0.003)
+
+
+def _tiers(p):
+    return [0.12 + (p["height"] - 0.15) * i / (p["shelves"] - 1) for i in range(p["shelves"])]
 
 
 # ---------- seating ----------
@@ -590,13 +679,13 @@ def daybed(s, p):
     "chair",
     "Tables",
     "fixture",
-    styles=dict(spindle={}, upholstered={}, shell={}),
-    slots=dict(frame="joinery.white", cover="textile.light", tips="metal.brass"),
-    nominal=(0.47, 0.5, 0, 0),
+    styles=dict(spindle={}, upholstered={}, shell={}, tub={}),
+    slots=dict(frame="joinery.white", cover="textile.light", tips="metal.brass", outside="textile.seat"),
+    nominal=lambda p: (0.6, 0.58, 0, 0) if p["style"] == "tub" else (0.47, 0.5, 0, 0),
     loose=True,
 )
 def chair(s, p):
-    """Dining chair with a spindle, padded or rounded shell back. The sitter faces local +Z."""
+    """Dining chair with a spindle, padded or rounded shell back, or a low tub chair. The sitter faces local +Z."""
     # The model backs onto +Z, as it does around a table, so turn it to the front.
     with s.frame(yaw=pi):
         s.interaction(
@@ -605,7 +694,40 @@ def chair(s, p):
             eye=s.world_point(0, 1.15, 0.06),
             target=s.world_point(0, 0.92, -1),
         )
-        dict(spindle=spindle_chair, upholstered=padded_chair, shell=shell_chair)[p["style"]](s)
+        dict(spindle=spindle_chair, upholstered=padded_chair, shell=shell_chair, tub=tub_chair)[p["style"]](s)
+
+
+def tub_chair(s):
+    """A round seat in a low padded wrap that falls toward the front, on four slim legs."""
+    m = "joinery.white"
+    for a in (-1, 1):
+        for b in (-1, 1):
+            foot, knee = [a * 0.21, 0.09, b * 0.2], [a * 0.18, 0.36, b * 0.17]
+            s.rod(m, foot, knee, 0.011, 0.016)
+            s.rod("metal.brass", [a * 0.216, 0, b * 0.206], foot, 0.009, 0.0115)
+    s.disc("textile.seat", 0, 0.34, 0, 0.255, 0.05, 40)
+    s.ball("textile.light", 0, 0.42, -0.01, 0.255, 0.065, 0.255, 32)
+    # The wrap is one closed skin swept round the back. Angle 0 is the middle of the back (+Z here).
+    reach = 1.95
+    t = np.linspace(-reach, reach, 45)
+    share = np.clip((reach - abs(t)) / (reach - 0.9), 0, 1)
+    rise = 0.13 + 0.25 * share * share * (3 - 2 * share)
+    ribs = 0.006 * abs(np.sin(t * 11))
+    inner, outer, foot = 0.225, 0.288, 0.35
+
+    def ring(r, y):
+        return np.stack([r * np.sin(t), y, r * np.cos(t)], -1)
+
+    wrap = np.stack([ring(outer - 0.03, 0 * t + foot), ring(outer + ribs * 0.3, foot + 0.03 + 0 * t), ring(outer + ribs + 0.008, foot + rise * 0.55),
+                     ring(outer + ribs + 0.012, foot + rise * 0.9), ring(outer - 0.004, foot + rise)])
+    s.patch("textile.seat", wrap, uv=np.stack(np.broadcast_arrays(t[None] * outer, np.linspace(0, 0.4, 5)[:, None]), -1))
+    lining = np.stack([ring(outer - 0.004, foot + rise), ring((inner + outer) / 2, foot + rise + 0.014), ring(inner + 0.006, foot + rise - 0.008),
+                       ring(inner, foot + rise * 0.6), ring(inner, 0 * t + foot + 0.03)])
+    s.patch("textile.light", lining, uv=np.stack(np.broadcast_arrays(t[None] * inner, np.linspace(0, 0.4, 5)[:, None]), -1))
+    for k in (0, -1):
+        rim = np.concatenate([wrap[:, k], lining[1:, k], wrap[:1, k]])
+        out = np.array([np.cos(t[k]), 0, -np.sin(t[k])]) * np.sign(t[k])
+        s.cap("textile.light", rim.mean(0), rim, out, rim[:, :2], k == 0)
 
 
 def spindle_chair(s):
@@ -722,14 +844,14 @@ def rocking_chair(s, p):
     "stool",
     "Seating",
     "fixture",
-    styles=dict(cube={}, round=dict(height=0.46)),
+    styles=dict(cube={}, round=dict(height=0.46), pouf=dict(height=0.46)),
     params=dict(height=num(0.42, 0.25, 0.8)),
-    slots=dict(cover="textile.seat", feet="metal.black"),
-    nominal=lambda p: (0.62, 0.62, 0, 0) if p["style"] == "cube" else (0.34, 0.34, 0, 0),
+    slots=dict(cover="textile.seat", feet="metal.black", pad="textile.light"),
+    nominal=lambda p: {"cube": (0.62, 0.62, 0, 0), "pouf": (0.44, 0.44, 0, 0)}.get(p["style"], (0.34, 0.34, 0, 0)),
     loose=True,
 )
 def stool(s, p):
-    """An upholstered footstool, or a round seat on four bent legs."""
+    """An upholstered footstool, a tapered pouf with a pad on top, or a round seat on four bent legs."""
     h = p["height"]
     s.interaction("sit", (0, h, 0), eye=s.world_point(0, h + 0.7, 0), target=s.world_point(0, h + 0.65, 2))
     if p["style"] == "cube":
@@ -738,6 +860,18 @@ def stool(s, p):
         for a in (-1, 1):
             for b in (-1, 1):
                 s.box("metal.black", a * 0.25, 0.03, b * 0.25, 0.08, 0.06, 0.08, 0.004)
+        return
+    if p["style"] == "pouf":
+        t = np.linspace(0, 2 * pi, 49)
+        round_ = (abs(np.cos(t)) ** 5 + abs(np.sin(t)) ** 5) ** -0.2
+
+        def loop(r, y):
+            return np.stack([r * round_ * np.sin(t), 0 * t + y, r * round_ * np.cos(t)], -1)
+
+        side = [(0.15, 0.002), (0.168, 0.02), (0.186, h * 0.4), (0.203, h * 0.8), (0.204, h - 0.045), (0.192, h - 0.022)]
+        s.patch("textile.seat", np.stack([loop(*k) for k in side]), uv=np.stack(np.broadcast_arrays(t * 0.2, np.array([k[1] for k in side])[:, None]), -1))
+        pad = [(0.192, h - 0.022), (0.18, h - 0.006), (0.11, h), (0.0005, h)]
+        s.patch("textile.light", np.stack([loop(*k) for k in pad]), uv=np.stack([loop(*k)[:, [0, 2]] for k in pad]))
         return
     s.disc("textile.seat", 0, h - 0.025, 0, 0.155, 0.025, 32)
     for a in (-1, 1):
@@ -816,7 +950,7 @@ def dining_set(s, p):
     "dining_table",
     "Tables",
     "fixture",
-    styles=dict(slat_trestle={}, four_leg={}),
+    styles=dict(slat_trestle={}, four_leg={}, slab_frame={}),
     params=dict(
         length=num(1.6, 0.8, 3),
         width=num(0.85, 0.6, 1.3),
@@ -829,10 +963,20 @@ def dining_set(s, p):
     loose=True,
 )
 def dining_table(s, p):
-    """A slab with round corners, on two fans of slats or on four legs. Chairs are placed on their own."""
+    """A slab with round corners, on two fans of slats, on four legs or on stone slabs in metal frames. Chairs are placed on their own."""
     w, d, r = p["length"], p["width"], p["corner"]
     m = "metal.brass"
     s.prism("stone.counter", 0, 0.7485, 0, w, 0.025, d, (r, r, r, r))
+    if p["style"] == "slab_frame":
+        for e in (-1, 1):
+            x, deep = e * w * 0.31, d * 0.62
+            s.box("stone.counter", x, 0.37, 0, 0.04, 0.72, deep * 0.6, 0.004)
+            for b in (-1, 1):
+                s.box(m, x, 0.368, b * deep / 2, 0.045, 0.735, 0.022, 0.003)
+            for y in (0.011, 0.725):
+                s.box(m, x, y, 0, 0.045, 0.022, deep, 0.003)
+        s.box(m, 0, 0.725, 0, w * 0.6, 0.02, 0.04, 0.003)
+        return
     if p["style"] == "four_leg":
         for a in (-1, 1):
             for b in (-1, 1):
@@ -850,22 +994,38 @@ def dining_table(s, p):
                 s.beam(m, [along(t, 0.02), along(t, 0.715)], 0.034 if t == 1 else 0.012, 0.034 if t == 1 else 0.02, (1, 0, 0), k=6)
 
 
+# Heights of the low tables that differ from the common one.
+LOW = {"oval_glass": 0.42, "drum": 0.37}
+
+
 @archetype(
     "coffee_table",
     "Tables",
     "fixture",
-    styles=dict(box_hairpin={}, slab={}, nest_round={}),
+    styles=dict(box_hairpin={}, slab={}, nest_round={}, oval_glass={}, drum={}),
     slots=dict(
-        body="joinery.deep", top="joinery.dark", metal="metal.black"
+        body="joinery.deep", top="joinery.dark", metal="metal.black", glass="glass"
     ),
-    nominal=lambda p: (0.72, 0.86, 0, 0) if p["style"] == "nest_round" else (1.22, 0.62, 0, 0),
-    supports=lambda p: {"top": (0, 0.52, -0.07) if p["style"] == "nest_round" else (0, 0.486, 0)},
-    landing=lambda p: (0.52,) if p["style"] == "nest_round" else (0.486,),
+    nominal=lambda p: {"nest_round": (0.72, 0.86, 0, 0), "oval_glass": (1.2, 0.66, 0, 0), "drum": (0.6, 0.6, 0, 0)}.get(p["style"], (1.22, 0.62, 0, 0)),
+    supports=lambda p: {"top": (0, 0.52, -0.07) if p["style"] == "nest_round" else (0, LOW.get(p["style"], 0.486), 0)},
+    landing=lambda p: (0.52,) if p["style"] == "nest_round" else (LOW.get(p["style"], 0.486),),
     loose=True,
 )
 def coffee_table(s, p):
-    """Low table: a drawer box on hairpin legs, a slab on two trestles, or two round nesting tables."""
+    """Low table: a drawer box on hairpin legs, a slab on two trestles, two round nesting tables, an oval glass on a bent panel, or a drum."""
     s_ = s.box
+    if p["style"] == "drum":
+        s.disc("joinery.deep", 0, 0.012, 0, 0.27, 0.33, 48)
+        s.disc("joinery.dark", 0, 0.342, 0, 0.3, 0.028, 56)
+        s.disc("metal.black", 0, 0, 0, 0.25, 0.013, 40)
+        return
+    if p["style"] == "oval_glass":
+        s.disc("glass", 0, 0.408, 0, 0.6, 0.012, 64, 0.55)
+        # An upright panel bent like an S carries the glass from end to end.
+        x = np.linspace(-0.42, 0.42, 29)
+        s.beam("joinery.deep", np.stack([x, 0 * x + 0.205, 0.17 * np.sin(x * 5.2)], -1), 0.03, 0.405, k=6)
+        s.disc("metal.black", 0, 0.402, 0, 0.03, 0.006, 16)
+        return
     if p["style"] == "nest_round":
         # The drum slides half under the tall table, toward the front.
         s.disc("joinery.dark", 0, 0.495, -0.07, 0.36, 0.025, 56)

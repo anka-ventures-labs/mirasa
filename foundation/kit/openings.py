@@ -58,6 +58,7 @@ def head(s, p):
         ),
         film=num(0, 0, 3, "Glazed only: height of a frosted film from the foot."),
         lines=flag(True, "Two fine lines across a flush leaf."),
+        side_leaf=num(0, 0, 0.7, "Width of a narrow fixed leaf with one tall pane, at the end away from the hinge. 0 for none."),
     ),
     slots=dict(
         film="sheer",
@@ -68,12 +69,37 @@ def head(s, p):
         smart_plate="panel.black",
         lever="metal.chrome",
         wall="wall.paint",
+        side_glass="glass",
     ),
     handed=dict(hinge=lambda p: p["hinge"]),
 )
 def door(s, p):
     """Swing door with frame, leaf, lever and a leaf collider that follows it."""
     head(s, p)
+    if p["side_leaf"]:
+        # The moving leaf keeps its own frame in the rest of the opening.
+        side, narrow = p["hinge"], min(p["side_leaf"], p["width"] - 0.6)
+        with s.frame(-side * (p["width"] - narrow) / 2, 0, 0):
+            side_panel(s, p, narrow)
+        with s.frame(side * narrow / 2, 0, 0):
+            swing_leaf(s, dict(p, width=p["width"] - narrow))
+        return
+    swing_leaf(s, p)
+
+
+def side_panel(s, p, w):
+    """The fixed half of an uneven double door: a frame round one tall pane."""
+    top, dark = p["height"], "joinery.dark"
+    for e in (-1, 1):
+        s.box(dark, e * (w / 2 - 0.045), top / 2, 0, 0.09, top, 0.05, 0.004)
+    for y, h in ((0.09, 0.18), (top - 0.06, 0.12)):
+        s.box(dark, 0, y, 0, w - 0.18, h, 0.05, 0.004)
+    s.box("glass", 0, (top + 0.06) / 2, 0, w - 0.18, top - 0.3, 0.012)
+    s.solid(0, 0, w, 0.06, "jamb")
+
+
+def swing_leaf(s, p):
+    """The frame, the leaf and its collider."""
     w, top, entry = p["width"], p["height"], p["entry"]
     glazed = p["style"] == "glazed"
     material = "metal.black" if glazed else "joinery.dark"
@@ -175,7 +201,7 @@ def frame_bars(s, p, h):
     "slider",
     "Openings",
     "opening",
-    styles=dict(balcony_2panel={}),
+    styles=dict(balcony_2panel={}, balcony_4panel={}),
     params=dict(
         height=num(2.42, 1.9, 3.2),
         active=dict(enum=END, default=1, description="End left open when parked."),
@@ -184,10 +210,12 @@ def frame_bars(s, p, h):
     handed=dict(active=lambda p: p["active"]),
 )
 def slider(s, p):
-    """Two-panel balcony door. The moving panel rests behind the fixed one."""
+    """Balcony door of two or four panels. The moving panel rests behind a fixed one."""
     head(s, p)
     w, top = p["width"], p["height"]
     frame_bars(s, p, 0)
+    if p["style"] == "balcony_4panel":
+        return four_panels(s, p)
     with s.frame(scale=(p["active"], 1, 1)):
         shift = w * 0.5 - 0.08
         slide = s.interaction(
@@ -230,6 +258,32 @@ def slider(s, p):
         s.solid(-w * 0.25, 0, w / 2 + 0.15, 0.12, "fixed glass")
 
 
+def four_panels(s, p):
+    """Three fixed quarters. The one beside the middle, on the active side, slides over its neighbour."""
+    w, top = p["width"] / 4, p["height"]
+
+    def pane(x, z, pull=0):
+        with s.frame(x, top / 2, z):
+            s.box("glass", 0, 0, 0, w, top - 0.06, 0.007)
+            for e in (-1, 1):
+                s.box("metal.black", e * (w / 2 - 0.03), 0, 0, 0.056, top - 0.03, 0.041, 0.005)
+            if pull:
+                s.box("metal.black", w / 2 - 0.06, -0.12, 0.045, 0.02, 0.24, 0.028, 0.008)
+
+    with s.frame(scale=(p["active"], 1, 1)):
+        for i in (-1.5, -0.5, 1.5):
+            pane(i * w, -0.03)
+        slide = s.interaction(
+            "slider", (0.08, 1.2, 0),
+            delta=(np.array(s.world_point(w - 0.08, 0, 0)) - s.world_point(0, 0, 0)).tolist(),
+            width=w,
+        )
+        with s.frame(name=slide):
+            pane(-0.5 * w + 0.08, 0.03, 1)
+        s.solid(-w, 0, 2 * w + 0.12, 0.12, "fixed glass")
+        s.solid(1.5 * w, 0, w, 0.12, "fixed glass")
+
+
 @archetype(
     "window",
     "Openings",
@@ -243,6 +297,7 @@ def slider(s, p):
         split=num(0.38, 0.15, 0.6, "sash_over_fixed: width of the column with the sash."),
         transom=num(0.5, 0.25, 0.8, "sash_over_fixed: height of the bar under the sash, as a share."),
         wires=flag(False, "sash_over_fixed: thin safety wires behind the sash."),
+        frosted=flag(False, "A translucent film over the glass, as in a bathroom."),
     ),
     slots=dict(frame="metal.black", pelmet="joinery.trim", wall="wall.paint"),
     handed=dict(active=lambda p: 0 if p["style"] == "fixed" else p["active"]),
@@ -255,6 +310,8 @@ def window(s, p):
         s.box("wall.paint", 0, h / 2, 0, w, h, 0.19)
     frame_bars(s, p, h)
     middle = (top + h) / 2
+    if p["frosted"]:
+        s.box("sheer", 0, middle, -p["inward"] * 0.012, w - 0.06, top - 0.01 - h, 0.004)
     if p["style"] == "fixed":
         s.box("glass", 0, middle, 0, w - 0.06, top - 0.01 - h, 0.009)
     elif p["style"] == "sash_over_fixed":
@@ -367,6 +424,7 @@ def louver(s, p):
     "balcony_rail",
     "Openings",
     "opening",
+    styles=dict(bars={}, glass={}),
     params=dict(
         height=num(1.27, 0.9, 1.6), baluster_pitch=num(0.11, 0.06, 0.12),
         handrail=num(0.032, 0.02, 0.08, "Height of the handrail's profile, as seen from the room."),
@@ -375,10 +433,10 @@ def louver(s, p):
         foot_gap=num(0, 0, 0.2, "Height of an open band over the kerb, closed by a bottom bar."),
         wires=num(0, 0, 0.2, "Distance between thin safety wires from the rail to the ceiling. 0 for none."),
     ),
-    slots=dict(kerb="tile.floor", rail="metal.black", wires="metal.steel"),
+    slots=dict(kerb="tile.floor", rail="metal.black", wires="metal.steel", pane="glass"),
 )
 def balcony_rail(s, p):
-    """Kerb, balusters and handrail. The visitor may lean out over it."""
+    """Kerb, balusters or glass, and a handrail. The visitor may lean out over it."""
     w, top, thick, kerb = p["width"], p["height"], p["baluster"], 0.169
     s.box("tile.floor", 0, 0.074, 0, w, 0.19, 0.10)
     s.box("metal.black", 0, top, 0, w, p["handrail"], 0.057, p["handrail"] * 0.25)
@@ -389,6 +447,14 @@ def balcony_rail(s, p):
             s.box("metal.black", 0, y, 0, w, 0.018, 0.04, 0.004)
     foot -= 0 if p["foot_gap"] else 0.05
     count = round(w / p["baluster_pitch"]) + 1
+    if p["style"] == "glass":
+        # Clear panes of about a metre between slim posts.
+        count = 0
+        n = max(1, round(w / 1.05))
+        for i, a in enumerate(np.linspace(-w / 2 + 0.02, w / 2 - 0.02, n + 1)):
+            s.box("metal.black", a, (top + kerb) / 2 - 0.02, 0, 0.032, top - kerb + 0.02, 0.045, 0.004)
+            if i:
+                s.box("glass", a - (w - 0.04) / n / 2, (head + foot) / 2 + 0.02, 0, (w - 0.04) / n - 0.06, head - foot - 0.1, 0.012)
     for i, a in enumerate(np.linspace(-w / 2, w / 2, count)):
         s.box("metal.black", a, (head + foot) / 2, 0, thick, head - foot, 0.023)
         # A few of them are posts and cross the open bands.
@@ -413,13 +479,24 @@ def balcony_rail(s, p):
     )
 
 
-@archetype("arch", "Openings", "opening", slots=dict(wall="wall.paint"),
+@archetype("arch", "Openings", "opening", slots=dict(wall="wall.paint", casing="timber.frame"),
            params=dict(height=num(6, 1.9, 6, "Clear height. Full height by default."),
+                       casing=num(0, 0, 0.2, "Width of a flat casing round the passage, as for a pocket door. 0 for none."),
                        passage=flag(True, "False where a counter or a sofa stands across it: seen through, not walked.")))
 def arch(s, p):
     """An open passage, full height unless a head is given."""
     if p["height"] < p["ceiling"]:
         head(s, p)
+    if p["casing"]:
+        w, top, b = p["width"], min(p["height"], p["ceiling"]), p["casing"]
+        deep = p["wall"] + 0.04
+        for e in (-1, 1):
+            s.box("timber.frame", e * (w / 2 - 0.009), top / 2, 0, 0.018, top, deep, 0.002)
+            for f in (-1, 1):
+                s.box("timber.frame", e * (w / 2 + b / 2 - 0.018), (top + b) / 2, f * (deep / 2 - 0.006), b, top + b, 0.014, 0.002)
+        s.box("timber.frame", 0, top - 0.009, 0, w - 0.036, 0.018, deep, 0.002)
+        for f in (-1, 1):
+            s.box("timber.frame", 0, top + b / 2 - 0.009, f * (deep / 2 - 0.006), w - 0.036, b + 0.018, 0.014, 0.002)
 
 
 @archetype(

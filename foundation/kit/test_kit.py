@@ -365,8 +365,123 @@ class Kit(unittest.TestCase):
                                for _, m, q, _ in s.walk() if q.owner == "it" and m == "joinery.light")
         self.assertGreater(boards["open"], boards["cupboard"])
 
+    def heights(self, s, *owners):
+        found = np.concatenate([q[0] for _, _, q, _ in s.walk() if q.owner in owners])
+        return float(found[:, 1].min()), float(found[:, 1].max())
+
+    def test_a_soffit_lowers_what_hangs_from_it(self):
+        """Lamps, tall joinery and the crown moulding follow the lower part of a ceiling."""
+        unit = smoke()
+        room = unit["rooms"][0]
+        rect = room.get("rects", [room])[0]
+        low, high = rect["min"], rect["max"]
+        middle = (low[0] + high[0]) / 2
+        room["soffits"] = [dict(min=low, max=[middle, high[1]], height=2.4)]
+        unit["shell"]["cornice"] = dict(height=0.1)
+        z = (low[1] + high[1]) / 2
+        room["lighting"] = dict(downlights=[[low[0] + 0.5, z], [high[0] - 0.5, z]])
+        lamp = dict(type="ac_cassette", room=room["id"], yaw_deg=0, size=[0.6, 0.2])
+        panel = dict(type="wall_panel", room=room["id"], yaw_deg=0, size=[0.4, 0.03])
+        unit.update(openings=[], props=[], fixtures=[
+            dict(lamp, id="under", pos=[low[0] + 0.8, z]), dict(lamp, id="beside", pos=[high[0] - 0.8, z]),
+            dict(panel, id="short", pos=[low[0] + 0.8, z]), dict(panel, id="tall", pos=[high[0] - 0.8, z])])
+        blueprint.references(unit, set(colours.merge(None)[0]["roles"]))
+        s, _, _ = compiler.draw(unit, None)
+        h = unit["shell"]["ceiling_height"]
+        spots = sorted(round(v[1], 2) for v in s.spec["spots"] if low[1] <= v[2] <= high[1] and low[0] <= v[0] <= high[0])
+        self.assertEqual(spots, [2.34, round(h - 0.056, 2)])
+        self.assertLess(self.heights(s, "under")[1], 2.41)
+        self.assertGreater(self.heights(s, "beside")[1], h - 0.05)
+        self.assertAlmostEqual(self.heights(s, "short")[1] / self.heights(s, "tall")[1], 2.4 / h, 2)
+        crowns = {round(float(q[0][:, 1].max()), 2) for _, m, q, _ in s.walk() if m == "joinery.white" and not q.owner
+                  and abs(np.ptp(q[0][:, 1]) - 0.016) < 1e-3}
+        self.assertLessEqual({2.4, round(h, 2)}, crowns | {round(c + 0.084, 2) for c in crowns})
+
+    def test_a_curtain_hangs_from_the_box_over_its_window(self):
+        unit = smoke()
+        pane = next(o for o in unit["openings"] if o["kind"] == "window")
+        pane["curtain"] = dict(style="pleat_sheer")
+        room = named(unit["rooms"], pane["from_room"])
+        rect = room.get("rects", [room])[0]
+        for height in (None, 2.55):
+            if height:
+                room["soffits"] = [dict(min=rect["min"], max=rect["max"], height=height)]
+            s, _, _ = compiler.draw(unit, None)
+            self.assertEqual({c["height"] for c in s.spec["curtains"]}, {height or unit["shell"]["ceiling_height"]})
+
+    def test_soffits_are_checked(self):
+        for wrong, text in ((dict(min=[0, 0], max=[1, 1], height=2.3), "outside its room"),
+                            (dict(min=[1, 1], max=[0, 0], height=2.3), "from min to max"),
+                            (dict(min=[0, 0], max=[1, 1], height=5), "below the ceiling")):
+            unit = smoke()
+            unit["rooms"][0]["soffits"] = [wrong]
+            with self.subTest(text), self.assertRaisesRegex(blueprint.UnitError, text):
+                blueprint.validate(unit)
+
+    def test_wash_counter_keeps_its_bowls_open(self):
+        for basins in (1, 2):
+            s = self.draw_one(type="wash_counter", params=dict(basins=basins, width=1.4))
+            bowls = [r for r in s.receptacles if r["label"] == "basin"]
+            self.assertEqual(len(bowls), basins)
+            for bowl in bowls:
+                x, y, z = bowl["mouth"]
+                over = [m for _, m, q, _ in s.walk() if q.owner == "it" and m == "stone.counter"
+                        and q[0][:, 0].min() < x < q[0][:, 0].max() and q[0][:, 2].min() < z < q[0][:, 2].max()
+                        and q[0][:, 1].max() > y - 0.02 and q[0][:, 1].min() < 0.86]
+                self.assertEqual(over, [])
+
+    def test_a_side_leaf_stands_away_from_the_hinge(self):
+        unit = smoke()
+        leaf = next(o for o in unit["openings"] if o["kind"] == "door")
+        leaf.update(width=1.3, side_leaf=0.35)
+        unit["openings"] = [leaf]
+        for hinge in (-1, 1):
+            leaf["hinge"] = hinge
+            s, _, _ = compiler.draw(unit, None)
+            axis = 2 if leaf["wall_axis"] == "x" else 0
+            pane = np.concatenate([q[0] for _, m, q, _ in s.walk() if q.owner == leaf["id"] and m == "glass"])
+            door = next(i for i in s.spec["interactions"] if i["kind"] == "door")
+            self.assertLess(hinge * (pane[:, axis].mean() - leaf["center"]), -0.3)
+            self.assertAlmostEqual(abs(door["pivot"][axis] - leaf["center"]), 0.65 - 0.03, 1)
+
+    def test_a_four_panel_door_opens_one_quarter(self):
+        unit, _, _ = blueprint.load(UNITS[0])
+        pane = next(o for o in unit["openings"] if o.get("to_room", "exterior") == "exterior" and o["kind"] != "door")
+        door = {k: pane[k] for k in ("wall_axis", "wall_coord", "center", "width", "from_room")}
+        for active in (-1, 1):
+            door.update(id="wide", kind="slider", style="balcony_4panel", active=active)
+            unit["openings"] = [door]
+            s, _, _ = compiler.draw(unit, None)
+            item = next(i for i in s.spec["interactions"] if i["kind"] == "slider")
+            axis = 2 if door["wall_axis"] == "x" else 0
+            self.assertAlmostEqual(item["delta"][axis] * active, door["width"] / 4 - 0.08, 3)
+            fixed = [c for c in s.spec["colliders"] if c["kind"] == "fixed glass"]
+            gap = door["center"] + active * door["width"] / 8
+            self.assertTrue(all(abs(c["at"][axis] - gap) > c["size"][axis] / 2 + door["width"] / 8 - 0.07 for c in fixed))
+
+    def test_a_dryer_stands_on_its_washer(self):
+        self.assertAlmostEqual(self.heights(self.draw_one(type="washer", params=dict(bottom=0.88)), "it")[0], 0.88, 2)
+
+    def test_new_shapes_have_no_faces_turned_inside_out(self):
+        """The smooth normals of a swept skin agree with the winding of its triangles."""
+        for fixed in (dict(type="chair", style="tub"), dict(type="chandelier"), dict(type="bar_pendant", style="globes"),
+                      dict(type="bathtub"), dict(type="wash_counter"), dict(type="wall_panel", style="ribbed"),
+                      dict(type="toilet", style="wall_hung", params=dict(lid="open")), dict(type="coffee_table", style="oval_glass")):
+            s = self.draw_one(**fixed)
+            for _, m, q, _ in s.walk():
+                if q.owner != "it":
+                    continue
+                f = np.asarray(q[3]).reshape(-1, 3)
+                t, n = np.asarray(q[0], "f8")[f], np.asarray(q[1], "f8")[f].mean(1)
+                face = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+                size = np.linalg.norm(face, axis=1)
+                keep = size > 1e-9
+                with self.subTest(fixed["type"], role=m):
+                    self.assertGreater((face[keep] * n[keep]).sum(1).min() / size[keep].max(), -0.05)
+
     def test_no_archetype_draws_empty_triangles(self):
-        for id in ("low_cabinet", "peninsula", "cupboard_wall", "dining_table", "console", "wall_panel"):
+        for id in ("low_cabinet", "peninsula", "cupboard_wall", "dining_table", "console", "wall_panel", "wall_moulding",
+                   "half_wall", "storage_rack", "air_grille", "wall_mirror"):
             for style in (ARCHETYPES[id].styles or [None]):
                 s = self.draw_one(type=id, **({"style": style} if style else {}))
                 for _, _, q, _ in s.walk():
@@ -382,6 +497,32 @@ class Kit(unittest.TestCase):
         ring = np.abs(at[:, 1] - np.median(at[:, 1])) < 0.02
         middle = at[ring].mean(0)
         self.assertGreater(((at[ring] - middle)[:, [0, 2]] * out[ring][:, [0, 2]]).sum(1).mean(), 0)
+
+    def test_a_cover_hangs_over_the_bed_and_shows_its_outside(self):
+        bare = self.draw_one(type="bed", style="thin_frame")
+        low = lambda s: min(q[0][:, 1].min() for _, m, q, _ in s.walk() if m == "textile.throw")  # noqa: E731
+        self.assertFalse(any(m == "textile.throw" for _, m, _, _ in bare.walk()))
+        for hang in (0.15, 0.3):
+            s = self.draw_one(type="bed", style="thin_frame", params=dict(duvet=hang))
+            cover = [q for _, m, q, _ in s.walk() if m == "textile.throw"]
+            up = np.concatenate([np.asarray(q[1])[:, 1] for q in cover])
+            self.assertGreater(np.median(up), 0.8)
+            self.assertLess(low(s), 0.5 - hang * 0.8)
+            self.assertGreater(low(s), 0.02)
+
+    def test_wall_tile_goes_on_over_and_under_a_window(self):
+        unit = smoke()
+        window = next(o for o in unit["openings"] if o["kind"] == "window")
+        named(unit["rooms"], window["from_room"]).setdefault("finishes", {})["walls"] = "tile.warm"
+        s, _, _ = compiler.draw(unit, None)
+        a, b = window["center"] - window["width"] / 2, window["center"] + window["width"] / 2
+        spans = []
+        for _, m, q, _ in s.walk():
+            at = np.asarray(q[0])
+            if m == "tile.warm" and abs(at[:, 2] - window["wall_coord"]).max() < 0.2 and at[:, 0].min() > a - 0.01 and at[:, 0].max() < b + 0.01:
+                spans.append((round(float(at[:, 1].min()), 2), round(float(at[:, 1].max()), 2)))
+        self.assertIn((0.0, window["sill"]), spans)
+        self.assertTrue(any(low > 1.5 for low, _ in spans), spans)
 
     def test_a_ceiling_may_differ_from_the_walls(self):
         unit = smoke()

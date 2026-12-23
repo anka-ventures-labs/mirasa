@@ -5,7 +5,7 @@ from math import pi
 
 import numpy as np
 
-from .registry import archetype, get, num
+from .registry import archetype, get, num, whole
 
 WALL = 0.12
 
@@ -51,6 +51,47 @@ def slab(s, p):
 def ceiling(s, p):
     """Flat soffit slab at the unit's ceiling height."""
     s.box("wall.paint", p["x"], p["y"] + 0.09, p["z"], p["width"], 0.18, p["depth"])
+
+
+@archetype(
+    "soffit",
+    "Shell",
+    "shell",
+    params=dict(width=num(3, 0.05, 40), depth=num(3, 0.05, 40)),
+    slots=dict(body="wall.paint"),
+)
+def soffit(s, p):
+    """A lower ceiling over part of a room, with the faces it shows beside a higher one."""
+    s.box("wall.paint", p["x"], (p["height"] + p["y"]) / 2, p["z"], p["width"], p["y"] - p["height"], p["depth"])
+
+
+@archetype(
+    "cornice",
+    "Shell",
+    "shell",
+    params=dict(height=num(0.09, 0.03, 0.3), depth=num(0.08, 0.02, 0.3)),
+    slots=dict(body="joinery.white"),
+)
+def cornice(s, p):
+    """Crown moulding: a hollow curve between two small steps under the ceiling."""
+    w, h, d, top, e = p["width"], p["height"], p["depth"], p["y"], p["side"]
+    a = np.linspace(0, pi / 2, 7)
+    lip = 0.16
+    # From the wall outward: foot, lower step, curve, upper step. Each run is smooth in itself.
+    curve = [(d * (lip + (1 - 2 * lip) * (1 - np.cos(t))), -h * (1 - lip) + h * (1 - 2 * lip) * np.sin(t)) for t in a]
+    runs = [
+        [(0, -h), (d * lip, -h)],
+        [(d * lip, -h), (d * lip, -h * (1 - lip))],
+        curve,
+        [(d * (1 - lip), -h * lip), (d, -h * lip)],
+        [(d, -h * lip), (d, 0)],
+    ]
+    for run in runs:
+        z, y = np.array(run).T
+        sheet = np.stack([np.stack([0 * z + x, top + y, p["z"] + e * z], -1) for x in (-e * w / 2, e * w / 2)], 1)
+        far = np.r_[0, np.cumsum(np.hypot(np.diff(z), np.diff(y)))]
+        uv = np.stack([np.stack([0 * far + v, far], -1) for v in (0, w)], 1)
+        s.patch("joinery.white", sheet, uv=uv)
 
 
 @archetype(
@@ -230,7 +271,89 @@ def pendant(s, p):
     s.spec["spots"].append(s.world_point(0, -drop + 0.02, 0))
 
 
+@archetype(
+    "bar_pendant",
+    "Lighting",
+    "fixture",
+    styles=dict(line={}, globes=dict(globes=8)),
+    params=dict(
+        length=num(1.2, 0.4, 3),
+        drop=num(0.9, 0.2, 2.2, "Ceiling to the lower edge."),
+        globes=whole(0, 0, 14, "Glass globes along the bar, alternately above and below it. 0 for a lit bar."),
+        globe=num(0.15, 0.06, 0.3, "Diameter of a globe."),
+    ),
+    nominal=lambda p: (p["length"], max(0.06, p["globe"] if p["globes"] else 0), 0, 0),
+    slots=dict(bar="metal.black", cord="metal.graphite", shade="glass", lamp="light"),
+    ceiling=True,
+    collides=False,
+)
+def bar_pendant(s, p):
+    """A long bar on two cords, lit along its lower edge or set with glass globes."""
+    w, r = p["length"], p["globe"] / 2
+    y = -p["drop"] + (r * 1.6 if p["globes"] else 0.03)
+    s.box("metal.black", 0, -0.0125, 0, min(0.6, w * 0.5), 0.025, 0.06, 0.004)
+    for e in (-1, 1):
+        s.rod("metal.graphite", [e * w * 0.36, y, 0], [e * min(0.27, w * 0.22), -0.02, 0], 0.0025, k=6)
+    if not p["globes"]:
+        s.box("metal.black", 0, y, 0, w, 0.06, 0.035, 0.003)
+        s.box("light", 0, y - 0.031, 0, w - 0.03, 0.006, 0.022)
+        s.glow((-w / 2, y - 0.04, 0), (w / 2, y - 0.04, 0), 2.2, 0.25)
+        return
+    s.rod("metal.black", [-w / 2, y, 0], [w / 2, y, 0], 0.012)
+    n = p["globes"]
+    for i in range(n):
+        x, up = ((i + 0.5) / n - 0.5) * w, 1 if i % 2 else -1
+        s.disc("metal.black", x, y + up * 0.022 - 0.016, 0, 0.024, 0.032, 16)
+        s.ball("glass", x, y + up * (0.03 + r), 0, r, r, r, 18)
+        s.ball("light", x, y + up * (0.03 + r * 0.8), 0, r * 0.3, r * 0.4, r * 0.3, 10)
+    s.spec["spots"].append(s.world_point(0, -p["drop"] + 0.02, 0))
+
+
+@archetype(
+    "chandelier",
+    "Lighting",
+    "fixture",
+    params=dict(
+        drop=num(0.9, 0.3, 2.2, "Ceiling to the lowest tier."),
+        diameter=num(0.7, 0.3, 1.2, "Of the widest tier."),
+        tiers=whole(3, 1, 4),
+        height=num(0.5, 0.15, 1.2, "Of all tiers together."),
+    ),
+    nominal=lambda p: (p["diameter"], p["diameter"], 0, 0),
+    slots=dict(metal="metal.brass", drops="glass", lamp="light"),
+    ceiling=True,
+    collides=False,
+)
+def chandelier(s, p):
+    """Tiers of hanging glass bars on metal rings, wide above and narrow below, lit from inside."""
+    n, drop = p["tiers"], p["drop"]
+    high = p["height"] / n
+    s.disc("metal.brass", 0, -0.03, 0, 0.09, 0.03, 32)
+    top = -drop + p["height"]
+    s.rod("metal.brass", [0, top - 0.02, 0], [0, -0.02, 0], 0.008)
+    for i in range(n):
+        r = p["diameter"] / 2 * (1 - 0.62 * i / max(1, n))
+        y = top - i * high
+        for at, thick in ((y, 0.009), (y - 0.03, 0.005)):
+            s.ring("metal.brass", 0, at, 0, r, thick, k=48)
+        for a in np.arange(3) * 2 * pi / 3:
+            s.rod("metal.brass", [0, y, 0], [r * np.cos(a), y, r * np.sin(a)], 0.005, k=6)
+        count = max(12, round(2 * pi * r / 0.042))
+        for k in range(count):
+            a = 2 * pi * k / count
+            with s.frame(r * np.sin(a), y - 0.03 - high * 0.42, r * np.cos(a), a):
+                s.box("glass", 0, 0, 0, 0.026, high * 0.84, 0.01)
+        s.disc("light", 0, y - high * 0.6, 0, r * 0.34, high * 0.36, 24)
+    s.spec["spots"].append(s.world_point(0, -drop - 0.02, 0))
+
+
 # ---------- assembly ----------
+
+
+def headroom(rect, x, z, height):
+    """The ceiling height over one point of a room, under whatever part of it hangs lower."""
+    return min([height, *(q["height"] for q in rect["soffits"]
+                          if q["min"][0] <= x <= q["max"][0] and q["min"][1] <= z <= q["max"][1])])
 
 
 def lamps(rect, setting):
@@ -272,13 +395,22 @@ def room_slab(s, r, h, hang):
         )
     with s.owned(None, {"wall.paint": r["ceiling"]}):
         ceiling(s, dict(x=x, y=h, z=z, width=w, depth=length))
+    for q in r["soffits"]:
+        # Only the part over this rectangle, so an L-shaped room may name one long soffit.
+        lo = [max(q["min"][i], r["min"][i]) for i in (0, 1)]
+        hi = [min(q["max"][i], r["max"][i]) for i in (0, 1)]
+        if hi[0] - lo[0] < 1e-6 or hi[1] - lo[1] < 1e-6:
+            continue
+        with s.owned(None, {"wall.paint": q.get("finish", r["ceiling"])}):
+            soffit(s, dict(x=(lo[0] + hi[0]) / 2, z=(lo[1] + hi[1]) / 2, y=h, height=q["height"],
+                           width=hi[0] - lo[0], depth=hi[1] - lo[1]))
     if not r["indoors"]:
         hang(r)
         return
     s.spec["probes"].append(dict(pos=[x, h / 2, z], size=[w, h - y + 0.08, length]))
     fitting = get("downlight").fill()
     for at in lamps(r, r["downlights"]):
-        downlight(s, dict(fitting, x=at[0], y=h, z=at[1]))
+        downlight(s, dict(fitting, x=at[0], y=headroom(r, *at, h), z=at[1]))
     hang(r)
 
 
@@ -346,7 +478,10 @@ def boundaries(s, rects, openings, height, shell):
                     size = dict(
                         width=b - a, y=(height + bottom) / 2, height=height - bottom
                     )
-                    wall(s, dict(size, thickness=thick))
+                    # Where both sides wear the same paper, so does the end of the wall.
+                    worn = {r["wall_tile"] or r["walls"] for _, r in faces}
+                    with s.owned(None, {"wall.paint": worn.pop()} if len(worn) == 1 else {}):
+                        wall(s, dict(size, thickness=thick))
                     for side, r in faces:
                         sign = side if i else -side
                         face = sign * (thick / 2 + 0.005)
@@ -368,3 +503,40 @@ def boundaries(s, rects, openings, height, shell):
                                         depth=0.015,
                                     ),
                                 )
+
+
+def crown(s, rects, openings, height, shell):
+    """Crown moulding along every painted wall of an indoor room, under its own ceiling height."""
+    trim = shell["cornice"]
+    if not trim or not trim["height"]:
+        return
+    half = shell["wall_thickness"] / 2
+    q = dict(height=trim["height"], depth=trim["depth"])
+    for axis, i in (("x", 0), ("z", 1)):
+        for r in rects:
+            if not r["indoors"] or not r["cornice"]:
+                continue
+            for side, key in ((1, "min"), (-1, "max")):
+                coord = r[key][i]
+                low, high = r["min"][1 - i], r["max"][1 - i]
+                # A piece of the same room on the other side, or a passage up to the ceiling, has no wall.
+                gaps = [
+                    (o["min"][1 - i], o["max"][1 - i]) for o in rects
+                    if o["id"] == r["id"] and o is not r and o["max" if side > 0 else "min"][i] == coord
+                ] + [
+                    (op["center"] - op["width"] / 2, op["center"] + op["width"] / 2) for op in openings
+                    if op["wall_axis"] == axis and op["wall_coord"] == coord and op["kind"] == "arch"
+                    and op.get("height", 6) >= height - trim["height"]
+                ]
+                cuts = {low, high, *(v for gap in gaps for v in gap)}
+                cuts |= {q_[end][1 - i] for q_ in r["soffits"] for end in ("min", "max")}
+                cuts = sorted(v for v in cuts if low <= v <= high)
+                for a, b in zip(cuts, cuts[1:]):
+                    mid = (a + b) / 2
+                    if b - a < 0.02 or any(lo < mid < hi for lo, hi in gaps):
+                        continue
+                    x, z = (coord, mid) if i == 0 else (mid, coord)
+                    inside = (x + side * 0.01, z) if i == 0 else (x, z + side * 0.01)
+                    sign = side if i else -side
+                    with s.frame(x, 0, z, -pi / 2 if i == 0 else 0), s.owned(None, {"joinery.white": trim["finish"]}):
+                        cornice(s, dict(q, width=b - a, y=headroom(r, *inside, height), z=sign * (half + 0.004), side=sign))

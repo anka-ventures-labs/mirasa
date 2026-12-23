@@ -4,6 +4,7 @@ from math import cos, pi, sin
 
 import numpy as np
 
+from .bath import looking_glass
 from .furniture import bent
 from .props import VASES, V, wall
 from .registry import archetype, flag, num, pick, whole
@@ -36,6 +37,58 @@ def picture(s, p):
         # One whole tile of the map, however large the picture is.
         s.patch("accent.art", np.stack([x, y, 0 * x + 0.0275], -1),
                 uv=np.stack(np.meshgrid([0.0, 1.0], [1.0, 0.0]), -1) * s.materials[s.resolve("accent.art")][4])
+
+
+@archetype(
+    "wall_mirror",
+    "Decor",
+    "fixture",
+    styles=dict(plain={}, framed=dict(frame=0.02)),
+    params=dict(
+        width=num(0.6, 0.15, 3),
+        height=num(1.6, 0.2, 2.8),
+        bottom=num(0.4, 0, 2.2, "Lower edge above the floor."),
+        frame=num(0, 0, 0.08, "Width of the frame on the face."),
+    ),
+    slots=dict(frame="metal.brass"),
+    nominal=lambda p: (p["width"], 0.03, 0, 0.015),
+    collides=False,
+)
+def wall_mirror(s, p):
+    """A looking glass on a wall, plain or framed."""
+    w, h, f, y = p["width"], p["height"], p["frame"], p["bottom"]
+    s.box("mirror", 0, y + h / 2, 0.01, w - 2 * f, h - 2 * f, 0.02, 0.001)
+    if f:
+        for e in (-1, 1):
+            s.box("metal.brass", e * (w - f) / 2, y + h / 2, 0.0125, f, h, 0.025, 0.002)
+            s.box("metal.brass", 0, y + h / 2 + e * (h - f) / 2, 0.0125, w - 2 * f, f, 0.025, 0.002)
+    looking_glass(s, 0, y + h / 2, 0.024, w - 2 * f - 0.004, h - 2 * f - 0.004)
+
+
+@archetype(
+    "air_grille",
+    "Decor",
+    "fixture",
+    params=dict(
+        width=num(1.2, 0.2, 4),
+        height=num(0.14, 0.05, 0.6),
+        bottom=num(2.5, 0.05, 3.6, "Lower edge above the floor."),
+        blades=whole(4, 1, 12),
+    ),
+    slots=dict(frame="joinery.white", blades="metal.graphite"),
+    nominal=lambda p: (p["width"], 0.03, 0, 0.015),
+    collides=False,
+)
+def air_grille(s, p):
+    """A linear grille of a ducted air conditioner, in a wall or in the face of a lowered ceiling."""
+    w, h, y, b = p["width"], p["height"], p["bottom"] + p["height"] / 2, 0.018
+    s.box("metal.graphite", 0, y, 0.004, w - b, h - b, 0.008)
+    for e in (-1, 1):
+        s.box("joinery.white", e * (w - b) / 2, y, 0.009, b, h, 0.018, 0.002)
+        s.box("joinery.white", 0, y + e * (h - b) / 2, 0.009, w - 2 * b, b, 0.018, 0.002)
+    for i in range(p["blades"]):
+        with s.frame(0, y + ((i + 0.5) / p["blades"] - 0.5) * (h - 2 * b), 0.011, pitch=0.5):
+            s.box("joinery.white", 0, 0, 0, w - 2 * b, 0.003, 0.014)
 
 
 @archetype(

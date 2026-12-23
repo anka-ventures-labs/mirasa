@@ -66,6 +66,9 @@ its `sources` and a `confidence` (`high`, `medium`, `assumed`). A source is a `p
 
 `ceiling_height`, `wall_thickness`, `baseboard` with `height` and `finish`. `ceiling_finish` is the ceiling's role in every
 room, `wall.paint` when it is left out: set it wherever the walls are not white, because ceilings mostly are.
+`cornice` with `height`, `depth` and `finish` is a crown moulding round every painted indoor room, under its own ceiling
+height. A room with `"cornice": false` has none. `lamp_color` is the colour of every lamp as six hex digits, `fff0dc` (warm white) when
+left out. Photos of a home with neutral lamps want about `fff8f0`: set it before you match any finish. Ceiling heights mostly differ between rooms: see `soffits`.
 
 ### rooms
 
@@ -75,6 +78,8 @@ room, `wall.paint` when it is left out: set it wherever the walls are not white,
 | `min`, `max` | One rectangle, or |
 | `rects` | several that touch, for an L or a T |
 | `floor_y` | Step of the floor, for example -0.015 in a bathroom |
+| `soffits` | Parts of the ceiling that hang lower: `min`, `max`, `height` above the floor, optional `finish`. Bulkheads over wardrobes, lowered corridors, bathrooms and kitchens. Downlights, ceiling fixtures and full-height joinery under one follow it |
+| `cornice` | `false` for a room without the crown moulding |
 | `label_pos` | Where the plan writes the name |
 | `finishes` | `floor`, `walls`, `wall_tile` (or `null`): roles of the palette |
 | `lighting` | `downlights`: `auto`, `none` or points. `strips`: `from`, `to`, `reach`, `power` |
@@ -258,7 +263,7 @@ photographed artwork itself. One role is one picture: put it in the `image` slot
 }
 ```
 
-Stone and tile come from the recipe `stone`: `base`, `figure` (`band` or `vein`), `tiles` across the map (0 for a slab),
+Stone and tile come from the recipe `stone`: `base`, `figure` (`band`, `vein`, `sweep` for white marble with long veins, `breccia` for broken brown or beige marble, `cloud` for plaster, `trowel` for concrete paper with hairlines), `tiles` across the map (0 for a slab),
 `strength` of the figure and `relief`. A class draws one such map for every colour, three pictures each. In a home with
 several honed tiles, name one pale map for all of them and let `base_rgb` tint it. Its mean is about the `base`, so divide
 the wanted colour by it in linear light. `"relief": false` keeps a polished slab to its colour map.

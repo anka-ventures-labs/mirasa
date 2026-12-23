@@ -105,6 +105,18 @@ class Trace(unittest.TestCase):
         for part in ("fixtures", "props", "openings", "rooms"):
             self.assertEqual([i["id"] for i in source[part]], [i["id"] for i in unit[part]])
 
+    def test_a_soffit_is_traced_in_pixels(self):
+        source = example()
+        room = source["rooms"][0]
+        left, top, right, bottom = room["boxes"][0]
+        room["soffits"] = [dict(min=[left, top], max=[right, (top + bottom) / 2], height=2.4)]
+        made = convert(source)[0]["rooms"][0]
+        rect = made.get("rects", [made])[0]
+        part = made["soffits"][0]
+        self.assertEqual(part["min"], rect["min"])
+        self.assertEqual(part["max"][0], rect["max"][0])
+        self.assertEqual(part["height"], 2.4)
+
     def test_scales(self):
         source = example()
         source["trace"]["scale"]["dimensions"] = "measured"

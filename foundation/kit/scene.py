@@ -273,9 +273,9 @@ class Scene:
         fine = self.carrier == "vertex" and lit(self.group) and m not in CLEAR
         self._block(m, x, y, z, w, h, d, min(r, 0.49 * min(w, h, d)))
         for i, (p, n, uv) in enumerate(rounded(w, h, d, r, k)):
-            # The first two planes face X and map U to height, which would stand tile
-            # banding on end.
-            turn = upright or (i < 2 and look.get("uv") == "tile")
+            # The first two planes face X and map U to height: right for the grain of a
+            # standing board, but it would stand tile banding on end.
+            turn = (i >= 2 and upright) or (i < 2 and look.get("uv") == "tile")
             if fine:
                 p, n, uv = self._refine(p, n, uv, look.get("cell", 0.15))
             self._patch(m, p + [x, y, z], n, uv[:, :, ::-1] if turn else uv, body)
@@ -324,7 +324,9 @@ class Scene:
         return p, n, uv
 
     def cap(self, m, centre, rim, normal, uv, last):
-        """Close the start or the end of a swept skin with a flat fan."""
+        """Close the start or the end of a swept skin with a flat fan. The rim ends where it begins."""
+        if np.linalg.norm(rim[0] - rim[-1]) > 1e-4:
+            raise ValueError("the rim of a cap must end where it begins, or its light cannot be baked")
         p = np.r_[centre[None], rim]
         piece = Piece(
             p,

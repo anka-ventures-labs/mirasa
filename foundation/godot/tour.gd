@@ -65,13 +65,14 @@ var pages := []
 const LAMP := 3.
 # Fitted on two homes so that Compatibility shows a room as Forward+ does. L7 compares them.
 const FILL := .16
-const WARM := Color("fff0dc")
+var lamp_color := Color("fff0dc") # Warm white, unless the unit names its own
 func vec(a):
 	return Vector3(a[0],a[1],a[2])
 
 func _ready():
 	unit.load_frame()
 	spec = unit.spec
+	lamp_color = Color(spec.get("lamp_color","fff0dc"))
 	get_window().title = spec.title
 	for i in unit.viewpoints.size():
 		var id=unit.room_id_at(unit.viewpoints[i].pos)
@@ -474,7 +475,7 @@ func sky_strength(t):
 	return Color(["dfe9f7","e6eef8","ffd9b8","5d74ad"][t]).srgb_to_linear()*[1.5,1.8,1.3,.04][t]
 
 func lamp_strength():
-	return WARM.srgb_to_linear()*(LAMP if lit else 0.)
+	return lamp_color.srgb_to_linear()*(LAMP if lit else 0.)
 
 func lighting():
 	env.background_mode=Environment.BG_SKY
@@ -548,7 +549,7 @@ func lighting():
 			l.spot_attenuation=2.
 			l.light_bake_mode=Light3D.BAKE_DISABLED
 			l.light_specular=.5
-			l.light_color=WARM
+			l.light_color=lamp_color
 		add_child(l)
 		lamps.append([l,LAMP if baked else 1.19,false])
 	if baked:

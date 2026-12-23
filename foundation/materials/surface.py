@@ -196,7 +196,8 @@ def picture(c, motif, ground, colours, count=9, size=0.16, cloth=False):
     """A generic picture or printed cloth, drawn from a motif, a ground and a few colours.
 
     It repeats without a seam, so one recipe serves a framed canvas and a printed cover.
-    ``flowers``, ``leaves``, ``strokes``, ``hills`` and ``dashes`` copy no existing work."""
+    ``flowers``, ``leaves``, ``strokes``, ``hills``, ``dashes``, ``towers``, ``mane``, ``cables``
+    and ``houndstooth`` copy no existing work. The three pictures among the last four fill one frame."""
     rng = c.rand
     paints = [tuple(int(v) for v in col) for col in colours]
     im = Image.new("RGB", (N, N), tuple(int(v) for v in ground))
@@ -265,6 +266,51 @@ def picture(c, motif, ground, colours, count=9, size=0.16, cloth=False):
                 fill = paints[(i + j) % len(paints)]
                 for e in (-1, 1):
                     pen.rectangle([x + e * 0.17 * step - 0.05 * step, y - 0.26 * step, x + e * 0.17 * step + 0.05 * step, y + 0.26 * step], fill=fill)
+    elif motif == "towers":
+        # A town laid on with a palette knife: upright slabs over a waterline, broken below it.
+        shore = 0.66 * N
+        for k in range(count * 9):
+            x, wide = float(rng.normal(0.52, 0.2)) * N, float(rng.uniform(0.02, 0.07)) * N
+            high = float(rng.uniform(0.25, 1)) * size * 4 * N * np.exp(-(((x / N - 0.55) / 0.3) ** 2))
+            fill = np.array(paints[int(rng.integers(len(paints)))])
+            for i in range(9):
+                a, b = np.sort(rng.uniform(-0.05, 1, 2))
+                tone = tuple(int(v) for v in np.clip(fill * rng.uniform(0.8, 1.2), 0, 255))
+                left = x + float(rng.uniform(0, 0.7)) * wide
+                pen.rectangle([left, shore - b * high, left + wide * float(rng.uniform(0.15, 0.5)), shore - a * high], fill=tone)
+            for i in range(4):
+                y, long = shore + float(rng.exponential(0.07)) * N, float(rng.uniform(0.3, 1.6)) * wide
+                pen.rectangle([x - long / 2, y, x + long, y + float(rng.uniform(3, 14))], fill=tuple(int(v) for v in np.clip(fill * 1.1, 0, 255)))
+    elif motif == "mane":
+        # Long hair in the wind: strands leave a crest and bend together, the lit ones on top.
+        for k in range(count * 90):
+            s = float(rng.uniform(0, 1))
+            x, y = (0.3 + 0.12 * np.sin(3 * s) + 0.05 * float(rng.normal())) * N, (0.04 + 0.86 * s) * N
+            lit = k / (count * 90) * 0.75 + float(rng.uniform(0, 0.25))
+            shade = float(rng.uniform(0.75, 1.15))
+            fill = tuple(int(np.clip(v * shade, 0, 255)) for v in paints[int(np.clip((1 - lit) * len(paints), 0, len(paints) - 1))])
+            way, path = -0.5 + 1.1 * s + 0.12 * float(rng.normal()), [(x, y)]
+            for i in range(26):
+                way += 0.075 * np.sin(i * 0.33 + 5 * s + 0.4 * float(rng.normal())) + 0.03
+                step = size * N * 0.17 * float(rng.uniform(0.8, 1.1))
+                x, y = x + step * np.cos(way), y + step * np.sin(way)
+                path.append((x, y))
+            pen.line(path, fill=fill, width=int(rng.uniform(2, 9)), joint="curve")
+    elif motif == "cables":
+        # Stays that fan down from a pylon seen from its foot.
+        top = (0.5 * N, 0.62 * N)
+        for e in (-1, 1):
+            for k in range(count * 3):
+                reach = (k + 0.5) / (count * 3)
+                pen.line([top, (top[0] + e * (0.03 + 1.1 * reach**1.4) * N, -0.02 * N)], fill=paints[-1 if k % 3 else 0], width=3 + int(5 * (1 - reach)))
+            pen.polygon([(top[0], top[1] - 0.05 * N), (top[0] + e * 0.07 * N, top[1] + 0.02 * N), (top[0] + e * 0.34 * N, N), (top[0] + e * 0.08 * N, N), (top[0], 0.8 * N)], fill=paints[0])
+            pen.polygon([(top[0] + e * 0.07 * N, top[1] + 0.02 * N), (top[0] + e * 0.42 * N, 0.9 * N), (top[0] + e * 0.42 * N, N), (top[0] + e * 0.34 * N, N)], fill=paints[min(1, len(paints) - 1)])
+    elif motif == "houndstooth":
+        # Woven, not drawn: four dark and four light threads each way in a two-by-two twill.
+        thread = 8 * max(1, round(1 / size))
+        i, j = np.floor(c.x * thread).astype(int), np.floor(c.y * thread).astype(int)
+        dark = np.where((i - j) % 4 < 2, i % 8 < 4, j % 8 < 4)
+        im = Image.fromarray(np.where(dark[:, :, None], paints[0], ground).astype("u1"))
     else:
         raise ValueError(f"picture has no motif {motif}")
     threads = 220 if cloth else 128
@@ -284,9 +330,37 @@ def scan(c, source, gain, contrast=1, rough=(226, 6)):
     return dict(a=a, rough=r, ao=247 + c.noise(512) * 5, n=c.scan(source + "_nor_gl"))
 
 
+def fragments(c, field, count=420):
+    """Broken pieces of every size, each with its tone, and the pale seams between them."""
+    half = N // 2
+    bend = [np.asarray(Image.fromarray((c.noise(8, source=field) * 0.022 + c.noise(40, source=field) * 0.008).astype("f")).resize((half, half))) for _ in "xy"]
+    x, y = ((c.x[:half, :half] * 2 + bend[0]) % 1).astype("f"), ((c.y[:half, :half] * 2 + bend[1]) % 1).astype("f")
+    near, next_, tone = np.full((half, half), 9, "f"), np.full((half, half), 9, "f"), np.zeros((half, half), "f")
+    spots = field.uniform(0, 1, (count, 2))
+    grow, tones = field.uniform(0.0, 0.035, count) * (field.uniform(0, 1, count) < 0.3), field.normal(0, 1, count)
+    for k in range(count):
+        dx, dy = abs(x - spots[k, 0]), abs(y - spots[k, 1])
+        d = np.hypot(np.minimum(dx, 1 - dx), np.minimum(dy, 1 - dy)) - grow[k]
+        first = d < near
+        next_ = np.where(first, near, np.minimum(next_, d))
+        tone, near = np.where(first, tones[k], tone), np.where(first, d, near)
+    seam = np.exp(-np.maximum(next_ - near, 0) * 330)
+    full = lambda a: np.asarray(Image.fromarray(a.astype("f")).resize((N, N), Image.Resampling.BICUBIC))  # noqa: E731
+    tone, seam = full(tone), full(seam)
+    # The same pieces again at a third of the size fill the large ones, so no single size stands out.
+    turns = np.arange(N) * 3 % N
+    small_tone, small_seam = (np.roll(a, (N // 5, N // 3), (0, 1))[turns][:, turns] for a in (tone, seam))
+    show = np.clip(0.35 + 0.6 * c.noise(6, source=field), 0, 1.2)
+    dust = c.noise(48, source=field) * 2 + c.noise(128, source=field) * 3 + c.noise(256, source=field) * 3
+    return tone * 3 + small_tone * 4 + dust + (seam * show + small_seam * 0.45 * np.clip(1.1 - show, 0, 1)) * 40
+
+
 @recipe
 def stone(c, base, figure="band", tiles=3, strength=1, relief=True):
-    """Honed stone. ``vein`` closes into marble figure, ``band`` drifts along a slab.
+    """Honed stone. ``vein`` closes into marble figure, ``band`` drifts along a slab, ``cloud`` is concrete.
+    ``trowel`` is concrete drawn downward with a few dark hairlines, as printed papers show it. ``breccia``
+    is broken stone: fragments of uneven tone in a net of pale veins. ``sweep`` is white marble with
+    long veins that cross the slab at a slant and fade, bold at a high ``strength``.
 
     ``strength`` pales the figure, for a stone that is nearly plain. A polished slab has no
     ``relief``: it then costs one map in place of three."""
@@ -295,6 +369,22 @@ def stone(c, base, figure="band", tiles=3, strength=1, relief=True):
     if figure == "vein":
         v = np.exp(-abs(f) * 22) + 0.25 * np.exp(-abs(f) * 4)
         marks = v * -75
+    elif figure == "sweep":
+        # A field drawn out one way, then sheared by a whole tile so that it still repeats.
+        long = c.noise(2, 5, field) + 0.55 * c.noise(5, 11, field) + 0.2 * c.noise(16, 32, field) + 0.07 * c.noise(64, 128, field)
+        body = np.clip(0.25 + 0.55 * c.noise(4, source=field), 0, 1)
+        vein = np.exp(-abs(long) * 26) * body + 0.3 * np.exp(-abs(long + 0.25) * 60) + 0.35 * np.exp(-np.maximum(long, 0) * 6) * (long > 0) * body
+        vein = np.take_along_axis(vein, (np.arange(N)[None] + np.arange(N)[:, None]) % N, 1)
+        marks = vein * -62
+    elif figure == "breccia":
+        marks = fragments(c, field)
+    elif figure == "trowel":
+        runs = c.noise(5, 26, field) * 4 + c.noise(12, 90, field) * 5 + c.noise(48, 128, field) * 4
+        hair = np.exp(-abs(c.noise(7, 9, field) + 0.35 * c.noise(40, source=field) + 0.12 * c.noise(128, source=field)) * 42)
+        marks = c.noise(3, source=field) * 5 + runs - hair * np.clip(c.noise(9, source=field) - 0.35, 0, 1) * 90
+    elif figure == "cloud":
+        # Trowelled concrete or a paper that shows it: soft patches, and no direction.
+        marks = c.noise(3, source=field) * 7 + c.noise(9, source=field) * 5 + c.noise(40, source=field) * 3
     else:
         # Contours of an isotropic field close into loops, so stretch it along the slab.
         drift = (
@@ -324,6 +414,18 @@ def stone(c, base, figure="band", tiles=3, strength=1, relief=True):
         rough=198 + f * 12 + grout * 45,
         ao=255 - 18 * grout,
     )
+
+
+@recipe
+def combed(c, base, strength=1):
+    """Straight-grained or reconstituted veneer: fine lines along the board and no cathedral figure.
+
+    A high ``strength`` gives the bold stripes of a dark striped wood."""
+    lean = (c.y + c.noise(3, 2) * 0.004) % 1
+    row = (lean * N).astype(int) % N
+    lines = sum(c.noise(k, 1)[:, :1] * w for k, w in ((32, 5), (128, 7), (256, 6), (512, 4)))[:, 0]
+    a = lines[row] * (0.75 + 0.25 * c.noise(12, 3)) + c.noise(256, 6) * 3 + c.noise(4, 2) * 2
+    return dict(a=np.array(base) + (a * strength)[:, :, None])
 
 
 @recipe
