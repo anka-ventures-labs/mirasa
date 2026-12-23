@@ -174,8 +174,9 @@ class World:
                 # An imported map has its first row at V = 0.
                 y, x = ((uv[mine][:, c] * m.shape[1 - c]).astype(int) for c in (1, 0))
                 albedo[mine] *= m[np.minimum(y, m.shape[0] - 1), np.minimum(x, m.shape[1] - 1)]
-            lamp = light[:, 4:5] + light[:, 5:6]
-            seen = np.stack([light[:, 3:4], lamp], 1) * (albedo * light[:, :3])[:, None]
+            # The tint is the colour of bounced light. A pool comes straight from its lamp.
+            lamp = light[:, :3] * light[:, 4:5] + light[:, 5:6]
+            seen = np.stack([light[:, :3] * light[:, 3:4], lamp], 1) * albedo[:, None]
             glow = paint[:, 4] > 0
             seen[glow] = 0
             seen[glow, 1] = paint[glow, :3] * FITTING

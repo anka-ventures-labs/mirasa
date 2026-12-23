@@ -26,7 +26,10 @@ owns the pointer. The `left` signal says that the visitor jumped away.
 
 ## Lighting
 
-`bake.py` lights texels, not vertices. Every lit piece has its own rectangle on a page and finds it through
+The baker comes from Atum World: `foundation/atum/roomlight/` makes the pages, `foundation/atum/roomlight_view/` reads them in a
+shader. `bake.py` and `pack.py` here only name what belongs to a home: fixed groups, structure, and rooms.
+
+It lights texels, not vertices. Every lit piece has its own rectangle on a page and finds it through
 `TEXCOORD_1`. `light0.png` holds the root of sky, lamp and downlight light and how open the place is, `tint0.png` the
 colour of the bounce. The meshes carry no `COLOR_0`, and L7 checks that. The player scales sky and lamps
 independently, so the four periods and the switch need no second bake. Compatibility, and so every browser, adds the

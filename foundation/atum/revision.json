@@ -1,9 +1,14 @@
 {
   "source": "https://github.com/anka-ventures-labs/atum-world",
-  "commit": "96786a2c6081a5e931361b2be5be26480845a07c",
+  "commit": "9c936016f1611efad08e45c03b95cc90444e005b",
   "files": {
     "handling/drape.gdshader": "d7cc5f553084a1f2526853db5d1821645937903639befe374ec5c86125eddc61",
     "handling/handling.gd": "bd697805231a662bc1bd49685331a0858e6474639730bf74ef7acd42dd03fa99",
+    "roomlight/__init__.py": "d2a416666c3ee50e3cdbc0fe7f2b810eb5189d00d0ebf459df3485877d1393f9",
+    "roomlight/atlas.py": "117a877fd7c8f8942f5aac7b280baacb4a028d0792f918810fdf724c6b1ac8f4",
+    "roomlight/bake.py": "361725da11772947abbd85011de5bc755fcaf16bfe1ee1525615462a6f66d3e1",
+    "roomlight_view/lit.gdshader": "e0eae96dbc8fc3b81be75e3ae4213a7fd534d4b874e0a5aa45ccfe3ecdfe0ebf",
+    "roomlight_view/roomlight.gdshaderinc": "70e41f93537c234f0235713d0c9036652c4ac84291ee51e89892e50f533a4407",
     "solids/__init__.py": "b1b5f28fd7adffea2310a4d636373e77df5fd2d14d3dbbbcca714c8f44f7b539",
     "solids/check.py": "bce741524c4fbd85f78b293630314ee5a2a45ef66db554ffbeca85c6b522f122",
     "solids/glb.py": "9a8dffad3a84f17c967bec0db4da285adf2e147756f9c0b810b707e0c371126a",

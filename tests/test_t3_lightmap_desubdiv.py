@@ -532,7 +532,10 @@ class Build(unittest.TestCase):
 class Contract(unittest.TestCase):
     def test_shader_adds_light_once(self):
         text = (ROOT / "foundation/godot/surface.gdshader").read_text()
+        text += (ROOT / "foundation/atum/roomlight_view/roomlight.gdshaderinc").read_text()
         for needed in (
+            '#include "roomlight.gdshaderinc"',
+            "room_light(light_map,tint_map,UV2,light_scale)",
             "code.rgb*code.rgb*light_scale",
             "tone*((baked.x+fill*near)*sky_light+baked.y*lamp_light)+pooled*baked.z*lamp_light",
             "if (OUTPUT_IS_SRGB)",

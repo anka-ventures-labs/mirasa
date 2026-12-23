@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "roomlight.gdshaderinc"
 uniform vec4 tint : source_color = vec4(1.);
 uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -13,7 +14,7 @@ uniform float skylit = 0.;
 uniform float pooled = 0.;
 // What live bounce light adds to a room in Forward+, as a share of the sky. 0 where it runs.
 uniform float fill = 0.;
-// Lightmap pages of foundation/habitat/bake.py, found through UV2. RGB is the root of sky,
+// Lightmap pages of foundation/atum/roomlight, found through UV2. RGB is the root of sky,
 // lamp and pool light over light_scale, alpha how open the nearest 35 cm are. Both hold
 // plain numbers: no colour space, no mips, no repeat. Without an atlas the light comes per
 // vertex: UV2 is sky and lamp, COLOR the tint and the root of a quarter of the pool.
@@ -66,26 +67,6 @@ vec4 reflected(vec3 d, float level){
 	return vec4(s.rgb*s.rgb*probe_scale.x*sky_light+l*l*probe_scale.y*lamp_light,s.a*8.);
 }
 
-vec3 to_linear(vec3 c){
-	return mix(c/12.92,pow((max(c,vec3(0.))+.055)/1.055,vec3(2.4)),step(.04045,c));
-}
-
-vec3 to_srgb(vec3 c){
-	c = max(c,vec3(0.));
-	return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));
-}
-
-// What EMISSION must hold for the Compatibility renderer to show linear light c. It turns
-// EMISSION into linear light with a cubic that is up to 3.5 of 255 codes too dark in the
-// shadows, and encodes the sum with a curve that reaches black early. Both are undone.
-vec3 to_emission(vec3 c){
-	vec3 x = pow((to_srgb(c)+.055)/1.055,vec3(2.4));
-	vec3 e = (sqrt(.00015682247+2.728684444*x)-.012522878)/1.364342222;
-	for (int i=0; i<2; i++)
-		e -= (e*(e*(e*.305306011+.682171111)+.012522878)-x)/(e*(e*.915918033+1.364342222)+.012522878);
-	return e;
-}
-
 // Split-sum response after Karis, from the finish's own reflectance.
 vec3 sheen(vec3 f0, float r, float nv){
 	vec4 k = r*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04);
@@ -99,7 +80,7 @@ vec3 heaven(float up){
 	return mix(vec3(.2,.22,.17),vec3(1.),.5+.5*up)*sky_light;
 }
 
-// Baked finishes: every diffuse bounce, from foundation/habitat/bake.py.
+// Baked finishes: every diffuse bounce, from foundation/atum/roomlight.
 void fragment(){
 	vec3 base = tint.rgb*texture(albedo_map,UV).rgb*mix(vec3(1.),COLOR.rgb,outdoor);
 	vec3 orm = texture(orm_map,UV).rgb;
@@ -115,10 +96,10 @@ void fragment(){
 	vec3 baked;
 	float near = 1.;
 	if (atlas>.5) {
-		vec4 code = textureLod(light_map,UV2,0.);
-		baked = code.rgb*code.rgb*light_scale;
-		tone = textureLod(tint_map,UV2,0.).rgb;
-		near = code.a;
+		RoomLight page = room_light(light_map,tint_map,UV2,light_scale);
+		baked = page.light;
+		tone = page.tone;
+		near = page.near;
 	} else {
 		baked = vec3(UV2,COLOR.a*COLOR.a*4.);
 		tone = COLOR.rgb/max(max(COLOR.r,COLOR.g),max(COLOR.b,.004));
