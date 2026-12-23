@@ -65,7 +65,7 @@ jobs:
             run: |
               for unit in units/*/; do python foundation/verify.py --unit "$unit" --static; done
               python -m unittest tests.test_blueprint_pipeline tests.test_delivery_privacy tests.test_fixture_handedness \
-                tests.test_gallery tests.test_t4_feel_utility tests.test_t5_portable tests.test_t5_skill
+                tests.test_gallery tests.test_photo_camera tests.test_t4_feel_utility tests.test_t5_portable tests.test_t5_skill
           - name: kit and materials
             run: |
               python -m unittest discover -s foundation/kit -t .
