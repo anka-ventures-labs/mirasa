@@ -73,8 +73,9 @@ RUNTIME = [
     "godot/splat.gd",
     "godot/main.tscn",
     "godot/project.godot",
+    "atum/handling/handling.gd",
+    "atum/handling/drape.gdshader",
     "habitat/habitat.gd",
-    "habitat/drape.gdshader",
     "habitat/check.gd",
 ]
 DRAFT_RAYS = 16

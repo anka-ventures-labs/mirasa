@@ -4,7 +4,12 @@ The compiler writes metre-space anchors alongside the GLB. Godot loads a single 
 
 ## Consumer contract
 
-Stage habitat.gd and drape.gdshader together. Instantiate the script as a Node3D in the player's scene. Call setup(model, data, blocks, camera, film) once after glTF import. The camera, model and collision dictionary use one coordinate system, Y up. Mesh batches are named as specified below with their geometry already in scene coordinates. Pass a StandardMaterial3D for the screen when the content has a TV. Call tick(delta, enabled) once per frame, pick(viewport_position) for pointer activation, use(selected) for the camera action and leave() before teleporting. Listen for pose_changed to reset locomotion and synchronize yaw and pitch. Suspend translation while seated. The prompt_changed signal bridges action text to HTML. Mutating the supplied collision dictionary keeps movement and object state in sync. For rotated leaves transform the player offset by the inverse Y rotation before testing the local box.
+Doors, panels, curtains, taps, seats and carried things come from Atum World: `foundation/atum/handling/` is a copy of its
+`addons/anka_world/handling` at the commit in `foundation/atum/revision.json`. `habitat.gd` extends that script by what only a
+home has: the television, the button of the Mac app, balcony words, and doors that are drawn standing open. Mend shared
+behaviour in Atum World, then run `foundation/atum/sync.py`.
+
+Stage habitat.gd, handling.gd and drape.gdshader together. Instantiate the script as a Node3D in the player's scene. Call setup(model, data, blocks, camera, film) once after glTF import. The camera, model and collision dictionary use one coordinate system, Y up. Mesh batches are named as specified below with their geometry already in scene coordinates. Pass a StandardMaterial3D for the screen when the content has a TV. Call tick(delta, enabled) once per frame, pick(viewport_position) for pointer activation, use(selected) for the camera action and leave() before teleporting. Listen for pose_changed to reset locomotion and synchronize yaw and pitch. Suspend translation while seated. The prompt_changed signal bridges action text to HTML. Mutating the supplied collision dictionary keeps movement and object state in sync. For rotated leaves transform the player offset by the inverse Y rotation before testing the local box.
 
 The interaction array is generated from the same transforms as the geometry. Every entry has kind and at in XYZ. Door entries reference a node, collider block, pivot, handle, signed angle in radians and entry flag. The entry starts closed. Other doors start open. Sliding panels specify node and delta. Balcony sliders also supply width. Window barriers remain solid for fall protection. Changing doors stop and reverse at the player. Tap and shower entries have an outlet and end height. A shower also has a separate start above its selectable point. Sit and lie specify eye and target. Move entries provide the mesh node and original base height. Candidate surfaces are XYZ landing spots. Reach, line of sight and occupancy limit placement. The hand preview snaps to a usable spot or returns the item to its previous position. Movable props are deliberately small and do not block walking.
 
@@ -43,7 +48,7 @@ game: two homes at different places, turns and storeys, each with its own Habita
 
 The swinging door guard uses the same inverse yaw and XZ half-extents as
 UnitFrame.blocked with a 0.184 m walking radius. During a seat transition
-it protects the stored standing position. Fully parked sliders release the
+it protects the seat and the stored standing position, and a seat with a leaf in it is not offered. Fully parked sliders release the
 temporary blocker, leaving the fixed glass collider. While seated or carrying
 a prop, use the explicit action or F. A short background tap is ignored.
 

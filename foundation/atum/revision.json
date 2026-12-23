@@ -1,7 +1,9 @@
 {
   "source": "https://github.com/anka-ventures-labs/atum-world",
-  "commit": "b718424ba63c28cf1043ed69d9c5b327496d2b42",
+  "commit": "96786a2c6081a5e931361b2be5be26480845a07c",
   "files": {
+    "handling/drape.gdshader": "d7cc5f553084a1f2526853db5d1821645937903639befe374ec5c86125eddc61",
+    "handling/handling.gd": "bd697805231a662bc1bd49685331a0858e6474639730bf74ef7acd42dd03fa99",
     "solids/__init__.py": "b1b5f28fd7adffea2310a4d636373e77df5fd2d14d3dbbbcca714c8f44f7b539",
     "solids/check.py": "bce741524c4fbd85f78b293630314ee5a2a45ef66db554ffbeca85c6b522f122",
     "solids/glb.py": "9a8dffad3a84f17c967bec0db4da285adf2e147756f9c0b810b707e0c371126a",

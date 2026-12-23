@@ -48,6 +48,7 @@ STOCK = {"index.png", "index.icon.png", "index.apple-touch-icon.png"}
 SCRIPTS = [
     "tour.gd",
     "host_web.gd",
+    "handling.gd",
     "habitat.gd",
     "stride.gd",
     "unit_frame.gd",
