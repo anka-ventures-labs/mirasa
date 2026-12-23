@@ -16,18 +16,24 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 RECORD = HERE / "revision.json"
 SOURCE = "https://github.com/anka-ventures-labs/atum-world"
-TAKES = {"tools/solids": "solids"}  # folder there: folder here, Python files only
+# folder there: folder here. Code only: the README of a part is read there.
+TAKES = {"tools/solids": "solids", "addons/anka_world/handling": "handling"}
+CODE = {".py", ".gd", ".gdshader"}
 
 
 def git(clone, *args):
     return subprocess.run(["git", "-C", str(clone), *args], check=True, capture_output=True).stdout
 
 
+def code(folder):
+    return sorted(p for p in folder.glob("*") if p.suffix in CODE)
+
+
 def held():
     return {
         path.relative_to(HERE).as_posix(): sha256(path.read_bytes()).hexdigest()
         for folder in sorted(TAKES.values())
-        for path in sorted((HERE / folder).glob("*.py"))
+        for path in code(HERE / folder)
     }
 
 
@@ -36,11 +42,11 @@ def copy(clone, commit):
     if not git(clone, "branch", "-r", "--contains", commit, "--list", "origin/main").strip():
         raise SystemExit(f"SYNC_FAILED {commit} is not merged into Atum World's main")
     for there, here in TAKES.items():
-        names = [n for n in git(clone, "ls-tree", "--name-only", f"{commit}:{there}").decode().split() if n.endswith(".py")]
+        names = git(clone, "ls-tree", "--name-only", f"{commit}:{there}").decode().split()
         (HERE / here).mkdir(exist_ok=True)
-        for old in (HERE / here).glob("*.py"):
+        for old in code(HERE / here):
             old.unlink()
-        for name in names:
+        for name in (n for n in names if Path(n).suffix in CODE):
             (HERE / here / name).write_bytes(git(clone, "show", f"{commit}:{there}/{name}"))
     RECORD.write_text(json.dumps(dict(source=SOURCE, commit=commit, files=held()), indent=2) + "\n")
     return commit
