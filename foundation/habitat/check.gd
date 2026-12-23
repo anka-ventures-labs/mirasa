@@ -7,6 +7,11 @@ static func run(scene):
 	# These checks move the camera by hand, so it stands in for the body here.
 	var stood=h.body
 	h.body=null
+	for n in scene.building.find_children("*","MeshInstance3D",true,false):
+		for i in n.mesh.get_surface_count():
+			var m=n.mesh.surface_get_material(i)
+			# Any other kind of transparency casts a full shadow, and no sun comes in at a window.
+			if m!=null and m.resource_name=="glass":assert(m.transparency==BaseMaterial3D.TRANSPARENCY_ALPHA)
 	var counts={}
 	for a in h.items:
 		counts[a.kind]=counts.get(a.kind,0)+1

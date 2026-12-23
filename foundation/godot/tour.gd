@@ -205,6 +205,8 @@ func build():
 			if m.resource_name == "glass" and not clear.has(m):
 				clear[m]=true
 				m.cull_mode=BaseMaterial3D.CULL_DISABLED
+				# As imported it would write depth first, and then a pane stops the sun like a wall.
+				m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 				# A clear pane tints and mirrors but scatters nothing. With its full colour, every
 				# lamp in the room would paint it milky blue.
 				m.albedo_color=Color(m.albedo_color*.03,m.albedo_color.a)
@@ -396,7 +398,7 @@ func shade():
 func outline():
 	# The sun's shadow needs shapes, not finishes. Cast as drawn, every finish of every room costs a call
 	# in each cascade. What a finger points at has the same shape, so the fixed rooms cast it as one mesh,
-	# and whatever moves or can be hidden as one each. Panes stop the sun, as they do when drawn.
+	# and whatever moves or can be hidden as one each. The sun comes through glass.
 	var known=spec.get("measure",{}).get("surfaces",{})
 	if known.is_empty(): return
 	var file=FileAccess.open("res://"+known.file,FileAccess.READ)
@@ -406,6 +408,7 @@ func outline():
 		var n=building.find_child(c.node,false,false)
 		if n==null: continue
 		n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if c.glass: continue
 		var carrier=building if role(n)=="interior" and not c.node in apart else n
 		file.seek(int(c.first)*12)
 		var corners=shapes.get(carrier,PackedVector3Array())
@@ -613,6 +616,8 @@ func lighting():
 				l.light_cull_mask=4
 				l.light_specular=0.
 				l.light_bake_mode=Light3D.BAKE_DISABLED
+				# Neither the mask nor the bake mode keeps it out of the voxels, where it shone through every wall.
+				l.light_indirect_energy=0.
 				add_child(l)
 				l.look_at(l.position-facing*side-Vector3(0,.35,0))
 				drape_fill.append([l,facing,side])

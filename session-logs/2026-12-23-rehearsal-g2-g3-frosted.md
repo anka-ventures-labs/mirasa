@@ -45,13 +45,10 @@ last fix, passes 23 and fails none.
 W3 had a third hole of the same kind: it looked 0.9 s after a tap on a seat, while the visitor was still sitting down in a slow browser. It
 waits until they are at rest.
 
-A full bake takes six to eight minutes on four cores without a graphics card. What cannot run there: the Mac renderer and what compares with
-it (L7, W10), photos (P1 to P3), and browser steps with a time limit.
+A full bake takes six to eight minutes on four cores without a graphics card. What cannot run there: photos (P1 to P3) and
+browser steps with a time limit. The Mac's rendering mode does run, in software (see the log on the sun).
 
-## For the owner to decide
-
-Closed window panes stop the sun completely, in every version so far. Sunlight reaches a room only through what stands open. It was left as
-it is. Letting it in would change the look of every home.
+See [sun through the windows](2026-12-23-sun-through-glass.md) for what became of the closed panes.
 
 ## Next, on the Mac
 

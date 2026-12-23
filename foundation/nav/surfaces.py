@@ -24,7 +24,7 @@ from foundation.atum.pointing import pack  # noqa: E402
 from foundation.nav.lattice import permanent  # noqa: E402
 
 FILE = "surfaces.bin"
-CLEAR = ("glass", "glazing", "frosted")
+CLEAR = ("glass", "glazing")
 
 
 def owned(nodes, owners):
