@@ -203,7 +203,7 @@ static func walks(scene):
 		assert(Vector2(feel.body.x-goal.x,feel.body.z-goal.z).length()<.45)
 		slowest=maxf(slowest,time)
 		most=maxi(most,nav.expansions)
-		assert(nav.expansions<=nav.LIMIT)
+		assert(nav.expansions<=nav.limit)
 	# Shut doors: known before starting, and shut while walking.
 	var shut=0
 	for a in h.items:
@@ -235,7 +235,7 @@ static func walks(scene):
 		var room=scene.unit.room_id_at(feel.body)
 		follow(scene,60)
 		if results==["door"]:
-			assert(nav.closed_door==a and scene.unit.room_id_at(feel.body)==room)
+			assert(nav.closed_door==a.block and scene.unit.room_id_at(feel.body)==room)
 			shut+=1
 			h.use(a)
 			for i in 30:h.tick(.033,true)
@@ -287,7 +287,7 @@ static func walks(scene):
 			var want=(-across*side+along*.6).normalized()*.03
 			var q=p
 			for i in 8:
-				q=feel.advance(q,want)
+				q=feel.walker.advance(q,want)
 				assert(not scene.unit.blocked(q,.184))
 			if (q-p).dot(along)>.05:slid+=1
 		h.animate_leaf(a,0.)
@@ -302,11 +302,11 @@ static func walks(scene):
 		feel.step(1/30.)
 		fastest=maxf(fastest,Vector2(feel.body.x-was.x,feel.body.z-was.z).length()*30.)
 		var off=scene.camera.position-feel.body
-		longest=[maxf(longest[0],absf(off.y)),maxf(longest[1],Vector2(off.x,off.z).length())]
+		longest=[maxf(longest[0],absf(off.y+feel.walker.rise)),maxf(longest[1],Vector2(off.x,off.z).length())]
 	assert(fastest<1.27 and fastest>1.2,str(fastest))
 	assert(longest[0]>.008 and longest[0]<=.0101 and longest[1]<=.0041,str(longest))
 	feel.set_reduced(true)
-	assert(feel.bob()==Vector3.ZERO)
+	assert(feel.walker.eye(1.)==feel.body-Vector3.UP*feel.walker.rise)
 	feel.set_reduced(false)
 	nav.finished.disconnect(note)
 	scene.jump(0)
@@ -372,7 +372,7 @@ static func measures(scene):
 						for b in unit.blocks.values():
 							if b.at.y-b.size.y*.5>p.height or b.has("rotation"):continue
 							# A walking collider reaches the floor below a screen that hangs.
-							if m.volumes(true).any(func(v): return v.kind==b.kind and v.min[1]>p.height+.02):continue
+							if m.volumes.any(func(v): return v.kind==b.kind and v.at.y-v.size.y*.5>p.height+.02):continue
 							assert(absf(at.x-b.at.x)>=half.x+b.size.x*.5-.02 or absf(at.z-b.at.z)>=half.y+b.size.z*.5-.02,
 								"%s approved inside %s at %s" % [p.id,b.kind,at])
 	# Hiding loose furniture: drawn geometry only, and it all comes back.
@@ -391,4 +391,4 @@ static func measures(scene):
 	assert(not m.active and not h.quiet and m.measures.is_empty() and m.ghost==null)
 	assert(scene.building.get_children().filter(func(n): return n.visible).size()==before)
 	scene.jump(0)
-	print("MEASURE_PASS pairs %d, worst %.4f m, fit spots %d %s, first use %.0f ms" % [pairs,worst,checked,states,m.first_use_ms])
+	print("MEASURE_PASS pairs %d, worst %.4f m, fit spots %d %s, first use %.0f ms" % [pairs,worst,checked,states,m.surfaces.read_ms])

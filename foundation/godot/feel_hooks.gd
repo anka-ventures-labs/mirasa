@@ -2,29 +2,31 @@ extends Node3D
 # Walking feel, tap-to-walk, sound and measuring, attached to tour.gd in a few lines.
 # tour.gd keeps the scene, the lighting and its input state. While no photo scan is shown, step() moves the camera.
 #
-# The body is one point: collision, doors, sound and paths all use it. Bob and the lean over
-# a rail are added to the camera afterwards and never feed back.
-const RADIUS := .184
+# Atum World's walker.gd moves the body. Collision, doors, sound and paths all use that one point.
+# Bob and the lean over a rail are added to the camera afterwards and never feed back.
+const Ground := preload("res://ground.gd")
 const HEIGHT := 1.57
 const WALK := 1.25
 const HURRY := 1.78
 const TAP := 10.
-const STRIDE := .62
-const BOB := Vector2(.004,.010)
 const LAYER := 8
 
 signal notice(text: String)
 
 var tour = null
-var nav = preload("res://pathfind.gd").new()
+var walker = preload("res://walker.gd").new()
+# The way to a tapped point.
+var nav = walker.way
 var audio = preload("res://audio.gd").new()
 var measure = preload("res://measure.gd").new()
 var pace := WALK
 var reduced := false
 var hud := false
-var body := Vector3.ZERO
+# The walker at eye height, without the bob. Setting it is a jump.
+var body: Vector3:
+	get:return walker.body+Vector3.UP*HEIGHT
+	set(at):walker.place(at)
 var drawn := Vector3.ZERO
-var phase := 0.
 var looked := -10000
 var ring: MeshInstance3D
 var ring_life := 0.
@@ -37,7 +39,15 @@ func setup(player):
 	pace=float(tour.spec.get("feel",{}).get("walk_speed",WALK))
 	for part in [audio,measure]:add_child(part)
 	var h=tour.habitat
-	nav.setup(tour.unit,h)
+	var ground=Ground.new()
+	ground.floors=tour.unit.floors
+	ground.blocks=tour.unit.blocks
+	var leaves={}
+	for a in h.items:
+		if a.kind in ["door","slider"]:leaves[a.block]=closed.bind(a)
+	walker.stride=tour.stride
+	walker.eye_height=HEIGHT
+	walker.setup(ground,tour.spec.get("nav",{}),leaves)
 	measure.setup(tour.unit,h,tour.camera,tour.building)
 	audio.setup(tour.unit,h,tour.camera,tour.host.window if tour.host else null)
 	nav.finished.connect(walk_over)
@@ -63,8 +73,13 @@ func setup(player):
 			"measure":measure.available(),"hide":measure.can_hide(),
 			"presets":measure.presets.map(func(p): return {"id":p.id,"name":p.name})}))
 
+static func closed(a) -> bool:
+	# A slider rests parked open and an entry door rests shut. Others rest open.
+	return a.on if a.kind=="slider" else a.on!=a.entry
+
 func set_reduced(on: bool):
 	reduced=on
+	walker.reduced_motion=on
 	tour.habitat.pose_time=0. if on else tour.habitat.POSE_TIME
 
 # ---------- the page ----------
@@ -174,7 +189,7 @@ func tap(pixel: Vector2):
 	if item!=null and hit.get("floor",false) and item.kind in ["sit","lie","door"]:
 		# These are big and solid. Seeing the floor there means the finger is beside them.
 		item=null
-	if item!=null and not hit.is_empty() and not hit.curtain and hit.distance<h.point_for(item).distance_to(tour.camera.position)-.75:
+	if item!=null and not hit.is_empty() and not hit.soft and hit.distance<h.point_for(item).distance_to(tour.camera.position)-.75:
 		item=null
 	if item!=null:
 		stop_walking()
@@ -242,9 +257,9 @@ func step(dt: float) -> bool:
 		return false
 	if h.seated==null and h.easing==null and camera.position!=drawn:
 		# Someone else moved the camera: a jump, or a test.
+		stop_walking()
 		body=camera.position
-		drawn=body
-		tour.stride.reset()
+		drawn=camera.position
 	h.body=body
 	h.tick(dt,true)
 	var turn=Vector2(int(Input.is_physical_key_pressed(KEY_LEFT))-int(Input.is_physical_key_pressed(KEY_RIGHT)),
@@ -260,10 +275,10 @@ func step(dt: float) -> bool:
 		audio.tick(dt,camera.position)
 		place()
 		return true
-	travel(minf(dt,.066))
+	travel(dt)
 	camera.position=body
 	tour.lean=Vector3.ZERO
-	camera.position=body+tour.rail_lean()+bob()
+	camera.position=walker.eye(tour.look.x)+tour.rail_lean()
 	camera.rotation=Vector3(tour.look.y,tour.look.x,0)
 	drawn=camera.position
 	audio.tick(dt,body)
@@ -285,53 +300,14 @@ func wanted() -> Vector2:
 		int(Input.is_key_pressed(KEY_W))-int(Input.is_key_pressed(KEY_S))-stick.y)
 
 func travel(dt: float):
-	var stride=tour.stride
 	var by=wanted()
 	var fast=HURRY if Input.is_key_pressed(KEY_SHIFT) else pace
 	if by!=Vector2.ZERO:stop_walking()
 	# Furniture that is only hidden is still there. Nobody walks through what they cannot see.
 	if measure.hidden:by=Vector2.ZERO
-	var change
-	nav.think(body)
-	var way=nav.steer(body)
-	if way!=Vector3.ZERO:
-		if Time.get_ticks_msec()-looked>350:tour.look.x=nav.yaw_step(tour.look.x,way,dt)
-		# Feet follow the path exactly. Momentum along it stays, sideways drift goes.
-		stride.velocity=way*stride.velocity.length()
-		var left=Vector2(nav.goal.x-body.x,nav.goal.z-body.z).length()
-		change=stride.move(atan2(-way.x,-way.z),1,0,fast*clampf(left/.3,.3,1.),dt)
-		var next=nav.path[nav.index]
-		change=change.limit_length(maxf(.001,Vector2(next.x-body.x,next.z-body.z).length()))
-	else:change=stride.move(tour.look.x,by.y,by.x,fast,dt)
-	var was=body
-	body=advance(body,change)
-	var did=Vector2(body.x-was.x,body.z-was.z).length()
-	stride.moved(body-was,maxf(.001,dt))
-	nav.walked(body,change.length(),did,dt)
-	body.y=tour.unit.floor_height_at(body)+HEIGHT
-	phase=fmod(phase+did/STRIDE,2.)
-	audio.moved(did,body,stride.stride)
-
-func advance(from: Vector3, change: Vector3) -> Vector3:
-	var at=from
-	for part in [Vector3(change.x,0,0),Vector3(0,0,change.z)]:
-		if part!=Vector3.ZERO and not tour.unit.blocked(at+part,RADIUS):at+=part
-	# One axis at a time stops dead on a leaf that stands at an angle. Slide along it then.
-	if change.length()<1e-5 or at.distance_to(from)>change.length()*.7:return at
-	for b in tour.unit.blocks.values():
-		if not b.has("rotation") or not nav.crosses(b,from,from+change,RADIUS):continue
-		for axis in [Vector3.RIGHT,Vector3.BACK]:
-			var along=axis.rotated(Vector3.UP,b.rotation)
-			var slide=from+along*change.dot(along)
-			if slide.distance_to(from)>at.distance_to(from)+1e-6 and nav.clear(from,slide,RADIUS) and not tour.unit.blocked(slide,RADIUS):at=slide
-	return at
-
-func bob() -> Vector3:
-	# Lowest as each foot lands, which is when the step sounds.
-	if reduced:return Vector3.ZERO
-	var amount=tour.stride.stride
-	var side=Vector3.RIGHT.rotated(Vector3.UP,tour.look.x)
-	return amount*(Vector3.UP*-BOB.y*cos(TAU*phase)+side*BOB.x*sin(PI*phase))
+	if Time.get_ticks_msec()-looked>350:tour.look.x=walker.face(tour.look.x,dt)
+	var did=walker.step(dt,by,tour.look.x,fast)
+	audio.moved(did,body,walker.stride.stride)
 
 func _notification(what):
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and tour!=null:

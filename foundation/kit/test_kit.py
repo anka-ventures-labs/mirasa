@@ -521,9 +521,6 @@ class Tools(unittest.TestCase):
                 path.unlink()
             self.assertFalse(list(tmp.glob("cache/*")))
 
-    def test_stride_matches_its_lock(self):
-        self.assertEqual(fetch.stride().name, "stride.gd")
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -21,6 +21,8 @@ from pathlib import Path
 
 import numpy as np
 
+from foundation.atum.walkgrid import grid as walkgrid
+
 from . import blueprint, pack
 from .registry import ARCHETYPES
 
@@ -36,19 +38,14 @@ PRIVATE = re.compile(r"/Users/|/Volumes/|/home/\w|/tmp/|[A-Za-z]:\\Users\\|~/(?!
 # ---------- walking ----------
 
 
+def floors(frame):
+    """The rooms as walk_grid's floors. A room of several rectangles has several."""
+    return [dict(id=r["id"], min=r["min"], max=r["max"], y=r.get("floor_y", 0.0)) for r in frame["rooms"]]
+
+
 def free(points, frame):
-    """Where the walker's body fits. The same rule as unit_frame.gd ``blocked``."""
-    x, z = points[..., 0], points[..., 1]
-    floor = np.zeros(x.shape, bool)
-    for r in frame["rooms"]:
-        (a, c), (b, d) = r["min"], r["max"]
-        floor |= (x >= a) & (x <= b) & (z >= c) & (z <= d)
-    for b in frame["colliders"]:
-        w, _, d = b["size"]
-        floor &= ~(
-            (abs(x - b["at"][0]) < w / 2 + RADIUS) & (abs(z - b["at"][2]) < d / 2 + RADIUS)
-        )
-    return floor
+    """Where the walker's body fits, by the rule of the player and of the walking grid."""
+    return walkgrid.free(points[..., 0], points[..., 1], floors(frame), frame["colliders"], RADIUS)
 
 
 def flood(open_cells, seeds):

@@ -23,7 +23,6 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 MANIFEST = json.loads((HERE / "manifest.json").read_text())["assets"]
-GODOT = HERE.parent / "godot"
 
 
 class MissingAsset(RuntimeError):
@@ -85,15 +84,6 @@ def ensure(names=None, cache=None, source=None, offline=None):
     return found
 
 
-def stride():
-    """The vendored momentum module, after checking it against its lock."""
-    lock = json.loads((GODOT / "stride.lock.json").read_text())
-    path = GODOT / lock["file"]
-    if digest(path) != lock["sha256"]:
-        raise MissingAsset(f"{path.name} differs from stride.lock.json")
-    return path
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--cache", type=Path)
@@ -101,13 +91,12 @@ def main():
     parser.add_argument("--mirror", type=Path, metavar="FOLDER")
     parser.add_argument("--offline", action="store_true", default=None)
     args = parser.parse_args()
-    stride()
     found = ensure(cache=args.cache, source=args.source, offline=args.offline)
     if args.mirror:
         args.mirror.mkdir(parents=True, exist_ok=True)
         for name, path in found.items():
             shutil.copyfile(path, args.mirror / MANIFEST[name]["file"])
-    print(f"ASSETS_OK {len(found)} files and stride.gd in {cache_dir(args.cache)}")
+    print(f"ASSETS_OK {len(found)} files in {cache_dir(args.cache)}")
 
 
 if __name__ == "__main__":

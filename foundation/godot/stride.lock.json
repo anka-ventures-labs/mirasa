@@ -1,9 +1,0 @@
-{
-  "file": "stride.gd",
-  "sha256": "de26b23e2657d60be8a31e39617c943f138f0ed75d43f5f5db816decaf613f61",
-  "upstream": "https://github.com/minhnkn22/wanderlust",
-  "revision": "05a82d589c4e4161548dec326f8099cd9e532a78",
-  "path": "godot/malibu/stride.gd",
-  "licence": "First-party source of the same owner. Upstream has no licence file, so no external distribution right is assumed.",
-  "rule": "Byte copy. Change it upstream, then update the file, the revision and the digest together."
-}

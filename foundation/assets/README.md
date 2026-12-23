@@ -20,8 +20,7 @@ All from [Poly Haven](https://polyhaven.com/license), kept as WebP derivatives.
 
 ## First-party
 
-- `foundation/godot/stride.gd`: the studio's own locomotion module, a byte copy pinned by `stride.lock.json`. No
-  external licence is assumed for it.
+- `foundation/atum/`: the studio's own shared engine, byte copies pinned by `revision.json`. No external licence is assumed.
 - All geometry, material recipes, sounds, lights and cameras. No third-party room, furniture or city model.
 
 ## Dependencies
