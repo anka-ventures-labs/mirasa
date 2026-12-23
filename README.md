@@ -6,6 +6,7 @@ Created in [T3 Code](https://t3.codes).
 
 Walkable 3D tours of real homes, and the listing app around them.
 
+- [Where things stand and how to continue](session-logs/2026-12-23-handoff.md)
 - [Rebuild a home](skills/mirasa-apartment-reconstruction/SKILL.md): the procedure from photos and video to a checked tour
 - [Who does listing work, and how it starts](AGENTS.md)
 - [The tour engine](foundation/README.md): fresh-machine setup, build and checks. [The units](units/)

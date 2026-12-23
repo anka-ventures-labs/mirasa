@@ -28,6 +28,9 @@ average. In a fresh worktree the browser gates need `npm ci --prefix foundation`
 **Release record: version 10.** ZR3-1615 is live since 23 December with the shared room light
 ([shared room light](2026-12-23-shared-room-light.md)), built from `dbeb465`. Bundle `652ad34feb1e…`, all 24 served files compared with the build.
 
+**Release record: version 11.** ZR3-1615 is live since 23 December with the shared walking and measuring, built from `6c15e98`.
+Bundle `410d817b68ad…`, all 24 served files compared with the build. The Mac app is the same build.
+
 **Not moved: the made sounds.** Atum World now has an engine for recordings and holds that synthesised sounds are heard as fake.
 A home should take that engine and cleared recordings instead.
 
