@@ -390,7 +390,46 @@ func shade():
 		if item.kind!="move": continue
 		var n=building.find_child(item.node,true,false)
 		if n: carried.append([n,home(n)])
+	if lite: outline()
 	print("Radiosity surfaces ",surfaces.size()," reflection boxes ",rooms_seen.size()," light pages ",pages.size())
+
+func outline():
+	# The sun's shadow needs shapes, not finishes. Cast as drawn, every finish of every room costs a call
+	# in each cascade. What a finger points at has the same shape, so the fixed rooms cast it as one mesh,
+	# and whatever moves or can be hidden as one each. Panes stop the sun, as they do when drawn.
+	var known=spec.get("measure",{}).get("surfaces",{})
+	if known.is_empty(): return
+	var file=FileAccess.open("res://"+known.file,FileAccess.READ)
+	var apart=spec.get("loose",[]).map(func(item): return item.node)
+	var shapes={}
+	for c in known.chunks:
+		var n=building.find_child(c.node,false,false)
+		if n==null: continue
+		n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var carrier=building if role(n)=="interior" and not c.node in apart else n
+		file.seek(int(c.first)*12)
+		var corners=shapes.get(carrier,PackedVector3Array())
+		corners.append_array(file.get_buffer(int(c.count)*12).to_vector3_array())
+		shapes[carrier]=corners
+	var plain=StandardMaterial3D.new()
+	plain.resource_name="shadow"
+	for carrier in shapes:
+		# These triangles face either way, and a shadow drops the backs whatever the material says. Read
+		# from its end, the list holds the same triangles turned round.
+		var turned=shapes[carrier].duplicate()
+		turned.reverse()
+		shapes[carrier].append_array(turned)
+		var arrays=[]
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX]=shapes[carrier]
+		var shape=MeshInstance3D.new()
+		shape.name="Shadow"
+		shape.mesh=ArrayMesh.new()
+		shape.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+		shape.mesh.surface_set_material(0,plain)
+		shape.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		shape.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
+		carrier.add_child(shape)
 
 func page_of(n):
 	if pages.is_empty(): return -1
