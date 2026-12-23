@@ -178,9 +178,12 @@ class Tour {
   }
   async dock(selector) { await this.press('#dock-toggle'); await this.press(selector) }
   async room() { const at = await this.read('at'); return floorAt(at.x, at.z)?.id }
+  // How far the body gets. A page that hangs draws a still picture, which is not a still body, so
+  // three newer poses must have come in as well.
   async moved(ms = 700) {
-    const a = await this.read('at')
+    const n = await this.read('ticks'), a = await this.read('at')
     await this.page.waitForTimeout(ms)
+    await this.view.waitForFunction(n => window.t4.ticks >= n, n + 3, { polling: 16 })
     const b = await this.read('at')
     return Math.hypot(a.x - b.x, a.z - b.z)
   }
@@ -248,17 +251,19 @@ async function walking(tour) {
       if (await tour.moved(400) < .01) break
     }
     there ||= await tour.room() === goal
-    if (!there) {
-      const at = await tour.read('at')
-      const text = `${frame.views[index][0]} to ${goal} [${p[0].toFixed(1)}, ${p[2].toFixed(1)}] ended in ${await tour.room()} at [${at.x.toFixed(1)}, ${at.z.toFixed(1)}]`
-      const seated = frame.interactions.some(a => ['sit', 'lie'].includes(a.kind) && a.eye && Math.hypot(at.x - a.eye[0], at.z - a.eye[2]) < .1)
+    while (await tour.moved(300) > .01) assert(Date.now() - began < 25000, 'Never stopped')
+    // The finger can meet a chair in that room. Whoever sits down there has not walked to the floor behind it.
+    const at = await tour.read('at')
+    const seated = frame.interactions.some(a => ['sit', 'lie'].includes(a.kind) && a.eye && Math.hypot(at.x - a.eye[0], at.y - a.eye[1], at.z - a.eye[2]) < .1)
+    if (!there || seated) {
+      there = false
+      const text = `${frame.views[index][0]} to ${goal} [${p[0].toFixed(1)}, ${p[2].toFixed(1)}] ended ${seated ? 'on a seat ' : ''}in ${await tour.room()} at [${at.x.toFixed(1)}, ${at.z.toFixed(1)}]`
       assert(seated || (await tour.read('notices')).slice(before).includes('Open door first'), text)
       tour.short.push({ index, p, text })
       tour.goal = null
       assert(tour.short.length < 5, `Never reached the room that was tapped. ${tour.short.map(s => s.text).join('; ')}`)
     }
   } while (!there)
-  while (await tour.moved(300) > .01) assert(Date.now() - began < 25000, 'Never stopped')
   const seconds = (Date.now() - began) / 1000
   const at = await tour.read('at'), start = frame.views[tour.goal.index][1]
   const metres = Math.hypot(at.x - start[0], at.z - start[2])

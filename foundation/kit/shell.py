@@ -77,10 +77,12 @@ def cornice(s, p):
     w, h, d, top, e = p["width"], p["height"], p["depth"], p["y"], p["side"]
     a = np.linspace(0, pi / 2, 7)
     lip = 0.16
+    # It starts inside the wall. A slit there would show the wall behind it, which has no light of its own.
+    back = -0.005
     # From the wall outward: foot, lower step, curve, upper step. Each run is smooth in itself.
     curve = [(d * (lip + (1 - 2 * lip) * (1 - np.cos(t))), -h * (1 - lip) + h * (1 - 2 * lip) * np.sin(t)) for t in a]
     runs = [
-        [(0, -h), (d * lip, -h)],
+        [(back, -h), (d * lip, -h)],
         [(d * lip, -h), (d * lip, -h * (1 - lip))],
         curve,
         [(d * (1 - lip), -h * lip), (d, -h * lip)],
@@ -92,6 +94,13 @@ def cornice(s, p):
         far = np.r_[0, np.cumsum(np.hypot(np.diff(z), np.diff(y)))]
         uv = np.stack([np.stack([0 * far + v, far], -1) for v in (0, w)], 1)
         s.patch("joinery.white", sheet, uv=uv)
+    # Where a lower ceiling or a passage cuts it short, one looks at its end: up to the step, and the step.
+    for profile in ([runs[0][1], *curve], runs[-1]):
+        z, y = np.array(profile).T
+        for x in (-w / 2, w / 2):
+            across = (back + 0 * z, z) if x * e < 0 else (z, back + 0 * z)
+            sheet = np.stack([np.stack([0 * z + x, top + y, p["z"] + e * a], -1) for a in across], 1)
+            s.patch("joinery.white", sheet, uv=np.stack([np.stack([a, y], -1) for a in across], 1))
 
 
 @archetype(

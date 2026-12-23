@@ -14,7 +14,9 @@ import numpy as np
 
 from foundation import compile as compiler
 from foundation.assets import fetch
+from foundation.atum.solids.check import cast
 from foundation.kit import ARCHETYPES, blueprint, catalog, gates, schema, shell
+from foundation.kit.scene import Scene
 from foundation.materials import palette as colours
 from foundation.tools import new_unit
 from pipeline import trace_plan
@@ -396,6 +398,28 @@ class Kit(unittest.TestCase):
         crowns = {round(float(q[0][:, 1].max()), 2) for _, m, q, _ in s.walk() if m == "joinery.white" and not q.owner
                   and abs(np.ptp(q[0][:, 1]) - 0.016) < 1e-3}
         self.assertLessEqual({2.4, round(h, 2)}, crowns | {round(c + 0.084, 2) for c in crowns})
+
+    def test_a_crown_moulding_shows_no_hollow_where_it_ends(self):
+        """A lower ceiling cuts it short. Behind it lies wall that no light was measured on."""
+        s = Scene()
+        s.paint(*colours.resolve(colours.merge(None)[0])[:2])
+        for side in (1, -1):
+            s.parts.clear()
+            with s.frame(name="Apartment_Test"):
+                shell.cornice(s, dict(width=2.0, height=0.09, depth=0.08, y=2.6, z=side * 0.064, side=side))
+            pieces = [q for *_, q, _ in s.walk()]
+            p = np.concatenate([q[0][q[3].reshape(-1, 3)] for q in pieces]).astype("f8")
+            n = np.concatenate([q[1][q[3].reshape(-1, 3)[:, 0]] for q in pieces])
+            # Every face shows its front to the room, the ends too.
+            face = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
+            self.assertTrue(((face * n).sum(1) > 0).all())
+            # Rays along the wall into either end, and up the slit between moulding and wall.
+            inside = [(y, side * z) for y in np.linspace(2.515, 2.595, 9) for z in np.linspace(0.061, 0.072, 5)]
+            ways = [((e * 1.3, y, z), (-e, 0, 0)) for e in (-1, 1) for y, z in inside]
+            ways += [((x, 2.3, side * 0.062), (0, 1, 0)) for x in (-0.9, 0, 0.9)]
+            start, d = (np.array(v, float) for v in zip(*ways))
+            far, hit, _ = cast(start, d, p.reshape(-1, 3), np.arange(p.size // 3).reshape(-1, 3))
+            np.testing.assert_allclose(far, [0.3] * (2 * len(inside)) + [0.21] * 3, atol=1e-4)
 
     def test_a_curtain_hangs_from_the_box_over_its_window(self):
         unit = smoke()
