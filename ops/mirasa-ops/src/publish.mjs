@@ -37,6 +37,35 @@ function requireEngine(built, engineInstalled) {
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const RETRY_AFTER_MS = [1000, 4000, 12000];
+
+/**
+ * Send one staged file, again if the connection or the server drops it. The signed address takes
+ * the same bytes as often as they come, and nothing is public before the commit. A refusal, such
+ * as an expired signature, is final.
+ */
+export async function putStaged(fetchImpl, upload, body, waits = RETRY_AFTER_MS) {
+  for (let turn = 0; ; turn += 1) {
+    let problem;
+    try {
+      const res = await fetchImpl(upload.url, {
+        method: upload.method || "PUT",
+        headers: { ...(upload.headers || {}), "Content-Length": String(body.byteLength) },
+        body,
+      });
+      if (res.ok) return;
+      problem = `HTTP ${res.status}`;
+      if (res.status < 500 && res.status !== 408 && res.status !== 429) turn = waits.length;
+    } catch (error) {
+      problem = error.cause?.code ?? error.message;
+    }
+    if (turn >= waits.length) {
+      throw new Error(`Upload failed for staged object '${upload.path}' (${problem})`);
+    }
+    await new Promise((done) => setTimeout(done, waits[turn]));
+  }
+}
+
 async function stageBundleObjects({
   built,
   baseUrl,
@@ -88,20 +117,7 @@ async function stageBundleObjects({
         ? manifestBuf
         : readFileSync(built.filePathsMap.get(upload.path));
 
-    const putRes = await fetchImpl(upload.url, {
-      method: upload.method || "PUT",
-      headers: {
-        ...(upload.headers || {}),
-        "Content-Length": String(bodyBuf.byteLength),
-      },
-      body: bodyBuf,
-    });
-
-    if (!putRes.ok) {
-      throw new Error(
-        `Upload failed for staged object '${upload.path}' (HTTP ${putRes.status})`,
-      );
-    }
+    await putStaged(fetchImpl, upload, bodyBuf);
   }
 
   return signData;
