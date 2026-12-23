@@ -54,4 +54,5 @@ Kit, materials, trace and root suites pass. The builds are private and stay out 
 ## Where it stopped
 The first full build passed 32 of 43 gates, so it was no one-shot. The changes above answer its failures, and the second full
 build was stopped three minutes into its bake when the session was wrapped up. So none of them has been through the
-full gates yet, and the finished home has not been rebuilt with them. See `session-logs/2026-12-23-handoff.md` on main.
+full gates yet. Two tests in `tests/` still described the old bounced light and the old reflections; they follow the change now.
+The finished home has not been rebuilt with them. See `session-logs/2026-12-23-handoff.md` on main.

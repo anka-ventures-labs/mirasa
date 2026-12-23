@@ -198,6 +198,8 @@ AXES = np.array([[1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 0], [1, 0, 1], [0, 1, 1
 
 
 class Labelled:
+    glows = np.zeros(6, bool)  # Nothing here is a lamp
+
     def hit(self, start, d):
         return np.zeros(len(d), int), np.full(len(d), 9.0), None, None
 

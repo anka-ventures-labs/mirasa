@@ -537,7 +537,7 @@ class Contract(unittest.TestCase):
             '#include "roomlight.gdshaderinc"',
             "room_light(light_map,tint_map,UV2,light_scale)",
             "code.rgb*code.rgb*light_scale",
-            "tone*((baked.x+fill*near)*sky_light+baked.y*lamp_light)+pooled*baked.z*lamp_light",
+            "tone*((baked.x+fill*near*smoothstep(0.,.03,baked.x))*sky_light+baked.y*lamp_light)+pooled*baked.z*lamp_light",
             "if (OUTPUT_IS_SRGB)",
             "uniform sampler2D light_map : hint_default_black, filter_linear, repeat_disable;",
             "uniform sampler2D tint_map : hint_default_white, filter_linear, repeat_disable;",
