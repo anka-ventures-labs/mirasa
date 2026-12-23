@@ -18,6 +18,7 @@ class Vessel(NamedTuple):
     bore: float  # clear radius at the lip
     neck: float  # narrowest clear radius
     base: float  # material under the inner floor
+    ratio: float = 1.0  # depth over width of an oval
 
 
 def _runs(path, crease, marks):
@@ -275,6 +276,8 @@ def hollow_lathe(
             raise ValueError("The given cavity cuts into the floor")
         lip = cavity[:1]
         cavity = cavity[1:-1] if cavity[-1, 0] < EPS else cavity[1:]
+        if not len(cavity):
+            raise ValueError("The given cavity needs a wall between the lip and the middle of its floor")
     if (cavity[:, 0] < MIN_WALL).any() or (lip[:, 0] < MIN_WALL).any():
         raise ValueError("The cavity collapses onto the axis")
     # A profile point just above the floor would leave a sliver row.
@@ -322,5 +325,6 @@ def hollow_lathe(
         neck=float(min(lip[-1, 0], cavity[:, 0].min())),
         # A pedestal can be narrower than the cavity, so a given one promises the minimum.
         base=float(level - foot if inner is None else floor),
+        ratio=float(ratio),
     )
     return revolve(path, k, ratio, 40, marks, wall, factor), vessel

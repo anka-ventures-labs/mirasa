@@ -51,7 +51,8 @@ or `godot --path "$BUILD/MirasaAAA"` after one
 | Folder | Does |
 |---|---|
 | `kit/` | Reads and validates a unit, draws its rooms and furniture, splits it by room, and holds the gates |
-| `mesh/` | Closed solids: boxes, lathes, hollow vessels, cloth |
+| `atum/` | Shapes and their check from [Atum World](https://github.com/anka-ventures-labs/atum-world), the engine that several projects share. Copied from one commit, never edited here |
+| `mesh/` | The way to those shapes for this engine, and the tests that they hold in every fixture |
 | `materials/` | Palette from photos, its match against a render, texture recipes, room reflections |
 | `habitat/` | Baked light, and the runtime for doors, seats, taps and props |
 | `exterior/` | The view outside: a reviewed photograph or an illustration. `align.py` finds the cameras |
@@ -70,6 +71,18 @@ and `pipeline/unit_trace.py` turns a plan traced in pixels into `blueprint.json`
 `export_web.py` writes `godot/`, a folder that runs anywhere, and `delivery/`, the same bytes with the engine on a
 shared path and Brotli files beside the large ones. Of three scene packs a visitor loads one: `unit.mobile.pck`,
 `unit.desktop.pck`, or the portable `index.pck`.
+
+## Shared with other projects
+
+Closed bars, boards, tubes and hollow vessels, and the check for S1 to S3, live in Atum World under `tools/solids`.
+`atum/revision.json` names the commit and the digest of each file. To mend or extend them: change Atum World, get it reviewed
+and merged there, then
+
+    python foundation/atum/sync.py <clone of atum-world> <commit>
+    python -m unittest discover -s foundation/mesh -t .
+
+`sync.py` alone says whether the copy is still the recorded one, and the tests refuse an edited file. How a photo becomes a
+home stays here. What other worlds need too should go the same way as the shapes, one part at a time.
 
 ## Checks
 

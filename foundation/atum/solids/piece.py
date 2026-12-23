@@ -57,12 +57,10 @@ class Piece(tuple):
     def placed(self, T, origin, scale, body):
         """This piece under a linear map and offset, with winding kept outward."""
         p, n, uv, _ = self
-        reflected = bool(np.linalg.det(T) < 0)
-        i = (
-            grid_faces(len(p) // self.width, self.width, reflected)
-            if self.width
-            else fan_faces(len(p) - 1, self.last, reflected)
-        )
+        i = self[3]
+        if np.linalg.det(T) < 0:
+            # Turn the faces it has: it may be mirrored already. Grids keep i[2], fans i[0].
+            i = i.reshape(-1, 3)[:, [1, 0, 2] if self.width else [0, 2, 1]].ravel()
         return Piece(
             (p @ T.T + origin).astype("f"),
             norm(n @ np.linalg.inv(T)).astype("f"),
