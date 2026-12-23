@@ -21,7 +21,7 @@ which texels count as measured depends on the shape. The second home's 82 to 86 
 ## W3: the walker was right, the gate was not
 
 771 taps in the three homes of this repository, every view and floor point the gate may try, went through the player's own code. All 138
-walks ended within 7 cm of the tap. The gate had two holes:
+walks ended within 7.2 cm of the tap. The gate had two holes:
 
 - **A chair in the next room.** The tap meets the chair and the visitor sits down, as they should. The gate knew this only when they ended
   *outside* the room it wanted. Inside it, it reported a walk that stopped short: 0.66 m on a made-up home, on the same export that passes
