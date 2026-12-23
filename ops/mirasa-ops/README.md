@@ -36,6 +36,9 @@ node ops/mirasa-ops/bin/mirasa-ops.mjs referral approve|reject <refereeId> [--no
 node ops/mirasa-ops/bin/mirasa-ops.mjs grant <accountId> tour_credit <n> --reason "..."
 ```
 
+`publish` sends a file again after 1, 4 and 12 s if the connection drops or the server answers 5xx, 408 or 429. Any other
+refusal ends it. Nothing is public until the last step, so a publish that failed can simply be run again.
+
 ## What a bundle holds
 
 - `sanitize` strips EXIF, GPS, XMP, IPTC, comments and every APP2 block except the colour profile, and cuts bytes that
