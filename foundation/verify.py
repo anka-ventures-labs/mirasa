@@ -55,11 +55,11 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from foundation.atum.solids import Piece, foreign  # noqa: E402
+from foundation.atum.solids import check as check_shape  # noqa: E402
+from foundation.atum.solids.check import MIN_HEIGHT, cast, heights, join, topology, weld  # noqa: E402
+
 SCHEMA = "mirasa.solids/1"
-WELD = 5e-6  # metres. Far below any wall, just above float32 noise at 16 m.
-MIN_WALL = 0.0015
-# Zero area means a height under half a micron, whatever the triangle's length.
-MIN_HEIGHT = 5e-7
 EXTERIOR_RAYS = 2000
 DARK = 0.6
 GLAZE = 0.86
@@ -116,126 +116,7 @@ def load_glb(path):
     return nodes, sha256(data).hexdigest()
 
 
-# ---------- mesh topology ----------
-
-
-def settle(label):
-    """Collapse a label forest to its roots."""
-    while True:
-        up = label[label]
-        if np.array_equal(up, label):
-            return label
-        label = up
-
-
-def join(label, a, b):
-    """Merge the sets holding a[i] and b[i]."""
-    while True:
-        x, y = label[a], label[b]
-        if np.array_equal(x, y):
-            return label
-        np.minimum.at(label, np.maximum(x, y), np.minimum(x, y))
-        label = settle(label)
-
-
-def weld(p, tol=WELD):
-    """Vertex labels that agree wherever two points share a cell of any shifted grid."""
-    label = np.arange(len(p))
-    cells = (p - p.min(0)) / (2 * tol)
-    for shift in np.ndindex(2, 2, 2):
-        cell = np.floor(cells + np.array(shift) / 2).astype("i8")
-        _, first, inverse = np.unique(
-            cell, axis=0, return_index=True, return_inverse=True
-        )
-        label = join(label, np.arange(len(p)), first[inverse.ravel()])
-    return label
-
-
-def heights(p, tri):
-    """Smallest altitude of each triangle."""
-    a, b, c = p[tri[:, 0]], p[tri[:, 1]], p[tri[:, 2]]
-    double = np.linalg.norm(np.cross(b - a, c - a), axis=1)
-    longest = np.max([np.linalg.norm(e, axis=1) for e in (b - a, c - b, a - c)], axis=0)
-    return double / np.maximum(longest, 1e-12)
-
-
-def topology(p, n, tri):
-    """Defects of one body: open or shared edges, pinched vertices, bad faces, inversion."""
-    label = weld(p)
-    t = label[tri]
-    flat = (heights(p, tri) < MIN_HEIGHT) | (
-        (t[:, 0] == t[:, 1]) | (t[:, 1] == t[:, 2]) | (t[:, 2] == t[:, 0])
-    )
-    t, solid = t[~flat], tri[~flat]
-    size = len(p)
-    head, tail = t.ravel(), np.roll(t, -1, axis=1).ravel()
-    forward = head * size + tail
-    used = np.sort(forward)
-    repeated = int((np.diff(used) == 0).sum())
-    order = np.argsort(forward)
-    at = np.searchsorted(used, tail * size + head)
-    paired = used[np.minimum(at, len(used) - 1)] == tail * size + head
-    open_edges = int((~paired).sum())
-    pinched = 0
-    if not open_edges and not repeated and len(t):
-        # Corner (v, a, b) turns about v into the corner that starts with edge v -> b.
-        back = head * size + np.roll(t, -2, axis=1).ravel()
-        step = order[np.searchsorted(used, back)]
-        fan = join(np.arange(len(head)), np.arange(len(head)), step)
-        pinched = len(np.unique(fan)) - len(np.unique(head))
-    a, b, c = (p[solid[:, k]] for k in range(3))
-    face = np.cross(b - a, c - a)
-    face /= np.maximum(np.linalg.norm(face, axis=1, keepdims=True), 1e-20)
-    middle = p.mean(0)
-    volume = float((np.cross(a - middle, b - middle) * (c - middle)).sum() / 6)
-    lengths = np.linalg.norm(n[np.unique(tri)], axis=1)
-    against = int(((n[solid] * face[:, None]).sum(2) <= 0).sum())
-    return dict(
-        zero_area=int(flat.sum()),
-        open_edges=open_edges,
-        shared_edges=repeated,
-        pinched=pinched,
-        volume=volume,
-        bad_normals=int((~np.isfinite(lengths) | (abs(lengths - 1) > 1e-3)).sum())
-        + against,
-    )
-
-
-# ---------- rays ----------
-
-
-def cast(start, d, p, tri, every=False):
-    """Nearest hit of each ray on two-sided triangles: distance, triangle, facing.
-
-    Facing is +1 for a front face, -1 for a back face and 0 for a miss. With ``every``
-    return the full (ray, triangle) distance and facing tables instead."""
-    a = p[tri[:, 0]]
-    e1, e2 = p[tri[:, 1]] - a, p[tri[:, 2]] - a
-    normal = np.cross(e1, e2)
-    out = []
-    step = max(1, 2_000_000 // max(1, len(tri)))
-    for j in range(0, len(start), step):
-        o, r = start[j : j + step], d[j : j + step]
-        det = -(r @ normal.T)
-        with np.errstate(divide="ignore", invalid="ignore"):
-            away = o[:, None] - a[None]
-            t = (away * normal).sum(2) / det
-            q = np.cross(away, r[:, None])
-            u = (q * e2).sum(2) / det
-            v = -(q * e1).sum(2) / det
-            hit = (abs(det) > 1e-18) & (u >= -1e-9) & (v >= -1e-9)
-            hit &= (u + v <= 1 + 1e-9) & (t > 1e-7)
-        t = np.where(hit, t, np.inf)
-        if every:
-            out.append((t, np.where(hit, np.sign(det), 0)))
-            continue
-        k = t.argmin(1)
-        row = np.arange(len(o))
-        far = t[row, k]
-        out.append(
-            (far, k, np.where(np.isfinite(far), np.sign(det[row, k]), 0).astype(int))
-        )
-    return [np.concatenate(x) for x in zip(*out)]
+# ---------- rays from outside ----------
 
 
 def exterior(p, tri, count=EXTERIOR_RAYS, seed=7):
@@ -248,38 +129,6 @@ def exterior(p, tri, count=EXTERIOR_RAYS, seed=7):
     target = rng.uniform(low, high, (count, 3))
     _, _, facing = cast(target - d * 4 * np.linalg.norm(high - low), d, p, tri)
     return dict(hits=int((facing != 0).sum()), back=int((facing < 0).sum()))
-
-
-def crossings(p, tri, count=300, seed=11):
-    """Lines on which the winding number leaves {0, 1}: overlap or inversion."""
-    rng = np.random.default_rng(seed)
-    used = p[np.unique(tri)]
-    low, high = used.min(0), used.max(0)
-    d = rng.normal(size=(count, 3))
-    d /= np.linalg.norm(d, axis=1, keepdims=True)
-    start = rng.uniform(low, high, (count, 3)) - d * 4 * np.linalg.norm(high - low)
-    t, facing = cast(start, d, p, tri, every=True)
-    order = np.argsort(t, axis=1)
-    winding = np.cumsum(np.take_along_axis(facing, order, 1), axis=1)
-    return int(((winding < 0) | (winding > 1)).any(1).sum())
-
-
-def mouth_rays(mouth, along, across, down, inset=0.85):
-    """Axial, radial, oblique and grazing rays through an inset opening."""
-    start, d = [], []
-    for ring in (0, 0.35, 0.7, 1):
-        for a in np.linspace(0, 2 * np.pi, 16, endpoint=False) if ring else [0.0]:
-            spot = mouth + ring * inset * (np.cos(a) * along + np.sin(a) * across)
-            for lean in np.radians([0, 12, 25, 40, 55, 70, 82]):
-                for b in np.linspace(0.13, 0.13 + 2 * np.pi, 12, endpoint=False):
-                    side = np.cos(b) * along / np.linalg.norm(along)
-                    side = side + np.sin(b) * across / np.linalg.norm(across)
-                    start.append(spot)
-                    d.append(np.cos(lean) * down + np.sin(lean) * side)
-                    if not lean:
-                        break
-    d = np.array(d)
-    return np.array(start), d / np.linalg.norm(d, axis=1, keepdims=True)
 
 
 # ---------- bodies ----------
@@ -318,134 +167,24 @@ def gather(prims, spans):
     )
 
 
-def check_vessel(body, m, bad, seen):
-    """S1 and S3 for a hollow body with a declared mouth."""
-    mouth, floor, along, across = (
-        np.array(body[k]) for k in ("mouth", "floor", "along", "across")
-    )
-    p, tri, role = m["p"], m["tri"], m["role"]
-    depth = np.linalg.norm(floor - mouth)
-    down = (floor - mouth) / depth
-    # Start a hair above the lip's crown, so the first surface met is the real one.
-    start, d = mouth_rays(mouth - down * 1e-4, along, across, down)
-    far, hit, facing = cast(start, d, p, tri)
-    sideways = np.isin(role[hit], ["rim", "outer"]) | ~np.isfinite(far)
-    # Grazing rays may clear the lip altogether. Rays that enter must stay inside.
-    enters = (d @ down) * depth > 0
-    low = (d @ down) > np.cos(np.radians(60))
-    leaks = enters & (
-        (facing < 0) | (low & (facing == 0)) | (low & sideways & (role[hit] == "outer"))
-    )
-    seen["mouth_rays"] = len(d)
-    if leaks.any():
-        bad("S1", f"{int(leaks.sum())} of {len(d)} rays leave through the cavity")
-    if not np.isin(role[hit[low & (facing > 0)]], ["liner", "floor", "rim"]).all():
-        bad("S1", "a ray into the mouth met the wrong surface")
-    # A flat lid would stop the axial ray early.
-    axial, met, face = cast((mouth - down * 1e-4)[None], down[None], p, tri)
-    if not np.isfinite(axial[0]) or face[0] < 0 or abs(axial[0] - depth) > 0.002:
-        bad("S3", f"mouth is not clear down to the declared floor ({axial[0]:.4f} m)")
-    # Thickness: walk into the material from every triangle of the liner, lip and base.
-    centre = p[tri].mean(1)
-    face = np.cross(p[tri[:, 1]] - p[tri[:, 0]], p[tri[:, 2]] - p[tri[:, 0]])
-    face /= np.maximum(np.linalg.norm(face, axis=1, keepdims=True), 1e-20)
-    pick = np.flatnonzero(np.isin(role, ["liner", "floor", "rim", "base"]))
-    pick = pick[:: max(1, len(pick) // 1500)]
-    if not len(pick):
-        bad("S3", "no lip, liner or floor at all")
-        return
-    thick, _, out = cast(centre[pick], -face[pick], p, tri)
-    if (out >= 0).any():
-        bad("S3", "an inward ray does not leave through the far side of the wall")
-    seen["min_wall_mm"] = round(float(thick.min()) * 1000, 2)
-    if thick.min() < MIN_WALL:
-        bad("S3", f"wall thins to {thick.min() * 1000:.2f} mm")
-    base = thick[role[pick] == "floor"]
-    if not len(base):
-        bad("S3", "no floor under the cavity")
-        return
-    seen["min_base_mm"] = round(float(base.min()) * 1000, 2)
-    if base.min() < max(MIN_WALL, 0.9 * body["base"]):
-        bad("S3", f"floor thins to {base.min() * 1000:.2f} mm")
-
-
 def intruders(body, m, prims):
-    """Triangles of other bodies in the same node that a look into the mouth reveals."""
-    mouth, floor, along, across = (
-        np.array(body[k]) for k in ("mouth", "floor", "along", "across")
-    )
-    used = m["p"][np.unique(m["tri"])]
-    low, high = used.min(0), used.max(0)
+    """Triangles of other bodies in the same node that lie in the mouth or show in the cavity."""
     own = {
         (s["finish"], k)
         for s in body["spans"]
         for k in range(s["first"], s["first"] + s["count"])
     }
-    spots = []
-    for finish, prim in prims.items():
-        corners = prim["p"][prim["i"]]
-        near = ((corners > low) & (corners < high)).all(2).any(1)
-        spots += [
-            corners[k].mean(0)
-            for k in np.flatnonzero(near)
-            if (finish, int(k)) not in own
-        ]
-    if not spots:
-        return 0
-    spots = np.array(spots)
-    seen = np.zeros(len(spots), bool)
-    down = (floor - mouth) / np.linalg.norm(floor - mouth)
+    corners = [
+        prim["p"][prim["i"]][[(finish, k) not in own for k in range(len(prim["i"]))]]
+        for finish, prim in prims.items()
+    ]
+    corners = np.concatenate(corners)
     if "basin" in body["label"]:
         # The drain lies flat on the floor.
-        spots = spots[(floor - spots) @ down > 0.006]
-        seen = np.zeros(len(spots), bool)
-        if not len(spots):
-            return 0
-    for ring, turns in ((0, 1), (0.8, 8)):
-        for a in np.linspace(0, 2 * np.pi, turns, endpoint=False):
-            eye = mouth + ring * (np.cos(a) * along + np.sin(a) * across) - down * 1e-4
-            d = spots - eye
-            far = np.linalg.norm(d, axis=1)
-            hit, _, _ = cast(
-                np.broadcast_to(eye, d.shape), d / far[:, None], m["p"], m["tri"]
-            )
-            seen |= (hit > far) & (d @ down > 0)
-    return int(seen.sum())
-
-
-def check_receptacle(body, m, bad, seen):
-    """S1 for an open box assembled from overlapping closed bodies, such as a sink."""
-    mouth, floor, along, across = (
-        np.array(body[k]) for k in ("mouth", "floor", "along", "across")
-    )
-    down = (floor - mouth) / np.linalg.norm(floor - mouth)
-    u, v = np.meshgrid(np.linspace(-0.97, 0.97, 13), np.linspace(-0.97, 0.97, 13))
-    start, d = [], []
-    for lean in np.radians([0, 20, 45, 65]):
-        for b in np.linspace(0, 2 * np.pi, 8, endpoint=False) if lean else [0.0]:
-            side = np.cos(b) * along / np.linalg.norm(along)
-            side = side + np.sin(b) * across / np.linalg.norm(across)
-            spots = mouth + u.reshape(-1, 1) * along + v.reshape(-1, 1) * across
-            start.append(spots + down * 0.004)
-            d.append(
-                np.broadcast_to(np.cos(lean) * down + np.sin(lean) * side, spots.shape)
-            )
-    # Along the joints between floor and walls, aimed straight into the seam.
-    for t in np.linspace(-0.995, 0.995, 41):
-        for target in (
-            floor + t * along + across,
-            floor + t * along - across,
-            floor + along + t * across,
-            floor - along + t * across,
-        ):
-            start.append((mouth + down * 0.004)[None])
-            d.append((target - start[-1][0])[None])
-    start, d = np.concatenate(start), np.concatenate(d)
-    d = d / np.linalg.norm(d, axis=1, keepdims=True)
-    _, _, facing = cast(start, d, m["p"], m["tri"])
-    seen["mouth_rays"] = len(d)
-    if (facing <= 0).any():
-        bad("S1", f"{int((facing <= 0).sum())} of {len(d)} rays leak from the basin")
+        mouth, floor = np.array(body["mouth"]), np.array(body["floor"])
+        down = (floor - mouth) / np.linalg.norm(floor - mouth)
+        corners = corners[(floor - corners.mean(1)) @ down > 0.006]
+    return foreign(body, m, corners)
 
 
 def staged(m, rays=192, bounces=8):
@@ -547,27 +286,17 @@ def opening(body, albedo):
 
 
 def check_body(body, m):
-    problems, seen = [], {}
-
-    def bad(check, text):
-        problems.append((check, f"{body['label']} {body['id']}: {text}"))
-
-    if body["kind"] == "receptacle":
-        check_receptacle(body, m, bad, seen)
-        return problems, seen
-    found = topology(m["p"], m["n"], m["tri"])
-    seen["triangles"] = len(m["tri"])
-    for key in ("zero_area", "open_edges", "shared_edges", "pinched", "bad_normals"):
-        if found[key]:
-            bad("S2", f"{found[key]} {key.replace('_', ' ')}")
-    if found["volume"] <= 0:
-        bad("S2", f"signed volume {found['volume']:.3g}")
-    crossed = crossings(m["p"], m["tri"])
-    if crossed:
-        bad("S2", f"{crossed} lines find overlapping or inverted walls")
+    """S1 to S3 by the shared check, and S5 by this engine's light."""
+    # Its pieces are the runs of triangles that play one role.
+    cuts = np.flatnonzero(m["role"][1:] != m["role"][:-1]) + 1
+    pieces = []
+    for run in np.split(np.arange(len(m["tri"])), cuts):
+        used, local = np.unique(m["tri"][run], return_inverse=True)
+        pieces.append(Piece(m["p"][used], m["n"][used], None, local.ravel(), role=m["role"][run[0]]))
+    name = f"{body['label']} {body['id']}"
+    problems, seen = check_shape(dict(body, label=name), pieces)
     if body["kind"] == "vessel":
-        check_vessel(body, m, bad, seen)
-        check_dark(body, m, bad, seen)
+        check_dark(body, m, lambda code, text: problems.append((code, f"{name}: {text}")), seen)
     return problems, seen
 
 

@@ -7,7 +7,7 @@ keep failing on every shape below.
 
 import numpy as np
 
-from .piece import Piece, grid_faces, norm
+from . import Piece, grid_faces, norm
 
 CONSOLE = [
     (0.059, 0),

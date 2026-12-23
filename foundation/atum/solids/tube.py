@@ -15,12 +15,17 @@ def tube(path, r, k=10):
     if loop:
         a[-1] = a[0]
         tangent[0] = tangent[-1] = a[1] - a[-2]
+    if (np.linalg.norm(tangent, axis=1) < 1e-9).any():
+        raise ValueError("The path stops or turns straight back")
     tangent = norm(tangent)
     b = np.eye(3)[np.argmin(abs(tangent[0]))]
-    side = []
+    side, before = [], tangent[0]
     for t in tangent:
-        b = b - t * (t @ b)
-        b = b / max(np.linalg.norm(b), 1e-8)
+        across = b - t * (t @ b)
+        if np.linalg.norm(across) < 0.05:
+            # The path turned into its own side. Carry the side round the bend with it.
+            across = -np.sign(t @ b) * (before - t * (t @ before))
+        b, before = norm(across), t
         side.append(b)
     side = np.array(side)
     if loop:

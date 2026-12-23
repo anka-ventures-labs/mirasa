@@ -11,12 +11,15 @@ from unittest.mock import patch
 
 import numpy as np
 
+from importlib import import_module
+
 from foundation import compile as compiler
 from foundation import verify
 from foundation.kit import ARCHETYPES, blueprint
 from foundation.mesh import Piece, ball, disc, fan_faces, grid_faces, hollow_lathe, prism, tube
 from foundation.mesh import legacy_fixture as legacy
 
+shapes = import_module("foundation.atum.solids.check")  # the package has a function of that name
 ROOT = Path(__file__).resolve().parents[2]
 CONSOLE = legacy.CONSOLE[:5]
 
@@ -210,7 +213,7 @@ class NegativeControls(unittest.TestCase):
 
     def test_paper_thin_wall(self):
         # Two shells 0.8 mm apart are closed and dark, but not a wall.
-        with patch("foundation.mesh.lathe.MIN_WALL", 0.0005):
+        with patch("foundation.atum.solids.lathe.MIN_WALL", 0.0005):
             pieces, v = hollow_lathe(
                 "wine", CONSOLE, wall=0.0008, floor=0.003, detail=4
             )
@@ -269,7 +272,7 @@ class Exported(unittest.TestCase):
         # Ray counts matter for confidence in one unit, not for 200 copies of it.
         with patch.object(verify, "EXTERIOR_RAYS", 100):
             build = self.build(unit)
-            with patch.object(verify, "mouth_rays", thinned(verify.mouth_rays)):
+            with patch.object(shapes, "mouth_rays", thinned(shapes.mouth_rays)):
                 report = verify.verify(build, unit)
         self.assertEqual(report["problems"], [])
 

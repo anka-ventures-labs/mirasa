@@ -1,0 +1,13 @@
+{
+  "source": "https://github.com/anka-ventures-labs/atum-world",
+  "commit": "b718424ba63c28cf1043ed69d9c5b327496d2b42",
+  "files": {
+    "solids/__init__.py": "b1b5f28fd7adffea2310a4d636373e77df5fd2d14d3dbbbcca714c8f44f7b539",
+    "solids/check.py": "bce741524c4fbd85f78b293630314ee5a2a45ef66db554ffbeca85c6b522f122",
+    "solids/glb.py": "9a8dffad3a84f17c967bec0db4da285adf2e147756f9c0b810b707e0c371126a",
+    "solids/lathe.py": "c8e1441db8f1bf8632c2d142bef5b648cfb6fc65e569c31fb288c2682396fa73",
+    "solids/piece.py": "ab5f081cf2c265f4b75c38cc377ce9b27a5e2901688638359c0b5b0a0e19719d",
+    "solids/prism.py": "7aeef8d3278e9f471f8028611589eea48419ff4900f843dc5be344df5396b661",
+    "solids/tube.py": "d8d6f5b2bb3d0fc45e8e0cff363ff570b548c3e7bdd54cdb8b68108871a0a09d"
+  }
+}
