@@ -73,6 +73,7 @@ RUNTIME = [
     "godot/splat.gd",
     "godot/main.tscn",
     "godot/project.godot",
+    "atum/roomlight_view/roomlight.gdshaderinc",
     "atum/handling/handling.gd",
     "atum/handling/drape.gdshader",
     "habitat/habitat.gd",

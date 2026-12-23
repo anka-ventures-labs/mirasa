@@ -27,7 +27,7 @@ from .registry import ARCHETYPES
 ROOT = Path(__file__).resolve().parents[2]
 RADIUS = 0.184
 CELL = 0.05
-CODE = {".py", ".gd", ".gdshader", ".json", ".tscn", ".godot"}
+CODE = {".py", ".gd", ".gdshader", ".gdshaderinc", ".json", ".tscn", ".godot"}
 # Marks a home photo may show. The engine must not draw or name any of them.
 BRANDS = "toshiba samsung panasonic electrolux bosch hafele daikin vinhomes ikea malloca"
 PRIVATE = re.compile(r"/Users/|/Volumes/|/home/\w|/tmp/|[A-Za-z]:\\Users\\|~/(?!\.cache\b)\w|Path\.home\(\)")
@@ -159,7 +159,7 @@ def tokens(units, only="*"):
     return {t.lower() for t in found}
 
 
-TEXT = (".html", ".js", ".json", ".gd", ".gdshader", ".tscn", ".tres", ".import", ".remap",
+TEXT = (".html", ".js", ".json", ".gd", ".gdshader", ".gdshaderinc", ".tscn", ".tres", ".import", ".remap",
         ".cfg", ".godot", ".svg", ".txt", ".webmanifest", ".log")  # fmt: skip
 # Files that bring bytes of the engine or of pictures, where a short name turns up by chance.
 LONG = 6

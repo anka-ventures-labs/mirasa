@@ -242,7 +242,8 @@ class ProbeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             (root / "project.godot").write_text("config_version=5\n")
-            shutil.copy(ROOT / "foundation/godot/surface.gdshader", root)
+            for name in ("godot/surface.gdshader", "atum/roomlight_view/roomlight.gdshaderinc"):
+                shutil.copy(ROOT / "foundation" / name, root)
 
             def check(image):
                 Image.fromarray(image).save(root / "atlas.png")

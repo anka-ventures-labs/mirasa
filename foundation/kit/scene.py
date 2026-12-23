@@ -551,7 +551,7 @@ class Scene:
 
         patches, lit_, structure = [], [], []
         def take(group, m, piece, seen):
-            patches.append(pack.Patch(piece, group, m))
+            patches.append(pack.Patch(piece, group, m, moving=group.startswith("Part")))
             lit_.append(seen and self.shaded(m) and id(piece) not in self.unseen)
             shell = m in self.floors or self.look(m).get("name") in pack.STRUCTURE or not piece.owner
             structure.append(shell and not group.startswith("Part") and patches[-1].flat)

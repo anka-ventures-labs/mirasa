@@ -81,11 +81,11 @@ turned it into an oval shadow on the tiles.
 
 ## Baked light
 
-`foundation/habitat/bake.py` lights texels, so a wall is two triangles again. Every lit piece becomes one rectangle on a page (`foundation/habitat/pack.py`), found through `TEXCOORD_1`:
+`foundation/atum/roomlight/bake.py` lights texels, so a wall is two triangles again. Every lit piece becomes one rectangle on a page (`atlas.py` beside it), found through `TEXCOORD_1`:
 
 | Image | Holds |
 | --- | --- |
-| `light0.png` | Linear RGBA8. RGB is the square root of sky, lamp and downlight pool light over one scale each. Alpha is how open the nearest 35 cm are, never 0 |
+| `light0.png` | Linear RGBA8. RGB is the square root of sky, lamp and downlight pool light over one scale each. Sky and lamp are the brightest channel of their light, so tint times light is all of it. Alpha is how open the nearest 35 cm are, never 0 |
 | `tint0.png` | Linear RGB8 at half the size: the colour of the bounced light, largest channel 1 |
 
 `unit_frame.json` lists under `lightmap` which page each assembly uses, and size, gutter and scales per tier. The native player has 4096 texels a side, every Web pack 2048. Both come from one bake: the native chart has `2w - 1` samples where the Web has `w`, so they share their end points. The two scene files differ in UV2 only. Pages must stay lossless, linear, without mips and without repeat. `surface.gdshader` adds

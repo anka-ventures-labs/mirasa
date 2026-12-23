@@ -51,10 +51,10 @@ or `godot --path "$BUILD/MirasaAAA"` after one
 | Folder | Does |
 |---|---|
 | `kit/` | Reads and validates a unit, draws its rooms and furniture, splits it by room, and holds the gates |
-| `atum/` | Shapes with their check, and doors, curtains, seats and things to lift, from [Atum World](https://github.com/anka-ventures-labs/atum-world), the engine that several projects share. Copied from one commit, never edited here |
+| `atum/` | Shapes with their check, baked room light, and doors, curtains, seats and things to lift, from [Atum World](https://github.com/anka-ventures-labs/atum-world), the engine that several projects share. Copied from one commit, never edited here |
 | `mesh/` | The way to those shapes for this engine, and the tests that they hold in every fixture |
 | `materials/` | Palette from photos, its match against a render, texture recipes, room reflections |
-| `habitat/` | Baked light, and what a home adds to the shared doors, seats and props |
+| `habitat/` | What a home adds to the baked light, doors, seats and props |
 | `exterior/` | The view outside: a reviewed photograph or an illustration. `align.py` finds the cameras |
 | `nav/` | Walking lattice, measurable surfaces, loose furniture |
 | `audio/` | Every sound, made from numbers |
@@ -76,6 +76,7 @@ shared path and Brotli files beside the large ones. Of three scene packs a visit
 
 Closed bars, boards, tubes and hollow vessels, and the check for S1 to S3, live in Atum World under `tools/solids`.
 Doors, panels, curtains, taps, seats and carried things live there under `addons/anka_world/handling`.
+The baker of room light is `tools/roomlight`, and `addons/anka_world/roomlight` reads its pages in a shader.
 `atum/revision.json` names the commit and the digest of each file. To mend or extend them: change Atum World, get it reviewed
 and merged there, then
 

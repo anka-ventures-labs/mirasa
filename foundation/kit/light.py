@@ -152,25 +152,26 @@ class Space:
         u = unit(np.cross(n, np.eye(3)[abs(n).argmin()]))
         d = (np.cos(turn) * r)[:, None] * u + (np.sin(turn) * r)[:, None] * np.cross(n, u)
         d = (d + np.sqrt(1 - r**2)[:, None] * n).astype("f4")
-        luma = np.array([0.2126, 0.7152, 0.0722])
         start = np.repeat(np.asarray(p + n * 0.002, "f4"), rays, 0)
         way = np.tile(d, (len(p), 1))
         got = self.scene.run(np.ascontiguousarray(start), np.ascontiguousarray(way), output=1)
         hit = got["primID"].astype("i8")
-        out = np.zeros((len(hit), 2))
+        out = np.zeros((len(hit), 2, 3))
         miss = hit < 0
         self.slot = (~miss & (got["tfar"] < SLOT[1])).reshape(len(p), rays).mean(1) > SLOT[0]
-        out[miss, 0] = sky(way[miss]) @ luma
+        out[miss, 0] = sky(way[miss])
         k, a, b = hit[~miss], got["u"][~miss, None], got["v"][~miss, None]
         at = self.uv[k, 0] * (1 - a - b) + self.uv[k, 1] * a + self.uv[k, 2] * b
         seen = np.zeros((len(k), 7))
         for page in np.unique(self.page[k]):
             mine = self.page[k] == page
             seen[mine] = self.pages.read(page, at[mine] * self.pages.size)
-        # A page keeps the luminance of the light and, apart from it, a colour of any size.
-        bounce = (seen[:, 4:] * self.albedo[k]) @ luma / np.maximum(seen[:, 4:] @ luma, 1e-6)
-        out[~miss] = np.c_[seen[:, 0], seen[:, 1] + seen[:, 2]] * bounce[:, None]
-        return out.reshape(len(p), rays, 2).mean(1) + np.c_[np.zeros(len(p)), self.strip(p, n)]
+        # As the player shows it: sky and lamps share the tint, a pool comes straight from its lamp.
+        tint = seen[:, 4:]
+        room = np.stack([tint * seen[:, :1], tint * seen[:, 1:2] + seen[:, 2:3]], 1)
+        out[~miss] = room * self.albedo[k][:, None]
+        # A page keeps the brightest channel of what arrives, and its colour apart from it.
+        return out.reshape(len(p), rays, 2, 3).mean(1).max(-1) + np.c_[np.zeros(len(p)), self.strip(p, n)]
 
     def strip(self, p, n):
         """Direct light of the linear lamps, as foundation/habitat/bake.py defines them."""

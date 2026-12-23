@@ -17,8 +17,13 @@ HERE = Path(__file__).resolve().parent
 RECORD = HERE / "revision.json"
 SOURCE = "https://github.com/anka-ventures-labs/atum-world"
 # folder there: folder here. Code only: the README of a part is read there.
-TAKES = {"tools/solids": "solids", "addons/anka_world/handling": "handling"}
-CODE = {".py", ".gd", ".gdshader"}
+TAKES = {
+    "tools/solids": "solids",
+    "tools/roomlight": "roomlight",
+    "addons/anka_world/roomlight": "roomlight_view",
+    "addons/anka_world/handling": "handling",
+}
+CODE = {".py", ".gd", ".gdshader", ".gdshaderinc"}
 
 
 def git(clone, *args):
