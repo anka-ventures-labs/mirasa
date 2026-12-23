@@ -1,9 +1,15 @@
 {
   "source": "https://github.com/anka-ventures-labs/atum-world",
-  "commit": "9c936016f1611efad08e45c03b95cc90444e005b",
+  "commit": "60ee9d5037223a7abcb63a5c531a3213c612a594",
   "files": {
     "handling/drape.gdshader": "d7cc5f553084a1f2526853db5d1821645937903639befe374ec5c86125eddc61",
     "handling/handling.gd": "bd697805231a662bc1bd49685331a0858e6474639730bf74ef7acd42dd03fa99",
+    "measuring/fit.gd": "6317575917b62b321614699aeb1cd64025dc528eaa1ee346016568639839b74c",
+    "measuring/marks.gd": "cf469fac301839c540b5b5a2fdfec0abf108342afe7f1733119fcf213aa32cf0",
+    "measuring/surfaces.gd": "643a0b4d090600cfe3a9b8566dbeb9b1cf64d00b7369dd3097310abcd56ad354",
+    "measuring/tape.gd": "5beac7eaae3b79c86a708034751e81af7fd61e1ca9d5e1cd82ab3ac86b199631",
+    "pointing/__init__.py": "948092949cdbef9b7ea032aaf204ebfc854fd9fb1b75326d8cd2f937b0c82dda",
+    "pointing/surfaces.py": "7cb15ceaf5f3b96f69819258986186827db684ae6ea2c5292cdaeded24996457",
     "roomlight/__init__.py": "d2a416666c3ee50e3cdbc0fe7f2b810eb5189d00d0ebf459df3485877d1393f9",
     "roomlight/atlas.py": "117a877fd7c8f8942f5aac7b280baacb4a028d0792f918810fdf724c6b1ac8f4",
     "roomlight/bake.py": "361725da11772947abbd85011de5bc755fcaf16bfe1ee1525615462a6f66d3e1",
@@ -15,6 +21,12 @@
     "solids/lathe.py": "c8e1441db8f1bf8632c2d142bef5b648cfb6fc65e569c31fb288c2682396fa73",
     "solids/piece.py": "ab5f081cf2c265f4b75c38cc377ce9b27a5e2901688638359c0b5b0a0e19719d",
     "solids/prism.py": "7aeef8d3278e9f471f8028611589eea48419ff4900f843dc5be344df5396b661",
-    "solids/tube.py": "d8d6f5b2bb3d0fc45e8e0cff363ff570b548c3e7bdd54cdb8b68108871a0a09d"
+    "solids/tube.py": "d8d6f5b2bb3d0fc45e8e0cff363ff570b548c3e7bdd54cdb8b68108871a0a09d",
+    "walkgrid/__init__.py": "bb68f42fb3d9f5b4251bf962f0d1605ce7f2237bbd2f0e440f5ab32126d8b74a",
+    "walkgrid/grid.py": "5b6a3027e0106d9271fd2224b0337e13559d7de2160f05f1307ce039febda9b1",
+    "walking/ground.gd": "9cd81f3dac191764fbd84daa74fbcb837afc1083b2d0fd89cdc00d2c03ce8970",
+    "walking/stride.gd": "de26b23e2657d60be8a31e39617c943f138f0ed75d43f5f5db816decaf613f61",
+    "walking/walker.gd": "e3ea4da57b364fb7179d960cda64e0554ae6863bb0a1e74054c871bf924dcba0",
+    "walking/wayfinder.gd": "8cea7af1e3c850391df0b86a19e5738797fc6cac21175e3cd8d08a90b35bc606"
   }
 }

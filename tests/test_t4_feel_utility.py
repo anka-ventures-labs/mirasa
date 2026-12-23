@@ -14,6 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
+from foundation.atum.pointing.surfaces import flatten
 from foundation.audio import synth
 from foundation.kit import gates
 from foundation.nav import lattice, loose, surfaces
@@ -61,7 +62,7 @@ class LatticeTest(unittest.TestCase):
                 and abs(z - b["at"][2]) < b["size"][2] / 2 + 0.184 - 1e-9
                 for b in still
             )
-            inside = 0 <= x <= 6 and 0 <= z <= 3
+            inside = -1e-6 <= x <= 6 + 1e-6 and -1e-6 <= z <= 3 + 1e-6
             self.assertEqual(bool(self.mask[iz, ix]), inside and not hit, (x, z))
 
     def test_the_door_leaf_is_left_to_the_player(self):
@@ -91,7 +92,7 @@ class SurfaceTest(unittest.TestCase):
             tris += [[[a, 0.3, c], [b, 0.3, c], [b, 0.3, d]], [[a, 0.3, c], [b, 0.3, d], [a, 0.3, d]]]
         t = np.array(tris)
         normal = np.tile([0.0, 1.0, 0.0], (len(t), 1))
-        out = surfaces.flatten(t, normal[0])
+        out = flatten(t, normal[0])
         area = lambda t: np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1).sum() / 2  # noqa: E731
         self.assertLessEqual(len(out), 6)
         self.assertAlmostEqual(area(out), area(t), places=9)

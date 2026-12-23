@@ -22,6 +22,10 @@ TAKES = {
     "tools/roomlight": "roomlight",
     "addons/anka_world/roomlight": "roomlight_view",
     "addons/anka_world/handling": "handling",
+    "tools/walking": "walkgrid",
+    "addons/anka_world/walking": "walking",
+    "tools/measuring": "pointing",
+    "addons/anka_world/measuring": "measuring",
 }
 CODE = {".py", ".gd", ".gdshader", ".gdshaderinc"}
 

@@ -59,9 +59,7 @@ RUNTIME = [
     "godot/tour.gd",
     "godot/host_web.gd",
     "godot/unit_frame.gd",
-    "godot/stride.gd",
     "godot/feel_hooks.gd",
-    "godot/pathfind.gd",
     "godot/measure.gd",
     "godot/audio.gd",
     "godot/surface.gdshader",
@@ -75,6 +73,14 @@ RUNTIME = [
     "godot/project.godot",
     "atum/roomlight_view/roomlight.gdshaderinc",
     "atum/handling/handling.gd",
+    "atum/walking/stride.gd",
+    "atum/walking/ground.gd",
+    "atum/walking/wayfinder.gd",
+    "atum/walking/walker.gd",
+    "atum/measuring/surfaces.gd",
+    "atum/measuring/tape.gd",
+    "atum/measuring/fit.gd",
+    "atum/measuring/marks.gd",
     "atum/handling/drape.gdshader",
     "habitat/habitat.gd",
     "habitat/check.gd",
@@ -459,7 +465,6 @@ def build(
     used = {name: paint["maps"][name] for name in sorted(named)}
     needed = sorted({a for spec in used.values() for a in surface.assets_of(spec)})
     files = fetch.ensure([*needed, *SKIES], offline=offline)
-    fetch.stride()
     cache = Path(cache) if cache else root / "pbr-cache"
     drawn = surface.render(used, cache, files.__getitem__)
 
