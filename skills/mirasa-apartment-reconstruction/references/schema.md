@@ -192,6 +192,9 @@ An `assembly` is the escape for one odd object: solid boxes, cylinders and the l
 one: W7 fails for a mirror that no view shows. Start with a view that has a metre of free floor ahead. Without any the
 compiler finds one per room, which is enough for a first look and not for the final gate. `walks`:
 lists of points that must stay free, one from the entrance to every room. `splat`: the name of an optional scan.
+`start` is what a visit finds: `"curtains": "drawn"` and `"television": "off"`, as most listings are photographed. A door with
+`"shut": true` is drawn open, so its rooms are checked and lit, and a visit starts with it shut. With `"drapes": false` a curtain
+draws its sheers only.
 
 ```json tour
 {
@@ -303,7 +306,7 @@ the wanted colour by it in linear light. `"relief": false` keeps a polished slab
 both languages, and the `view` that shows the same place. The first photo is the loading picture.
 
 `hide` is optional: areas to blur before the photo is public, each `[left, top, right, bottom]` as fractions of the
-picture. Use it for a person in a mirror, a screen or a document. `foundation/tools/gallery.py` applies it to the
+picture. Use it for a person in a mirror, a screen or a document. Areas must not overlap: join them into one. `foundation/tools/gallery.py` applies it to the
 sanitised copy, never to the original, and P2 looks at the published pixels to see that it was done.
 
 ```json photos

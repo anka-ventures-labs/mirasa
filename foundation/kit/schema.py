@@ -370,6 +370,7 @@ def unit_schema():
                 views=arr(view, 0, 64),
                 walks=arr(arr(POINT, 2, 64), 0, 32),
                 splat=dict(type="string", pattern=r"^[\w-]{1,64}$"),
+                start=obj(curtains=dict(enum=["open", "drawn"]), television=dict(enum=["on", "off"])),
             ),
         ),
     }

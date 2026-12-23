@@ -470,6 +470,7 @@ def shoe_cabinet(s, p):
         shelves=whole(5, 2, 9),
         base_doors=flag(False),
         lit=flag(False, "A thin light under each board, near the back."),
+        glow=num(0.06, 0.005, 1, "Strength of each light for each metre."),
     ),
     slots=dict(body="joinery.dark", back="joinery.deep", doors="joinery.light",
                pulls="metal.black"),
@@ -487,9 +488,8 @@ def bookshelf(s, p):
         s.box("joinery.dark", 0, y, 0, w - 0.044, 0.022, d, 0.002)
         if p["lit"] and y > 0.3:
             s.box("light", 0, y - 0.014, -d / 2 + 0.04, w - 0.08, 0.005, 0.01)
+            s.glow((-w / 2 + 0.05, y - 0.02, -d / 2 + 0.06), (w / 2 - 0.05, y - 0.02, -d / 2 + 0.06), 0.6, p["glow"] * w)
     s.box("joinery.deep", 0, h / 2, -d / 2 + 0.005, w - 0.044, h - 0.03, 0.008)
-    if p["lit"]:
-        s.glow((-w / 2 + 0.05, h * 0.5, d / 2), (w / 2 - 0.05, h * 0.5, d / 2), 1.0, 0.08)
     if p["base_doors"]:
         low, top = _boards(p)[0], _boards(p)[1]
         for e in (-1, 1):

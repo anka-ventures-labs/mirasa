@@ -5,6 +5,8 @@ var film: StandardMaterial3D
 var focus: Button
 var playing := true
 var source_color: Color
+var tied := [] # Drapes that stay gathered while their sheers draw
+var thin := [] # Sheers, which the day shines through
 
 func setup(model, data, blocks, eye, screen=null):
 	film=screen
@@ -17,9 +19,31 @@ func setup(model, data, blocks, eye, screen=null):
 		# ``inward`` is signed in the wall's own frame, which is mirrored for a wall of constant x.
 		c.front=-c.inward if c.axis=="z" else c.inward
 	super(model,data,blocks,eye)
+	for cloth in panels:
+		if cloth.get_shader_parameter("sheer"):
+			cloth.shader=preload("sheer.gdshader")
+			thin.append(cloth)
+	for c in data.get("curtains",[]):
+		if c.get("drapes",true): continue
+		var panel=model.find_child(c.name,false,false)
+		for i in panel.mesh.get_surface_count():
+			var cloth=panel.get_surface_override_material(i)
+			if not cloth.get_shader_parameter("sheer"): tied.append(cloth)
+	var start=data.get("start",{})
+	if start.get("curtains","")=="drawn":
+		closed=true
+		travel=1.
+		hem=1.
+		for cloth in panels:
+			for key in ["draw","hem"]: cloth.set_shader_parameter(key,0. if cloth in tied else 1.)
+	if film and start.get("television","")=="off": act({"kind":"tv"})
 	for a in items:
 		# Doors inside a home are drawn standing open, the entry shut.
 		if a.kind=="door": a.shut=a.entry
+		# It is lit and checked as drawn, and only a visit starts with it shut.
+		if a.get("rests","")=="shut":
+			a.on=true
+			animate_leaf(a,1.)
 	focus=Button.new()
 	focus.focus_mode=Control.FOCUS_NONE
 	focus.set_anchors_preset(Control.PRESET_CENTER)
@@ -51,5 +75,7 @@ func act(a) -> void:
 
 func tick(dt,enabled):
 	super(dt,enabled)
+	for cloth in tied:
+		for key in ["draw","hem"]: cloth.set_shader_parameter(key,0.)
 	focus.visible=enabled and prompt!="" and not OS.has_feature("web")
 	focus.text="F   "+prompt

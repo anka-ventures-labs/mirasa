@@ -419,6 +419,7 @@ def riser(s, e):
         mirror_doors=whole(2, 1, 5),
         backsplash=num(0.1, 0, 0.4),
         lit=flag(True, "Thin lights over and under the mirror and under the cabinet."),
+        glow=num(0.35, 0.02, 2, "Strength of each light for each metre."),
     ),
     slots=dict(
         counter="stone.counter", bowl="ceramic.white", tap="metal.chrome",
@@ -466,9 +467,9 @@ def wash_counter(s, p):
         s.box("joinery.deep", w * (i / p["mirror_doors"] - 0.5), y, thick + 0.004, 0.003, h, 0.002)
     looking_glass(s, 0, y, thick + 0.0075, w - 0.004, h - 0.004)
     if p["lit"]:
-        for v, reach in ((y0 - 0.008, 1.0), (y0 + h + 0.008, 1.3), (foot - 0.01, 0.9)):
+        for v, reach, up in ((y0 - 0.008, 1.0, -1), (y0 + h + 0.008, 1.3, 1), (foot - 0.01, 0.9, -1)):
             s.box("light", 0, v, 0.05, w - 0.06, 0.008, 0.012)
-            s.glow((-w / 2 + 0.03, v, 0.07), (w / 2 - 0.03, v, 0.07), reach, 0.12)
+            s.glow((-w / 2 + 0.03, v + up * 0.006, 0.08), (w / 2 - 0.03, v + up * 0.006, 0.08), reach, p["glow"] * w, up)
 
 
 @archetype(

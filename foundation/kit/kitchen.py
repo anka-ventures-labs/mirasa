@@ -277,6 +277,7 @@ def _sink(p):
         splash=num(0.694, 0.08, 1.4, "Height of the splashback, low where the run backs onto a half wall."),
         uppers=flag(True),
         under_light=flag(True, "A lit strip under the wall units."),
+        glow=num(0.2, 0.02, 4, "Strength of that strip over its whole length."),
     ),
     slots=dict(
         carcass="joinery.mid",
@@ -333,7 +334,7 @@ def kitchen_run(s, p):
             hood(s, dict(style=p["hood"]))
     if p["uppers"] and p["under_light"]:
         s.box("light", middle + 0.007, 1.52, 0.215, length - 0.01, 0.012, 0.02)
-        s.glow((0.02, 1.512, 0.215), (length - 0.006, 1.512, 0.215), 1.7, 0.2)
+        s.glow((0.02, 1.512, 0.215), (length - 0.006, 1.512, 0.215), 1.7, p["glow"])
     counter(s, dict(length=length), (c, half, p["sink"] == "double") if half else None)
     if half:
         with s.feature("sink"):

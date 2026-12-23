@@ -192,12 +192,12 @@ def leaf(pen, x, y, r, turn, fill, line, slim=0.24, veins=0):
 
 
 @recipe
-def picture(c, motif, ground, colours, count=9, size=0.16, cloth=False):
+def picture(c, motif, ground, colours, count=9, size=0.16, cloth=False, disc=0):
     """A generic picture or printed cloth, drawn from a motif, a ground and a few colours.
 
     It repeats without a seam, so one recipe serves a framed canvas and a printed cover.
     ``flowers``, ``leaves``, ``strokes``, ``hills``, ``dashes``, ``towers``, ``mane``, ``cables``
-    and ``houndstooth`` copy no existing work. The three pictures among the last four fill one frame."""
+    and ``houndstooth`` copy no existing work. ``disc`` is the radius of a sun behind the hills. The three pictures among the last four fill one frame."""
     rng = c.rand
     paints = [tuple(int(v) for v in col) for col in colours]
     im = Image.new("RGB", (N, N), tuple(int(v) for v in ground))
@@ -253,8 +253,11 @@ def picture(c, motif, ground, colours, count=9, size=0.16, cloth=False):
             fill = tuple(int(np.clip(v * rng.uniform(0.85, 1.15), 0, 255)) for v in fill)
             pen.line([(x, y), (x + r * np.cos(away), y + r * np.sin(away))], fill=fill, width=wide)
     elif motif == "hills":
+        if disc:
+            pen.ellipse([(0.5 - disc) * N, (0.4 - disc) * N, (0.5 + disc) * N, (0.4 + disc) * N], fill=paints[-1])
+        low = 0.5 if disc else 0.3
         for k in range(count):
-            foot = (0.3 + 0.7 * k / count) * N
+            foot = (low + (1 - low) * k / count) * N
             waves = sum(float(rng.normal(0, 1)) * np.sin(2 * pi * f * c.x[0] + float(rng.uniform(0, 6))) / f for f in (1, 2, 3, 5))
             line = foot + waves * size * N * 0.6
             pen.polygon([(0, N), *zip(range(N), line.tolist()), (N, N)], fill=paints[k % len(paints)])
@@ -356,13 +359,14 @@ def fragments(c, field, count=420):
 
 
 @recipe
-def stone(c, base, figure="band", tiles=3, strength=1, relief=True):
+def stone(c, base, figure="band", tiles=3, strength=1, relief=True, rows=0):
     """Honed stone. ``vein`` closes into marble figure, ``band`` drifts along a slab, ``cloud`` is concrete.
     ``trowel`` is mottled concrete with short dark drag marks, as printed papers show it. ``breccia``
     is broken stone: fragments of uneven tone in a net of pale veins. ``sweep`` is white marble with
     long veins that cross the slab at a slant and fade, bold at a high ``strength``.
 
-    ``strength`` pales the figure, for a stone that is nearly plain. A polished slab has no
+    ``tiles`` stand side by side in one map. ``rows`` sets how many lie above each other, for tiles
+    that are not square. ``strength`` pales the figure, for a stone that is nearly plain. A polished slab has no
     ``relief``: it then costs one map in place of three."""
     field = c.source("field_stream", c.name + ".field")
     f = c.octaves(field)
@@ -403,7 +407,8 @@ def stone(c, base, figure="band", tiles=3, strength=1, relief=True):
     grout = 0
     if tiles:
         edge = np.minimum(
-            abs((c.x * tiles + 0.5) % 1 - 0.5), abs((c.y * tiles + 0.5) % 1 - 0.5)
+            abs((c.x * tiles + 0.5) % 1 - 0.5),
+            abs((c.y * (rows or tiles) + 0.5) % 1 - 0.5) * tiles / (rows or tiles),
         )
         grout = np.clip(2.3 - edge * 450, 0, 1)
     a = (
@@ -645,6 +650,17 @@ def kind_of(name):
     if stem.startswith("probe"):
         return "probe"
     return "normal" if stem.endswith("N") else "data" if stem.endswith("ORM") else "colour"
+
+
+def plain_mb(folder):
+    """What uncompressed textures of a staged project take once uploaded."""
+    total = 0
+    for path in Path(folder).glob("*.png"):
+        with Image.open(path) as im:
+            w, h = im.size
+        data = path.stem.startswith(("probe", "light", "tint"))
+        total += w * h * 4 * (1 if data else 4 / 3)
+    return total / 2**20
 
 
 def stage(source, target, maps, heroes, tier=None):

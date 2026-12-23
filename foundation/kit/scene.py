@@ -200,15 +200,15 @@ class Scene:
         self.props[name] = label
         return name
 
-    def glow(self, a, b, reach, power):
+    def glow(self, a, b, reach, power, up=-1):
         # A lit strip with no realtime light of its own: the bake stores its direct pool.
         self.spec.setdefault("strips", []).append(
             {
                 "from": self.world_point(*a),
                 "to": self.world_point(*b),
-                "facing": [0, -1, 0],
+                "facing": [0, up, 0],
                 "reach": reach,
-                "power": power,
+                "power": round(power, 4),
             }
         )
 
@@ -690,6 +690,9 @@ class Scene:
                 listed[m]["family"] = family
             if self.materials[m][3]:
                 listed[m]["map"] = self.materials[m][3]
+            if self.materials[m][6]:
+                # It gives light and shows none, so the lightmap has no place for it.
+                listed[m]["glow"] = True
         return listed
 
     def tones(self, cache):

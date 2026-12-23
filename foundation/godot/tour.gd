@@ -58,6 +58,7 @@ var baked := false
 var lite := false
 var surfaces := []
 var drape_fill := []
+var frosted := {} # Obscured window glass, and how bright it is by day
 # Baked builds carry sky and lamp light in lightmap pages (foundation/habitat/bake.py). The
 # environment then supplies reflections only, and each surface adds its own indirect light.
 # One entry per page: its light and tint, and the scale of each light.
@@ -107,6 +108,11 @@ func _ready():
 	if "--interactions" in args:
 		# The check draws the curtains itself, and a stand-in view opens with them drawn.
 		habitat.closed=false
+		if not habitat.playing: habitat.act({"kind":"tv"})
+		for a in habitat.items:
+			if a.get("rests","")!="shut": continue
+			a.on=false
+			habitat.animate_leaf(a,0.)
 		load("res://check.gd").run(self)
 		await finish()
 	elif capture:
@@ -194,6 +200,7 @@ func build():
 			if m.resource_name == "film":
 				screen=m
 				screen.uv1_scale=Vector3(.85,.85,1)
+			if kind(m,"class")=="frosted": frosted[m]=m.emission_energy_multiplier
 			if kind(m,"class")=="glazing": n.set_surface_override_material(i,glass_shader)
 			if m.resource_name == "glass" and not clear.has(m):
 				clear[m]=true
@@ -521,7 +528,12 @@ func lighting():
 	world.environment=env
 	add_child(world)
 	sun.shadow_enabled=true
-	sun.directional_shadow_max_distance=95
+	# Only the home itself takes this shadow. Cascades beyond it would draw every room again.
+	var across=(unit.bounds_max-unit.bounds_min).length()+2.
+	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance=across
+	sun.directional_shadow_split_1=clampf(9.5/across,.2,.7)
+	sun.directional_shadow_fade_start=1.
 	# No angular distance: PCSS over the 130 m tower depth range finds no blocker indoors and
 	# floods shaded walls with hatched sunlight. Filtered cascades stay closed.
 	sun.shadow_blur=2.0
@@ -624,6 +636,7 @@ func set_time(t):
 	sun.light_energy=[1.19,1.45,1.78,.166][t]
 	sun.light_specular=.49 if t==2 else .71
 	glass_shader.set_shader_parameter("night",float(t==3))
+	for m in frosted: m.emission_energy_multiplier=frosted[m]*[.85,1.,.7,.02][t]
 	for l in lamps:l[0].light_energy=l[1]*([.89,1,.57,.023][t] if l[2] else float(lit))
 	if baked:
 		# Every diffuse bounce is explicit, so the environment keeps only its reflections.
@@ -640,6 +653,8 @@ func set_time(t):
 		if lite:
 			var soft=sky*.09+lamp*.07
 			for cloth in habitat.panels: cloth.set_shader_parameter("around",Vector3(soft.r,soft.g,soft.b))
+		var behind=sky*.75+lamp*(.07 if lite else .02)
+		for cloth in habitat.thin: cloth.set_shader_parameter("around",Vector3(behind.r,behind.g,behind.b))
 	if fixtures: fixtures.emission_energy_multiplier=1.45 if lit else 0
 	for p in probes:
 		p.position.y=spec.ceiling_height*.5+.001*t

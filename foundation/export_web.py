@@ -36,6 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from foundation.habitat import pack as light  # noqa: E402
 from foundation.kit import pack, privacy  # noqa: E402
+from foundation.kit.budgets import MEMORY  # noqa: E402
 from foundation.materials import surface  # noqa: E402
 
 ENGINE = {
@@ -60,6 +61,7 @@ SCRIPTS = [
 ]
 SHADERS = [
     "drape.gdshader",
+    "sheer.gdshader",
     "roomlight.gdshaderinc",
     "surface.gdshader",
     "mirror.gdshader",
@@ -202,10 +204,17 @@ def project(tier):
             if max(sky.size) > plan["sky"]:
                 sky.thumbnail((plan["sky"], plan["sky"]), Image.Resampling.LANCZOS)
                 sky.save(dest / name, "WEBP", quality=90, method=6)
-    made = surface.stage(root / "tex", dest / "tex", frame["maps"], frame["heroes"], tier)
+    heroes = list(frame["heroes"])
+    while True:
+        made = surface.stage(root / "tex", dest / "tex", frame["maps"], heroes, tier)
+        if "lightmap" in frame:
+            # Every pack takes the Web tier: its own pages, and the scene whose UV2 fits them.
+            made |= light.stage(root / "light/web", dest / "tex")
+        # Plain pictures weigh most. Where they pass the ceiling, the fallback gives up its large maps first.
+        if tier != "portable" or not heroes or surface.plain_mb(dest / "tex") + 2 < MEMORY[tier][1]:
+            break
+        print(f"{tier}: {heroes.pop()} keeps the ordinary size, or the textures would pass their ceiling")
     if "lightmap" in frame:
-        # Every pack takes the Web tier: its own pages, and the scene whose UV2 fits them.
-        made |= light.stage(root / "light/web", dest / "tex")
         shutil.copy(root / "light/web/unit.glb", dest / "unit.bin")
     (dest / "project.godot").write_text(
         config.replace("[application]", "[application]\nboot_splash/show_image=false")

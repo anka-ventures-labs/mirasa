@@ -167,7 +167,7 @@ def fan(s, p):
     "table_lamp",
     "Decor",
     "prop",
-    styles=dict(pleated={}, dome={}),
+    styles=dict(pleated={}, dome={}, globe={}),
     params=dict(height=num(0.4, 0.2, 0.8)),
     slots=dict(shade="textile.light", base="timber.frame"),
     nominal=(0.24, 0.24, 0, 0),
@@ -175,8 +175,20 @@ def fan(s, p):
     loose=True,
 )
 def table_lamp(s, p):
-    """A pleated cone on a turned foot, or a metal dome on a bent stem."""
+    """A pleated cone on a turned foot, a metal dome on a bent stem, or a ribbed globe on a metal cone."""
     h = p["height"]
+    if p["style"] == "globe":
+        r = 0.27 * h
+        # A tall cone of metal carries the globe.
+        t, v = np.meshgrid(np.linspace(0, 2 * pi, 33), [0.0, 1.0])
+        wide, high = (0.135 - 0.075 * v) * h, v * (h - 1.7 * r)
+        s.disc("timber.frame", 0, 0, 0, 0.135 * h, 0.004, 32)
+        s.patch("timber.frame", np.stack([wide * np.cos(t), high, wide * np.sin(t)], -1)[:, ::-1])
+        t, v = np.meshgrid(np.linspace(0, 2 * pi, 97), np.linspace(0.04, 0.985, 12) * pi)
+        rib = 1 - 0.06 * (1 - np.abs(np.sin(8 * t)))
+        ball = np.stack([rib * np.sin(v) * np.cos(t), np.cos(v) * -0.86, rib * np.sin(v) * np.sin(t)], -1) * r
+        s.patch("textile.light", (ball + [0, h - 0.9 * r, 0])[:, ::-1])
+        return
     if p["style"] == "pleated":
         s.ball("timber.frame", 0, 0.24 * h, 0, 0.17 * h, 0.24 * h, 0.17 * h, 20)
         s.rod("timber.frame", [0, 0.4 * h, 0], [0, 0.62 * h, 0], 0.01)
@@ -229,11 +241,15 @@ def soft(s, m, w, h, d, seed, flat=False):
     turn = np.random.default_rng(seed).uniform(0, 6, 3)
     puff = np.maximum((1 - u**2) * (1 - v**2), 0) ** 0.42 * (1 + 0.04 * np.sin(5 * u + turn[0]) * np.cos(4 * v + turn[1]))
     x, y = u * w / 2 * (1 - 0.06 * (1 - v**2) * u**2), v * h / 2 * (1 - 0.06 * (1 - u**2) * v**2)
+    body, sides = dict(kind="solid"), []
     for e in (1, -1):
         z = e * (d / 2 * puff + 0.001)
         p = np.stack([x, y, z], -1) if not flat else np.stack([x, z + d / 2, -y], -1)
         uv = np.stack([x, y], -1)
-        s.patch(m, p if e > 0 else p[:, ::-1], uv=uv if e > 0 else uv[:, ::-1])
+        s.patch(m, p if e > 0 else p[:, ::-1], uv=uv if e > 0 else uv[:, ::-1], body=body)
+        sides.append(np.concatenate([p[0, :-1], p[:-1, -1], p[-1, :0:-1], p[::-1, 0]]))
+    # The seam itself. Without it a pillow in the hand is open all round.
+    s.patch(m, np.stack(sides[::-1]), body=body)
 
 
 @archetype(

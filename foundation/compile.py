@@ -77,6 +77,7 @@ RUNTIME = [
     "atum/handling/handling.gd",
     "atum/handling/drape.gdshader",
     "habitat/habitat.gd",
+    "habitat/sheer.gdshader",
     "habitat/check.gd",
 ]
 DRAFT_RAYS = 16
@@ -169,6 +170,7 @@ def project_frame(s, unit, rects):
         view_labels=labels,
         walks=tour.get("walks", []),
         splat=tour.get("splat"),
+        start=tour.get("start", {}),
         plan=dict(
             status=evidence["plan"]["status"],
             dimensions=evidence.get("scale", {}).get("dimensions", "estimated"),

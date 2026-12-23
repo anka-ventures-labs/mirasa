@@ -125,6 +125,7 @@ Wall-hung washstand: a stone top with one or two sunken bowls, drawers, an open 
 | `mirror_doors` | 2 | 1 to 5 |  |
 | `backsplash` | 0.1 | 0 to 0.4 |  |
 | `lit` | true | true or false | Thin lights over and under the mirror and under the cabinet. |
+| `glow` | 0.35 | 0.02 to 2 | Strength of each light for each metre. |
 
 ## Decor
 
@@ -248,10 +249,10 @@ Wall-hung indoor unit with a rounded face and an air slot.
 
 ### `table_lamp`
 
-A pleated cone on a turned foot, or a metal dome on a bent stem.
+A pleated cone on a turned foot, a metal dome on a bent stem, or a ribbed globe on a metal cone.
 
 - Footprint: 0.24 × 0.24 m (width × depth)
-- Styles: `pleated`, `dome`
+- Styles: `pleated`, `dome`, `globe`
 - Finish slots: `shade` = textile.light, `base` = timber.frame
 - Loose furniture
 
@@ -359,6 +360,7 @@ Glazed case with thin frames and boards on a plain base.
 | `doors` | 2 | 1 to 4 |  |
 | `shelves` | 4 | 1 to 8 |  |
 | `lit` | true | true or false | Thin lights under the boards. |
+| `glow` | 0.06 | 0.005 to 1 | Strength of each light for each metre. |
 
 ### `half_wall`
 
@@ -377,6 +379,7 @@ A low wall with a ledge, as behind a counter or beside a stair.
 | `ledge_thickness` | 0.03 | 0.01 to 0.1 |  |
 | `joints` | 0 | 0 to 8 | Fine upright joints in the front. |
 | `lit` | false | true or false | A light under the ledge. |
+| `glow` | 0.4 | 0.02 to 2 | Strength of that light for each metre. |
 
 ### `low_cabinet`
 
@@ -450,6 +453,7 @@ A flat or ribbed facing on a wall: stone, timber, cloth or paint, with optional 
 | `rows` | 0 | 0 to 8 | Fine level joints that divide the panel evenly. |
 | `joint_width` | 0.004 | 0.002 to 0.03 |  |
 | `halo` | none | `none` · `foot` · `head` · `both` · `sides` | Edges with a hidden light behind them. |
+| `glow` | 0.3 | 0.02 to 2 | Strength of that light for each metre. |
 
 ## Kitchen
 
@@ -531,6 +535,7 @@ A straight run composed of base units, counter, sink, hob, hood and uppers.
 | `splash` | 0.694 | 0.08 to 1.4 | Height of the splashback, low where the run backs onto a half wall. |
 | `uppers` | true | true or false |  |
 | `under_light` | true | true or false | A lit strip under the wall units. |
+| `glow` | 0.2 | 0.02 to 4 | Strength of that strip over its whole length. |
 
 ### `oven`
 
@@ -749,6 +754,7 @@ Swing door with frame, leaf, lever and a leaf collider that follows it.
 | `swing_dir` | 1 | `-1` · `1` | Way it opens along the other axis. |
 | `film` | 0 | 0 to 3 | Glazed only: height of a frosted film from the foot. |
 | `lines` | true | true or false | Two fine lines across a flush leaf. |
+| `shut` | false | true or false | An inner door that a visit finds shut, such as one to a private lift lobby. The door to the outside always is. |
 | `side_leaf` | 0 | 0 to 0.7 | Width of a narrow fixed leaf with one tall pane, at the end away from the hinge. 0 for none. |
 
 ### `landing`
@@ -1112,6 +1118,7 @@ Pleated panels that draw along a rail, or a fixed roller blind.
 |---|---|---|---|
 | `stack` | split | `split` · `low` · `high` | Where the panels gather, along the wall axis. |
 | `drop` | 0.35 | 0.02 to 1 | Roller only: share of the opening that is covered. |
+| `drapes` | true | true or false | Off: only the sheers draw, and the drapes stay gathered at the sides. |
 | `rail` | 0 | 0 to 6 | Height of the rail on the wall. At 0 the curtain hangs from the ceiling. |
 | `detail` | 1 | 0.4 to 1 | Fineness of the folds. Take 0.7 in a home with three or more curtained openings. |
 
@@ -1134,6 +1141,7 @@ Upright case with evenly spaced boards and optional doors below.
 | `shelves` | 5 | 2 to 9 |  |
 | `base_doors` | false | true or false |  |
 | `lit` | false | true or false | A thin light under each board, near the back. |
+| `glow` | 0.06 | 0.005 to 1 | Strength of each light for each metre. |
 
 ### `console`
 

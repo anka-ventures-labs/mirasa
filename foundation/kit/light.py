@@ -247,8 +247,9 @@ def l1(kept, nodes, tier, frame, problems, report):
             continue
         for finish, prim in prims.items():
             if prim["light"] is None:
-                kind = frame["materials"].get(finish, {}).get("class")
-                if finish not in glowing and kind not in ("glazing", "mirror", *glowing):
+                known = frame["materials"].get(finish, {})
+                kind = known.get("class")
+                if finish not in glowing and kind not in ("glazing", "mirror", *glowing) and not known.get("glow"):
                     problems.append(("L1", f"{tier}: {name} {finish} has no UV2"))
                 continue
             mask = owned.get((name, finish))

@@ -40,6 +40,7 @@ def flutes(s, m, x, y, z, w, h, pitch=0.045, deep=0.012):
         rows=whole(0, 0, 8, "Fine level joints that divide the panel evenly."),
         joint_width=num(0.004, 0.002, 0.03),
         halo=pick("none", "none", "foot", "head", "both", "sides", note="Edges with a hidden light behind them."),
+        glow=num(0.3, 0.02, 2, "Strength of that light for each metre."),
     ),
     slots=dict(panel="joinery.light", strip="timber.frame", joint="joinery.deep"),
     nominal=lambda p: (p["width"], p["depth"], 0, p["depth"] / 2),
@@ -59,7 +60,7 @@ def wall_panel(s, p):
     for at in {"foot": (-1,), "head": (1,), "both": (-1, 1)}.get(p["halo"], ()):
         edge = y + at * (h / 2 + 0.006)
         s.box("light", 0, edge, d * 0.35, w - 0.02, 0.01, 0.008)
-        s.glow((-w / 2, edge + at * 0.01, d * 0.6), (w / 2, edge + at * 0.01, d * 0.6), 1.0, 0.12)
+        s.glow((-w / 2, edge + at * 0.01, d * 0.6), (w / 2, edge + at * 0.01, d * 0.6), 1.0, p["glow"] * w, at)
     for at in (-1, 1) if p["halo"] == "sides" else ():
         s.box("light", at * (w / 2 + 0.006), y, d * 0.35, 0.01, h - 0.02, 0.008)
     for i in range(p["strips"]):
@@ -119,6 +120,7 @@ def wall_moulding(s, p):
         ledge_thickness=num(0.03, 0.01, 0.1),
         joints=whole(0, 0, 8, "Fine upright joints in the front."),
         lit=flag(False, "A light under the ledge."),
+        glow=num(0.4, 0.02, 2, "Strength of that light for each metre."),
     ),
     slots=dict(body="joinery.mid", ledge="stone.counter", joint="joinery.deep"),
     nominal=lambda p: (p["width"], p["depth"], 0, 0),
@@ -133,7 +135,7 @@ def half_wall(s, p):
         s.box("joinery.deep", ((i + 1) / (p["joints"] + 1) - 0.5) * w, (h - t) / 2, d / 2, 0.004, h - t - 0.004, 0.003)
     if p["lit"]:
         s.box("light", 0, h - t - 0.006, d / 2 + 0.008, w - 0.04, 0.008, 0.01)
-        s.glow((-w / 2, h - t - 0.02, d / 2 + 0.03), (w / 2, h - t - 0.02, d / 2 + 0.03), 1.4, 0.15)
+        s.glow((-w / 2, h - t - 0.02, d / 2 + 0.03), (w / 2, h - t - 0.02, d / 2 + 0.03), 1.4, p["glow"] * w)
 
 
 @archetype(
@@ -274,6 +276,7 @@ def wall_cabinet(s, p):
         doors=whole(2, 1, 4),
         shelves=whole(4, 1, 8),
         lit=flag(True, "Thin lights under the boards."),
+        glow=num(0.06, 0.005, 1, "Strength of each light for each metre."),
     ),
     slots=dict(frame="metal.black", back="panel.black", base="joinery.white"),
     nominal=lambda p: (p["width"], p["depth"], 0, p["depth"] / 2),
@@ -293,6 +296,7 @@ def display_cabinet(s, p):
         s.box("metal.black", 0, y, d / 2 - 0.02, w - 0.046, 0.014, d - 0.06, 0.002)
         if p["lit"]:
             s.box("light", 0, y - 0.01, d / 2 - 0.05, w - 0.08, 0.005, 0.008)
+            s.glow((-w / 2 + 0.05, y - 0.016, d / 2 - 0.05), (w / 2 - 0.05, y - 0.016, d / 2 - 0.05), 0.6, p["glow"] * w)
     a = w / p["doors"]
     for i in range(p["doors"]):
         x = (i + 0.5) * a - w / 2

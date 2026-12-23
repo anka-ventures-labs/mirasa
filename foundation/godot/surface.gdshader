@@ -105,7 +105,7 @@ void fragment(){
 		tone = COLOR.rgb/max(max(COLOR.r,COLOR.g),max(COLOR.b,.004));
 	}
 	// The tint is the colour of bounced light. A pool comes straight from its lamp.
-	vec3 room = tone*((baked.x+fill*near)*sky_light+baked.y*lamp_light)+pooled*baked.z*lamp_light;
+	vec3 room = tone*((baked.x+fill*near*smoothstep(0.,.03,baked.x))*sky_light+baked.y*lamp_light)+pooled*baked.z*lamp_light;
 	float rim = pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),3.);
 	vec3 glow = max((1.-METALLIC)*mix(room,open_air,outdoor)*orm.r*(1.+fuzz*rim),vec3(0.));
 	if (OUTPUT_IS_SRGB) {

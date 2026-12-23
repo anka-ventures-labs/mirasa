@@ -58,6 +58,7 @@ def head(s, p):
         ),
         film=num(0, 0, 3, "Glazed only: height of a frosted film from the foot."),
         lines=flag(True, "Two fine lines across a flush leaf."),
+        shut=flag(False, "An inner door that a visit finds shut, such as one to a private lift lobby. The door to the outside always is."),
         side_leaf=num(0, 0, 0.7, "Width of a narrow fixed leaf with one tall pane, at the end away from the hinge. 0 for none."),
     ),
     slots=dict(
@@ -138,6 +139,7 @@ def swing_leaf(s, p):
         pivot=s.world_point(side * leaf / 2, 0, 0),
         angle=angle if entry else -angle,
         entry=entry,
+        **({"rests": "shut"} if p["shut"] and not entry else {}),
     )
     with s.frame(side * leaf / 2, 0, 0, 0 if entry else angle, name=name):
         x = -side * leaf / 2
@@ -550,6 +552,7 @@ def landing(s, p):
             note="Where the panels gather, along the wall axis.",
         ),
         drop=num(0.35, 0.02, 1, "Roller only: share of the opening that is covered."),
+        drapes=flag(True, "Off: only the sheers draw, and the drapes stay gathered at the sides."),
         rail=num(0, 0, 6, "Height of the rail on the wall. At 0 the curtain hangs from the ceiling."),
         detail=num(1, 0.4, 1, "Fineness of the folds. Take 0.7 in a home with three or more curtained openings."),
     ),
@@ -593,6 +596,7 @@ def curtain(s, p):
                 span=span,
                 height=h,
                 weave=s.resolve("textile.curtain"),
+                drapes=p["drapes"],
             )
         )
         kept = s.origin

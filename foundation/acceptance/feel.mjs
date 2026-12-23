@@ -262,7 +262,8 @@ async function walking(tour) {
   const seconds = (Date.now() - began) / 1000
   const at = await tour.read('at'), start = frame.views[tour.goal.index][1]
   const metres = Math.hypot(at.x - start[0], at.z - start[2])
-  assert(Math.hypot(at.x - tour.goal.p[0], at.z - tour.goal.p[2]) < .45, 'Stopped somewhere else')
+  assert(Math.hypot(at.x - tour.goal.p[0], at.z - tour.goal.p[2]) < .45,
+    `Stopped ${Math.hypot(at.x - tour.goal.p[0], at.z - tour.goal.p[2]).toFixed(2)} m from the tap: at [${at.x.toFixed(2)}, ${at.z.toFixed(2)}] for [${tour.goal.p[0].toFixed(2)}, ${tour.goal.p[2].toFixed(2)}] in ${goal}, from ${frame.views[tour.goal.index][0]}`)
 
   // A stick or a key takes over, and letting go leaves the body where it is.
   await startWalk(tour)
@@ -467,7 +468,10 @@ async function measuring(tour, shot) {
   await tour.dock('#measure')
   await tour.view.waitForSelector('#ruler:not([hidden])')
   assert.equal((await tour.read('measure')).active, true)
-  const walls = frame.colliders.filter(c => c.kind === 'wall')
+  // Bare walls, and whatever is fixed flat to them: a tape stops at the cladding.
+  const walls = frame.colliders.filter(c => c.kind === 'wall').concat(frame.measure.volumes
+    .filter(v => v.kind === 'fixture' && v.min[1] < 2.1 && v.max[1] > 2.3)
+    .map(v => ({ at: v.min.map((a, i) => (a + v.max[i]) / 2), size: v.min.map((a, i) => v.max[i] - a) })))
   // A tap can land on a door frame or a pelmet just before the wall. That is another
   // distance and a fair one, so such a pair is passed over. A tape that is wrong finds none.
   let read = null, tape = null
