@@ -528,6 +528,7 @@ A straight run composed of base units, counter, sink, hob, hood and uppers.
 | `sink` | double | `double` · `single` · `none` |  |
 | `cooktop` | induction_2 | `induction_2` · `gas_2` · `none` |  |
 | `hood` | slim | `slim` · `chimney` · `none` |  |
+| `splash` | 0.694 | 0.08 to 1.4 | Height of the splashback, low where the run backs onto a half wall. |
 | `uppers` | true | true or false |  |
 | `under_light` | true | true or false | A lit strip under the wall units. |
 
@@ -579,6 +580,7 @@ Glazed panel between the counter and the wall units.
 | Parameter | Default | Allowed | Meaning |
 |---|---|---|---|
 | `length` | 3.206 | 0.3 to 8 |  |
+| `height` | 0.694 | 0.08 to 1.4 | Height above the counter. |
 
 ### `tap`
 
@@ -793,7 +795,7 @@ Window over a sill: fixed, with a sliding sash, or with a top-hung sash over a f
 
 - Styles: `slide_sill`, `fixed`, `sash_over_fixed`
 - Handed features (low or high end of the wall): `active` (high by default)
-- Finish slots: `frame` = metal.black, `pelmet` = joinery.trim, `wall` = wall.paint
+- Finish slots: `frame` = metal.black, `pelmet` = joinery.trim, `wall` = wall.paint, `frost` = sheer
 
 | Parameter | Default | Allowed | Meaning |
 |---|---|---|---|
@@ -1217,7 +1219,7 @@ Low table: a drawer box on hairpin legs, a slab on two trestles, two round nesti
 - Footprint: 1.22 × 0.62 m (width × depth)
 - Styles: `box_hairpin`, `slab`, `nest_round`, `oval_glass`, `drum`
 - Supports: `top` at 0.486 m
-- Finish slots: `body` = joinery.deep, `top` = joinery.dark, `metal` = metal.black, `glass` = glass
+- Finish slots: `body` = joinery.deep, `top` = joinery.dark, `metal` = metal.black, `glass` = glass, `edge` = metal.steel
 - Loose furniture
 
 ### `desk`

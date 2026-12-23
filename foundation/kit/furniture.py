@@ -1004,7 +1004,7 @@ LOW = {"oval_glass": 0.42, "drum": 0.37}
     "fixture",
     styles=dict(box_hairpin={}, slab={}, nest_round={}, oval_glass={}, drum={}),
     slots=dict(
-        body="joinery.deep", top="joinery.dark", metal="metal.black", glass="glass"
+        body="joinery.deep", top="joinery.dark", metal="metal.black", glass="glass", edge="metal.steel"
     ),
     nominal=lambda p: {"nest_round": (0.72, 0.86, 0, 0), "oval_glass": (1.2, 0.66, 0, 0), "drum": (0.6, 0.6, 0, 0)}.get(p["style"], (1.22, 0.62, 0, 0)),
     supports=lambda p: {"top": (0, 0.52, -0.07) if p["style"] == "nest_round" else (0, LOW.get(p["style"], 0.486), 0)},
@@ -1021,6 +1021,9 @@ def coffee_table(s, p):
         return
     if p["style"] == "oval_glass":
         s.disc("glass", 0, 0.408, 0, 0.6, 0.012, 64, 0.55)
+        # Clear glass shows by its edge.
+        a = np.linspace(0, 2 * pi, 65)
+        s.tube("metal.steel", np.stack([0.598 * np.cos(a), 0 * a + 0.414, 0.329 * np.sin(a)], -1), 0.0065, 6)
         # An upright panel bent like an S carries the glass from end to end.
         x = np.linspace(-0.42, 0.42, 29)
         s.beam("joinery.deep", np.stack([x, 0 * x + 0.205, 0.17 * np.sin(x * 5.2)], -1), 0.03, 0.405, k=6)

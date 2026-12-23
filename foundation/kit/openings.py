@@ -299,7 +299,7 @@ def four_panels(s, p):
         wires=flag(False, "sash_over_fixed: thin safety wires behind the sash."),
         frosted=flag(False, "A translucent film over the glass, as in a bathroom."),
     ),
-    slots=dict(frame="metal.black", pelmet="joinery.trim", wall="wall.paint"),
+    slots=dict(frame="metal.black", pelmet="joinery.trim", wall="wall.paint", frost="sheer"),
     handed=dict(active=lambda p: 0 if p["style"] == "fixed" else p["active"]),
 )
 def window(s, p):
@@ -311,8 +311,12 @@ def window(s, p):
     frame_bars(s, p, h)
     middle = (top + h) / 2
     if p["frosted"]:
-        s.box("sheer", 0, middle, -p["inward"] * 0.012, w - 0.06, top - 0.01 - h, 0.004)
-    if p["style"] == "fixed":
+        # Two panes this close fight for the same pixels from across a room, so a fixed one is frosted through.
+        fixed = p["style"] == "fixed"
+        s.box("sheer", 0, middle, 0 if fixed else -p["inward"] * 0.03, w - 0.06, top - 0.01 - h, 0.009 if fixed else 0.004)
+    if p["style"] == "fixed" and p["frosted"]:
+        pass
+    elif p["style"] == "fixed":
         s.box("glass", 0, middle, 0, w - 0.06, top - 0.01 - h, 0.009)
     elif p["style"] == "sash_over_fixed":
         sash_window(s, p, w, h, top)

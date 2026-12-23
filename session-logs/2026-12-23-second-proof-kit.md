@@ -24,6 +24,10 @@ drum tables, four-door refrigerator, hinged wardrobe pairs, ribbed panel, side l
 Stone figures `cloud`, `trowel` (mottled, with short drag marks), `breccia`, `sweep`; the straight-grained veneer `combed`; picture motifs `towers`, `mane`, `cables`, `houndstooth`.
 
 ## Checks
-A curtain may hang from a `rail` below the ceiling. A washer's drum is dark whatever its door wears.
+A curtain may hang from a `rail` below the ceiling. A washer's drum is dark whatever its door wears. A splashback may stop low
+where the run backs onto a half wall. A clear table top shows by its edge. A fixed frosted window is frosted through: glass
+and film 7 mm apart fought for the same pixels from across the room.
+
+The measuring check allows a skin on one wall of a pair only, as rooms now have since paper joined the wall core.
 
 Kit, materials, trace and root suites pass. The builds are private and stay out of git.

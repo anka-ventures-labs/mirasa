@@ -236,14 +236,14 @@ def oven(s, p):
     "splashback",
     "Kitchen",
     "part",
-    params=dict(length=num(3.206, 0.3, 8)),
+    params=dict(length=num(3.206, 0.3, 8), height=num(0.694, 0.08, 1.4, "Height above the counter.")),
     slots=dict(panel="accent.splash"),
     nominal=lambda p: (p["length"], 0.03, p["length"] / 2, 0.015),
 )
 def splashback(s, p):
     """Glazed panel between the counter and the wall units."""
-    length = p["length"]
-    s.box("accent.splash", length / 2, 1.199, 0.021, length, 0.694, 0.029, 0.006)
+    length, high = p["length"], p["height"]
+    s.box("accent.splash", length / 2, 0.852 + high / 2, 0.021, length, high, 0.029, 0.006)
 
 
 def _length(p):
@@ -274,6 +274,7 @@ def _sink(p):
         sink=pick("double", "double", "single", "none"),
         cooktop=pick("induction_2", "induction_2", "gas_2", "none"),
         hood=pick("slim", "slim", "chimney", "none"),
+        splash=num(0.694, 0.08, 1.4, "Height of the splashback, low where the run backs onto a half wall."),
         uppers=flag(True),
         under_light=flag(True, "A lit strip under the wall units."),
     ),
@@ -300,7 +301,7 @@ def _sink(p):
         if p["cooktop"] == "none"
         else int(np.sign(round(p["hob_at"] * MODULE - _length(p) / 2, 3))),
     ),
-    supports=lambda p: {"counter": (0, TOP, 0), "splash": (0, 1.2, 0.036)},
+    supports=lambda p: {"counter": (0, TOP, 0), "splash": (0, 0.853 + p["splash"] / 2, 0.036)},
     inventory=lambda p: {"sink": {"double": 2, "single": 1, "none": 0}[p["sink"]]},
 )
 def kitchen_run(s, p):
@@ -315,7 +316,7 @@ def kitchen_run(s, p):
     for a, b in gaps:
         if b - a > 0.004:
             s.box("joinery.deep", (a + b) / 2, 0.738, 0.296, b - a, 0.162, 0.57)
-    splashback(s, dict(length=length))
+    splashback(s, dict(length=length, height=p["splash"]))
     for i, kind in enumerate(p["modules"]):
         with s.frame((i + 0.5) * MODULE):
             if kind == "oven":

@@ -338,9 +338,9 @@ static func measures(scene):
 					var hit=AABB(wall.at-wall.size*.5,wall.size).intersects_ray(from,d)
 					if hit!=null:near=minf(near,from.distance_to(hit))
 				ends.append(near)
-			# Tile, or a room's own paint, is a skin of 11 mm on each wall. The tape stops at it.
+			# Tile, or a room's own paint, is a skin of 11 mm on a wall, on neither, one or both. The tape stops at it.
 			var short=ends[0]+ends[1]-a.distance-b.distance
-			var error=minf(absf(short),absf(short-.022))
+			var error=minf(absf(short),minf(absf(short-.011),absf(short-.022)))
 			if error<.1:
 				pairs+=1
 				worst=maxf(worst,error)

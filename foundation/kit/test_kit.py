@@ -459,6 +459,15 @@ class Kit(unittest.TestCase):
             gap = door["center"] + active * door["width"] / 8
             self.assertTrue(all(abs(c["at"][axis] - gap) > c["size"][axis] / 2 + door["width"] / 8 - 0.07 for c in fixed))
 
+    def test_a_splashback_may_stop_low(self):
+        def spans(high):
+            s = self.draw_one(type="kitchen_run", params=dict(splash=high, uppers=False, hood="none", under_light=False))
+            y = np.concatenate([p[0][:, 1] for group in s.parts.values() for p in group.get("accent.splash", [])])
+            return y.max() - y.min()
+
+        # A run stretches with the height of its room, so compare the two.
+        self.assertAlmostEqual(spans(0.694) / spans(0.15), 0.694 / 0.15, 2)
+
     def test_a_dryer_stands_on_its_washer(self):
         self.assertAlmostEqual(self.heights(self.draw_one(type="washer", params=dict(bottom=0.88)), "it")[0], 0.88, 2)
 
