@@ -305,6 +305,20 @@ class Sides(unittest.TestCase):
         ratio = np.median(rgb / want)
         self.assertLess(np.quantile(abs(rgb / ratio - want), 0.97), 0.12)
 
+    def test_a_pan_alone_tells_its_focal_length(self):
+        # A phone turning by 40 degrees over a clear rail.
+        shots = []
+        for i in range(4):
+            camera = project.Camera(self.size, self.focal, (0, 0), 6 * i - 9, 0.5 * (i % 3), 0.4 * (i % 2))
+            y, x = np.mgrid[0 : camera.size[1], 0 : camera.size[0]]
+            shots.append((i, self.view(align.world(camera, np.stack([x, y], -1))), None))
+        said = []
+        best = align.focal_of(shots, self.dark, 0.7 * self.focal, 1.5 * self.focal, 5, say=said.append)
+        self.assertIsNotNone(best, "\n".join(said))
+        self.assertAlmostEqual(1, best / self.focal, delta=0.08, msg="\n".join(said))
+        with patch.object(align, "follow", lambda shots, *_: {i: (None, 1.0 + shots[2][2].f / 99) for i in range(4)}):
+            self.assertIsNone(align.focal_of(shots, self.dark, 300, 500, 5, say=said.append))
+
     def test_a_mask_may_hold_for_some_frames_only(self):
         """The window's own frame moves through a pan, so it is cut out frame by frame."""
         with tempfile.TemporaryDirectory() as name:
@@ -366,9 +380,42 @@ class Sides(unittest.TestCase):
                 illustrated=[dict(opening="louvre", why="x")])
 
     def test_a_home_with_sides_only_has_a_small_atlas(self):
-        self.assertEqual((2048, 1024, 1024), pano.extent(dict(mode="strips", sides=[1, 2])))
-        self.assertEqual((2048, 1536, 0), pano.extent(dict(mode="pano", sides=[1])))
-        self.assertEqual((2048, 1024, 0), pano.extent(None))
+        size = lambda *a: pano.regions(*a)[1]  # noqa: E731
+        self.assertEqual((2048, 1024), size(dict(mode="strips", sides=[{}, {}])))
+        self.assertEqual((2048, 1536), size(dict(mode="pano", sides=[{}])))
+        self.assertEqual((2048, 1024), size(None))
+
+    def test_a_whole_front_gets_a_wide_strip_that_several_walls_share(self):
+        wide = dict(openings=["a"], heading_deg=0, anchor=[0, 1.5, 0], wide=True, azimuth=[-60, 60],
+                    elevation=[-30, 15], haze=[13, 14], distance_m=300, source={})
+        again = dict(openings=["b"], heading_deg=0, anchor=[5, 1.5, 1], like=0)
+        spec = dict(mode="strips", sides=[wide, again])
+        at, size = pano.regions(spec)
+        self.assertEqual((2048, 1024), size)
+        self.assertEqual({"side0": (0, 0, 2048, 1024)}, at)
+        self.assertEqual([[0, 1.5, 0], [5, 1.5, 1]], [s["anchor"] for s in pano.like(spec)])
+        self.assertEqual(wide["azimuth"], pano.like(spec)[1]["azimuth"])
+        # A picture that is red at the left and bright at the top keeps both in the scene.
+        camera = project.Camera((400, 200), 200, (0, 0), 0, 0, 0)
+        shot = np.full((200, 400, 3), 0.2, "f4")
+        shot[:, :200, 0], shot[:60] = 0.8, 0.9
+        strip, _ = pano.side_view(dict(wide, azimuth=[-40, 40], elevation=[-20, 20]), [(shot, camera)] * 3)
+        self.assertEqual((1008, 2032), strip.shape[:2])
+        self.assertGreater(strip[700, 400, 0], 2 * strip[700, 1600, 0])
+        self.assertGreater(strip[100, 1600, 1], 2 * strip[900, 1600, 1])
+        for i in (0, 1):
+            s = Scene()
+            outside.side(outside.Planes(s, [0, 0, 0], (at, size), 0, "B"), pano.like(spec)[i], i)
+            piece = s.parts["ExteriorFarB"]["exterior.farB"][0]
+            high = piece[0][:, 1] > outside.RADIUS * np.tan(np.radians(14))
+            self.assertLess(piece[2][high][:, 1].max(), 0.02)
+            left = np.degrees(np.arctan2(piece[0][:, 0], -piece[0][:, 2]))
+            self.assertLess(abs(piece[2][abs(left + 60) < 0.1][:, 0] - 8 / 2048).max(), 0.02)
+        with self.assertRaisesRegex(blueprint.UnitError, "earlier"):
+            with tempfile.TemporaryDirectory() as name:
+                bad = dict(schema="mirasa.unit-exterior/1", mode="strips", drop_m=9, sides=[dict(again, like=1), again])
+                (Path(name) / "exterior.json").write_text(json.dumps(bad))
+                blueprint.exterior(Path(name))
 
 
 class Colours(unittest.TestCase):

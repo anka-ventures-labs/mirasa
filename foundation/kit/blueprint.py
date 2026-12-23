@@ -9,6 +9,7 @@ from hashlib import sha256
 from math import cos, hypot, radians, sin
 from pathlib import Path
 
+from foundation.exterior import pano
 from foundation.materials import palette as colours
 from pipeline.blueprint import to_v1, validate_blueprint
 
@@ -69,7 +70,7 @@ def outlook(unit, spec):
             raise UnitError(f"exterior.json: {name} is not an opening to the outside")
     if len(said) != len(set(said)):
         raise UnitError("exterior.json: an opening belongs to one side or is illustrated, not both")
-    for side in spec.get("sides", []):
+    for side in pano.like(spec):
         walls = {(known[n]["wall_axis"], known[n]["wall_coord"]) for n in side["openings"]}
         if len(walls) > 1:
             raise UnitError("exterior.json: the openings of one side must lie in one wall")
@@ -121,7 +122,13 @@ def exterior(folder):
             if any(lo >= hi for lo, hi in spans):
                 raise UnitError("exterior.json: wing z spans run from far to near")
     if spec["mode"] in ("pano", "strips"):
-        for side in spec.get("sides", []):
+        for i, side in enumerate(spec["sides"] if "sides" in spec else []):
+            if "like" in side:
+                if side["like"] >= i or "like" in spec["sides"][side["like"]]:
+                    raise UnitError("exterior.json: a side is like an earlier one that has its own footage")
+                continue
+            if side.get("wide") and "facade" in side:
+                raise UnitError("exterior.json: a wide side fills its band, so it has no room for a facade")
             indices = [f[0] for f in side["source"]["frames"]]
             if any(type(i) is not int or i < 0 for i in indices) or len(indices) != len(set(indices)):
                 raise UnitError("exterior.json: a side needs distinct non-negative integer frame indices")

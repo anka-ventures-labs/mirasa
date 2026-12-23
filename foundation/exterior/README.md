@@ -100,6 +100,24 @@ The player shows a side only through its own openings, and the front through non
 round a corner. With `mode: "strips"` a home has sides only. Then every facade is a side with its own `heading_deg`: 0 for a front that
 faces -z, 180 for one that faces +z. Use this mode, not a turned plan, when the plan puts the front at its foot.
 
+### A whole front from a pan alone
+
+A side's strip is 496 pixels across, enough for 30 degrees and mush for 120. When the front has no usable still, use
+`mode: "strips"` and give its side `wide: true`: the strip then fills a band of 2048 by 1024, about 17 pixels a degree,
+and has no `facade`. Rooms whose openings lie in another wall but look the same way need no second picture:
+`{"openings": [...], "heading_deg": 0, "anchor": [...], "like": 0}` shows side 0 from their own eye.
+
+1. **Focal length.** `align side ... --frames 0-20 --focal 550-1500` turns the pan through seven lengths and prints
+   `FOCAL_PX`. Phones film indoors with the wide lens, so expect 0.45 to 0.8 of the frame's long side, not the still's.
+   Check it: one far landmark must have the same bearing from every room.
+2. **Bearing.** A rail, a sill or a ceiling edge runs along the facade, so it meets the horizon 90 degrees off straight
+   out. With the crossing `d` pixels from the middle column, the frame looks `90 - atan(d / focal_px)` degrees to
+   that side. Give this frame its pose by hand, and leave `--horizon` out.
+3. **The rail.** Rails and jambs are bright, so `bars_below` does not see them. Set it to 10 and cut them out of each
+   frame with a staircase of `mask` boxes, each limited to its frame.
+4. **Near trees** move against the far view and blur in the median. Eight or nine frames that overlap two or three deep
+   are sharper than twenty. A car that drives along is still gone.
+
 ## The fields of `pano`
 
 Metres and degrees from `anchor`: x right, y up, **-z out of the window**. Azimuth grows to the right of straight out,

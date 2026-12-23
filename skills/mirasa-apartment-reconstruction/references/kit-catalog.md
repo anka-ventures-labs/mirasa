@@ -1110,6 +1110,7 @@ Pleated panels that draw along a rail, or a fixed roller blind.
 |---|---|---|---|
 | `stack` | split | `split` · `low` · `high` | Where the panels gather, along the wall axis. |
 | `drop` | 0.35 | 0.02 to 1 | Roller only: share of the opening that is covered. |
+| `rail` | 0 | 0 to 6 | Height of the rail on the wall. At 0 the curtain hangs from the ceiling. |
 | `detail` | 1 | 0.4 to 1 | Fineness of the folds. Take 0.7 in a home with three or more curtained openings. |
 
 ## Storage

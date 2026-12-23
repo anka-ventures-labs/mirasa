@@ -576,12 +576,21 @@ def exterior_schema():
         skyline=arr(arr(num(-90, 90), 2, 2), 2, 64),
         towers=arr(box, 0, 6),
         foot_deg=num(1, 20),
+        wide=dict(const=True),
         facade=obj(
             [k for k in wing["required"] if k != "z"] + ["distance_m"],
             **dict(front, x=POINT, distance_m=num(3, 130), bays=arr(
                 obj(["kind", "x"], kind=front["bays"]["items"]["properties"]["kind"], x=POINT), 1, 128)),
         ),
     )  # fmt: skip
+    # The same front seen from another wall: one picture, its own openings and eye.
+    side = dict(anyOf=[side, obj(
+        ["openings", "heading_deg", "anchor", "like"],
+        openings=arr(TEXT, 1, 8),
+        heading_deg=dict(enum=[0, 90, -90, 180]),
+        anchor=EYE,
+        like=dict(type="integer", minimum=0, maximum=2),
+    )])  # fmt: skip
     review = obj(
         ["reviewed_by", "reviewed_at", "note", "spec_sha256", "pixels_sha256"],
         reviewed_by=TEXT,

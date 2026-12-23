@@ -15,8 +15,15 @@ Bar pendant, chandelier, soffit, cornice, wall moulding, half wall, wash counter
 New styles and options: quilted `duvet`, headboard `channels` and `rows`, tub chair, pouf, slab table with a frame, oval glass and
 drum tables, four-door refrigerator, hinged wardrobe pairs, ribbed panel, side leaf beside a door, four-panel balcony slider.
 
+## The view outside
+- A side may be `wide`: one strip of 2048 by 1024 for a whole front filmed in a single pan. A side was 496 pixels across,
+  made for a loggia. `like` lets openings in other walls share that picture from their own eye.
+- `align side --focal low-high` finds a pan's focal length without a still.
+
 ## Surfaces
-Stone figures `cloud`, `trowel`, `breccia`, `sweep`; the straight-grained veneer `combed`; picture motifs `towers`, `mane`, `cables`, `houndstooth`.
+Stone figures `cloud`, `trowel` (mottled, with short drag marks), `breccia`, `sweep`; the straight-grained veneer `combed`; picture motifs `towers`, `mane`, `cables`, `houndstooth`.
 
 ## Checks
+A curtain may hang from a `rail` below the ceiling. A washer's drum is dark whatever its door wears.
+
 Kit, materials, trace and root suites pass. The builds are private and stay out of git.

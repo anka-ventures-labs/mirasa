@@ -126,7 +126,7 @@ def opening(s, op, rooms, h, wall):
             q.update(p | q, sill=p.get("sill", 0), height=p["height"])
             # A curtain hangs from the ceiling just inside, which may be a lower box over the window.
             step = inward * 0.2 * (-1 if cross else 1)
-            q["ceiling"] = headroom(rect, x + step * cross, z + step * (not cross), h)
+            q["ceiling"] = min(headroom(rect, x + step * cross, z + step * (not cross), h), q["rail"] or h)
             with s.frame(*frame):
                 curtain(s, q)
         if glazed:

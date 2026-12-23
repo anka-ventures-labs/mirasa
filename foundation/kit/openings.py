@@ -546,6 +546,7 @@ def landing(s, p):
             note="Where the panels gather, along the wall axis.",
         ),
         drop=num(0.35, 0.02, 1, "Roller only: share of the opening that is covered."),
+        rail=num(0, 0, 6, "Height of the rail on the wall. At 0 the curtain hangs from the ceiling."),
         detail=num(1, 0.4, 1, "Fineness of the folds. Take 0.7 in a home with three or more curtained openings."),
     ),
     slots=dict(curtain="textile.curtain"),

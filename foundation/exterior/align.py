@@ -258,7 +258,9 @@ def square_to(image, focal, dark, horizon):
 
 def ruled(strip, azimuth, elevation, scale=2):
     """A strip as an upright picture with its degrees marked, to read a wall's grid from."""
-    rgb = np.swapaxes(np.round(pano.encoded(strip[..., :3])).astype("u1"), 0, 1)
+    rgb = np.round(pano.encoded(strip[..., :3])).astype("u1")
+    if len(rgb) > 512 and rgb.shape[1] < 512:  # stored turned
+        rgb = np.swapaxes(rgb, 0, 1)
     im = Image.fromarray(rgb)
     w, h = im.width * scale, im.width * scale * (elevation[1] - elevation[0]) / (azimuth[1] - azimuth[0])
     im = im.resize((w, int(h)))
@@ -420,8 +422,35 @@ def follow(shots, dark, say=print):
     found = {}
     for i in sorted(turns):
         off = [np.linalg.norm(p @ turns[a].T - q @ turns[c].T, axis=1) for a, c, p, q in links if i in (a, c)]
+        if not off:
+            continue  # nothing else was placed beside the first frame
         found[shots[i][0]] = camera.posed(*angles(turns[i])), float(np.median(np.concatenate(off)) * camera.f)
     return found
+
+
+def focal_of(shots, dark, low, high, steps=7, say=print):
+    """The focal length at which one turning camera explains a pan best. No still is needed.
+
+    At most ten frames, large ones at half their size, are followed with each length. The
+    middle of the lowest error is taken, and None when that lies at an end of the range."""
+    shots = shots[:: max(1, -(-len(shots) // 10))]
+    small, n = [], 2 if min(shots[0][1].shape[:2]) > 600 else 1
+    for i, image, _ in shots:
+        h, w = (k // n for k in image.shape[:2])
+        small.append((i, image[: h * n, : w * n].reshape(h, n, w, n, 3).mean((1, 3))))
+    size, home = small[0][1].shape[1::-1], len(small) // 2
+    lengths, errors = np.geomspace(low, high, steps), []
+    for f in lengths:
+        placed = project.Camera(size, f / n, (0, 0), 0, 0, 0)
+        found = follow([(i, im, placed if k == home else None) for k, (i, im) in enumerate(small)], dark, lambda *_: None)
+        # Fewer frames held is worse than any error.
+        errors.append(n * np.mean([e for _, e in found.values()] or [0]) + 5 * (len(small) - len(found)))
+        say(f"FOCAL {f:.0f}: error {errors[-1]:.2f} px over {len(found)} of {len(small)} frames")
+    k = int(np.argmin(errors))
+    if k in (0, len(errors) - 1):
+        return None
+    a, b, _ = np.polyfit(np.log(lengths[k - 1 : k + 2]), errors[k - 1 : k + 2], 2)
+    return float(np.exp(-b / (2 * a)))
 
 
 def frames(source, path, indices):
@@ -442,7 +471,7 @@ def main():
     parser.add_argument("--source", default="still")
     parser.add_argument("--frame", type=int)
     parser.add_argument("--frames", help="first-last, in frames of the source's rate")
-    parser.add_argument("--focal", help="low-high: find the video's focal length first")
+    parser.add_argument("--focal", help="low-high: find the video's focal length first. With side, that alone")
     parser.add_argument("--side", type=int, default=0)
     parser.add_argument("--horizon", type=float, help="row of the horizon in the middle of --frame")
     parser.add_argument("--at", action="append", default=[], help="u,v: measure this pixel")
@@ -472,6 +501,10 @@ def main():
         source, dark = side["source"], side["source"].get("bars_below", 70)
         first, last = (int(v) for v in args.frames.split("-"))
         shots = frames(source, pano.found_in(args.media, source["file"]), range(first, last + 1))
+        if args.focal:
+            best = focal_of(shots, dark, *(float(v) for v in args.focal.split("-")))
+            print(f"FOCAL_PX {best:.0f}" if best else "The best is at an end of the range. Widen it")
+            return
         if args.horizon is not None:
             if args.frame is None or not first <= args.frame <= last:
                 parser.error("--horizon needs a --frame within --frames")

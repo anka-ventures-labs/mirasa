@@ -358,7 +358,7 @@ def fragments(c, field, count=420):
 @recipe
 def stone(c, base, figure="band", tiles=3, strength=1, relief=True):
     """Honed stone. ``vein`` closes into marble figure, ``band`` drifts along a slab, ``cloud`` is concrete.
-    ``trowel`` is concrete drawn downward with a few dark hairlines, as printed papers show it. ``breccia``
+    ``trowel`` is mottled concrete with short dark drag marks, as printed papers show it. ``breccia``
     is broken stone: fragments of uneven tone in a net of pale veins. ``sweep`` is white marble with
     long veins that cross the slab at a slant and fade, bold at a high ``strength``.
 
@@ -379,9 +379,12 @@ def stone(c, base, figure="band", tiles=3, strength=1, relief=True):
     elif figure == "breccia":
         marks = fragments(c, field)
     elif figure == "trowel":
-        runs = c.noise(5, 26, field) * 4 + c.noise(12, 90, field) * 5 + c.noise(48, 128, field) * 4
-        hair = np.exp(-abs(c.noise(7, 9, field) + 0.35 * c.noise(40, source=field) + 0.12 * c.noise(128, source=field)) * 42)
-        marks = c.noise(3, source=field) * 5 + runs - hair * np.clip(c.noise(9, source=field) - 0.35, 0, 1) * 90
+        blot = np.tanh(c.noise(14, 12, field) * 1.6) * 6.5 + c.noise(30, 26, field) * 6 + c.noise(64, 48, field) * 4
+        grit = c.noise(120, source=field) * 2.5 + c.noise(256, source=field) * 2.5
+        drag = c.noise(20, 5, field) + 0.3 * c.noise(60, 22, field) + 0.13 * c.noise(170, 110, field)
+        nick = np.exp(-abs(drag) * 13) * np.clip(c.noise(24, 9, field) - 0.55, 0, 0.8)
+        pit = np.clip(c.noise(70, source=field) + 0.5 * c.noise(16, source=field) - 2.4, 0, 1)
+        marks = c.noise(4, source=field) * 3 + blot + grit - nick * 62 - pit * 45
     elif figure == "cloud":
         # Trowelled concrete or a paper that shows it: soft patches, and no direction.
         marks = c.noise(3, source=field) * 7 + c.noise(9, source=field) * 5 + c.noise(40, source=field) * 3

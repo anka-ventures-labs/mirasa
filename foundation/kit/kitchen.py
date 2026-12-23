@@ -516,7 +516,7 @@ def drum_machine(s):
         s.disc("metal.graphite", 0, 0, 0, 0.248, 0.046, 48)
         s.ring("metal.steel", 0, 0.046, 0, 0.219, 0.009, 1, 48)
         s.disc("panel.black", 0, 0.046, 0, 0.204, 0.009, 48)
-        s.disc("metal.graphite", 0, 0.055, 0, 0.155, 0.004, 48)
+        s.disc("panel.black", 0, 0.055, 0, 0.155, 0.004, 48)  # The dark drum, whatever the door wears
         s.ball("glass", 0, 0.06, 0, 0.177, 0.035, 0.177)
         s.disc("metal.steel", 0, 0.018, -0.37, 0.045, 0.032)
     for j in range(4):

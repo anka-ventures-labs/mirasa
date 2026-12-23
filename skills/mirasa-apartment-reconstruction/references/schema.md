@@ -276,7 +276,8 @@ the wanted colour by it in linear light. `"relief": false` keeps a polished slab
 - **`generic`**: a neutral illustration that says so. Use it when there is no photo from the window.
 - **`massing`**: `boxes` with `x`, `z` and `y` spans, from measured footprints, and their `source`. Also an
   illustration.
-- **`strips`**: real views from video alone, one entry in `sides` for each direction, with `drop_m`.
+- **`strips`**: real views from video alone, one entry in `sides` for each direction, with `drop_m`. A whole front is
+  `wide: true`. Openings in another wall with the same outlook take `like: <index of that side>` and no source.
 - **`pano`**: the real view, from `sources` (`still`, `pan`, `tilt` with digests and camera poses), assembled by `far`,
   `ground` and `wings`, with `covers` and `drop_m`. It appears only with a `review` that matches its exact pixels.
   `sides` adds the other directions that a corner home, a loggia or a side window looks to. An opening with no footage

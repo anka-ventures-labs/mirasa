@@ -60,8 +60,10 @@ def cleared(spec, rgba):
 class Planes:
     """Draws textured quads around the anchor straight into a scene."""
 
-    def __init__(self, s, at, atlas=pano.ATLAS, heading=0, mark=""):
-        """``heading`` turns the planes from -Z to the right, ``mark`` names another side."""
+    def __init__(self, s, at, atlas=None, heading=0, mark=""):
+        """``atlas`` is what pano.regions says. ``heading`` turns the planes from -Z to the right,
+        ``mark`` names another side."""
+        atlas = atlas or pano.regions(None)
         self.s, self.at, self.atlas, self.mark = s, np.array(at, float), atlas, mark
         a = radians(heading)
         self.turn = np.array([[cos(a), 0, -sin(a)], [0, 1, 0], [sin(a), 0, cos(a)]])
@@ -97,11 +99,10 @@ class Planes:
         )
 
 
-def texels(name, u0=0.0, v0=0.0, u1=1.0, v1=1.0, atlas=pano.ATLAS):
+def texels(name, u0=0.0, v0=0.0, u1=1.0, v1=1.0, atlas=None):
     """Atlas coordinates of a part of one region."""
-    x, y, w, h = pano.inner(name)
-    W, H, *skipped = atlas
-    y -= sum(skipped)
+    at, (W, H) = atlas or pano.regions(None)
+    x, y, w, h = pano.inner(at[name])
     return (x + u0 * w) / W, (y + v0 * h) / H, (x + u1 * w) / W, (y + v1 * h) / H
 
 
@@ -157,7 +158,7 @@ def flank(draw, spec, name):
 def side(draw, spec, i):
     """Another photographed side: its strip on a cylinder and the wall opposite, if any."""
     az, el = spec["azimuth"], spec["elevation"]
-    u0, v0, u1, v1 = texels(f"side{i}", atlas=draw.atlas)
+    u0, v0, u1, v1 = texels(f"side{spec.get('like', i)}", atlas=draw.atlas)
     a = np.linspace(-85, 85, 69)
     # Below the footage its last row runs on down, so nobody looks past the picture's foot.
     e = np.r_[np.linspace(el[1], el[0], 9), LOWEST]
@@ -166,7 +167,10 @@ def side(draw, spec, i):
     A, E = np.radians(np.meshgrid(a, e))
     p = np.stack([np.sin(A), np.tan(E), -np.cos(A)], -1) * RADIUS
     down = np.clip((el[1] - e) / (el[1] - el[0]), 0, 1)
-    V, U = np.meshgrid(v0 + t * (v1 - v0), u0 + down * (u1 - u0))
+    if spec.get("wide"):
+        U, V = np.meshgrid(u0 + t * (u1 - u0), v0 + down * (v1 - v0))
+    else:
+        V, U = np.meshgrid(v0 + t * (v1 - v0), u0 + down * (u1 - u0))
     draw.grid(FAR, p, np.stack([U, V], -1), (0, 0, 0))
     wall = spec.get("facade")
     if not wall:
@@ -175,7 +179,7 @@ def side(draw, spec, i):
 
     def band(y0, y1, low, high):
         draw.quad(NEAR, [[x0, y1, z], [x1, y1, z], [x0, y0, z], [x1, y0, z]],
-                  texels(f"facade{i}", 0, low, 1, high, draw.atlas), (0, 0, 0))  # fmt: skip
+                  texels(f"facade{spec.get('like', i)}", 0, low, 1, high, draw.atlas), (0, 0, 0))  # fmt: skip
 
     band(wall["base_y"], wall["podium_y"], cut, 1)
     y = wall["podium_y"]
@@ -294,7 +298,7 @@ def stage(s, unit, spec, media=None, reviewed=None, say=None):
             record["draft"] = atlas if record["reason"] else None
     if atlas is not None and not record["reason"]:
         record["mode"] = "pano"
-        size = pano.extent(spec)
+        size = pano.regions(spec)
         draw = Planes(s, anchor_of(spec, unit, s.spec), size)
         far = spec.get("far", dict(distance_m=400))
         if spec["mode"] == "strips":
@@ -306,7 +310,7 @@ def stage(s, unit, spec, media=None, reviewed=None, say=None):
             for i, wing in enumerate(spec["wings"]):
                 flank(draw, wing, f"wing{i}")
         sides = []
-        for i, other in enumerate(spec.get("sides", [])):
+        for i, other in enumerate(pano.like(spec)):
             mark = "BCDE"[i]
             side(Planes(s, other["anchor"], size, other["heading_deg"], mark), other, i)
             sides.append(dict(mark=mark, anchor=other["anchor"], distance=other["distance_m"],
