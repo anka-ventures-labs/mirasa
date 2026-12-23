@@ -6,7 +6,8 @@ Leftovers of the second-home run, fixed for every home, and the move to a public
 
 - **Sky.** The day sky was a clear blue that stood darker than the hazy towers before it, so they looked cut out.
   `sky.gdshader` lays the far view's own haze colour over the horizon, thinning out with height. The sky textures are
-  unchanged. Only homes with a photographed view get it.
+  unchanged. Only homes with a photographed view get it. Three strengths were compared with the photographs on a finished
+  build. In them the sky is lighter than the towers, so the air is twice as bright as the haze on the land.
 - **Rail.** One 47 mm beam over bars every 120 mm looked heavy. Measured in the photograph of ZR3: a handrail of 32 mm, an
   open band of 120 mm, a thin second bar, bars of 13 mm every 105 mm, a bottom bar 90 mm over the kerb. New parameters
   `handrail`, `baluster` and `foot_gap`.
@@ -22,6 +23,9 @@ Leftovers of the second-home run, fixed for every home, and the move to a public
   from the shelf's real depth. The solidity test builds every fixture at 86% of its size too. The old basin fails it.
 - **L7:** compared two nearly black night pictures by ratio. Both now get 0.4% of screen glare first. The two builds from before
   the light fix still fail (0.78 over all views), the two after it pass (0.95 and 0.97).
+
+- **Bridge:** W8 timed out once in a full run (the room menu stayed hidden after a tap) and passed alone in 11 s. Not explained.
+  If it comes back, look at a tap that lands while the stage is still switching.
 
 ## Repository
 

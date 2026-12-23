@@ -609,11 +609,12 @@ func set_time(t):
 		s.set_shader_parameter("veil",[.2,.08,.2,.2][t])
 		s.set_shader_parameter("night",float(t==3))
 	env.background_energy_multiplier=[1.25,1.82,1.18,.042][t]
-	# The colour the far view fades to, so land and sky meet in the same air.
+	# The colour the far view fades to, so land and sky meet in the same air. Lit from above, it is
+	# brighter than the towers in it.
 	if not outside.is_empty():
 		var air=outside[0].get_shader_parameter("haze")/env.background_energy_multiplier
-		env.sky.sky_material.set_shader_parameter("air",air)
-		env.sky.sky_material.set_shader_parameter("thick",[.6,.85,.35,.3][t])
+		env.sky.sky_material.set_shader_parameter("air",air*2.)
+		env.sky.sky_material.set_shader_parameter("thick",[.8,.92,.4,.3][t])
 	env.ambient_light_color=Color(["f4f6ff","fff8f1","ffdfcc","7f91be"][t])
 	env.ambient_light_energy=[.38,.402,.326,.288][t]
 	env.fog_light_color=Color(["d0dbea","ccdcee","f8c194","233453"][t])
