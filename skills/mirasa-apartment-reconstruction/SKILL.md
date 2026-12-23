@@ -131,8 +131,10 @@ Do all of this **before** compiling. Files are named by their content, so a chan
    `$BUILD/compare/`. For each owner photo, list what differs in layout, hand, finish and light. Then take the
    fixtures one at a time against your notes from Phase 2, and the exterior openings one at a time against the footage.
    When the kit has no style or parameter for a shape, extend the archetype in `foundation/kit/` and run its tests.
-   For a fair comparison stand where the camera stood: `--poses` in `foundation/kit/README.md` takes any standpoint, on a
-   draft too. Look at the draft like this before the first bake. Most faults of place, shape and print show there.
+   For a fair comparison stand where the camera stood. Mark some eight known corners in each owner photo and let
+   `python -m foundation.tools.camera` find its place, explained in `foundation/tools/README.md`. It writes the file for
+   the player's `--poses`, names furniture that does not fit the photo, and measures heights and depths. Do this on the
+   draft, **before the first bake**. Most faults of place, shape and print show there.
 5. **Match the finishes.** For each main finish that a photo and a view both show, mark the same places in
    `$BUILD/web-shots/desktop-<view>.png`, in a file like `{"floor.main": {"picture": "web-shots/desktop-living.png",
    "polygon": [...], "neutral": [...]}}`. `python -m foundation.materials.palette match --palette
