@@ -22,5 +22,13 @@ and finds its way, `foundation/atum/walkgrid/` makes the grid, `foundation/atum/
 before. Every door, seat and way of both homes passes the player's own checks. In Atum World each guard was broken once, and every
 break was noticed. Two independent reviews of each part found 40 faults in all. The last round of fixes was checked by its author only.
 
+ZR3-1615 baked in full and exported: 43 of 43 gates. All 35 views in both renderers differ from version 10 by at most 0.35 of 255 on
+average. In a fresh worktree the browser gates need `npm ci --prefix foundation` and `npm ci` in `app/`.
+
 **Release record: version 10.** ZR3-1615 is live since 23 December with the shared room light
 ([shared room light](2026-12-23-shared-room-light.md)), built from `dbeb465`. Bundle `652ad34feb1e…`, all 24 served files compared with the build.
+
+**Not moved: the made sounds.** Atum World now has an engine for recordings and holds that synthesised sounds are heard as fake.
+A home should take that engine and cleared recordings instead.
+
+**Next for Atum World.** Colours measured in photos, and the seamless maps.
