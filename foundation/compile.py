@@ -66,6 +66,7 @@ RUNTIME = [
     "godot/audio.gd",
     "godot/surface.gdshader",
     "godot/pano.gdshader",
+    "godot/sky.gdshader",
     "exterior/flank.gdshader",
     "godot/mirror.gdshader",
     "godot/glazing.gdshader",

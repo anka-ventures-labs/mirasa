@@ -439,6 +439,32 @@ class Kit(unittest.TestCase):
         tall = max(q[0][:, 1].max() for _, _, q, _ in s.walk() if q.owner == rail["id"])
         self.assertAlmostEqual(tall, unit["shell"]["ceiling_height"], 2)
 
+    RAIL = dict(id="rail", kind="balcony_rail", wall_axis="z", wall_coord=0, center=0, width=3, from_room="living")
+
+    def test_a_rail_with_open_bands(self):
+        """Bars fill the middle and only posts cross the bands."""
+        unit, _, _ = blueprint.load(UNITS[0])
+        pane = next(o for o in unit["openings"] if o.get("to_room", "exterior") == "exterior" and o["kind"] != "door")
+        rail = {k: pane[k] for k in ("wall_axis", "wall_coord", "center", "width", "from_room")}
+        rail.update(id="rail", kind="balcony_rail", height=1.2, top_gap=0.12, foot_gap=0.09, baluster_pitch=0.1)
+        unit["openings"] = [rail]
+        s, _, _ = compiler.draw(unit, None)
+        tall = [q[0] for _, _, q, _ in s.walk() if q.owner == "rail" and np.ptp(q[0][:, 1]) > 0.5]
+        along = 0 if pane["wall_axis"] == "z" else 2
+        places = {round(float(np.ptp(points[:, along]) / 2 + points[:, along].min()), 2) for points in tall}
+        self.assertGreaterEqual(len(places), round(pane["width"] / 0.1) + 1)
+        for points in tall:
+            self.assertAlmostEqual(points[:, 1].max(), 1.2 - 0.12, 3)
+            self.assertAlmostEqual(points[:, 1].min(), 0.169 + 0.09, 3)
+
+    def test_a_side_seen_over_a_rail_needs_a_foot(self):
+        side = dict(openings=["rail"], heading_deg=0)
+        unit, spec = dict(openings=[self.RAIL]), dict(mode="strips", sides=[side])
+        with self.assertRaisesRegex(blueprint.UnitError, "foot_deg"):
+            blueprint.outlook(unit, spec)
+        side["foot_deg"] = 5
+        blueprint.outlook(unit, spec)
+
     def test_loose_props_and_floors_are_labelled(self):
         for folder in UNITS:
             unit, chosen, _ = blueprint.load(folder)

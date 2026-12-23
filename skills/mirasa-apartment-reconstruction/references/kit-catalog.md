@@ -583,8 +583,11 @@ Kerb, balusters and handrail. The visitor may lean out over it.
 | Parameter | Default | Allowed | Meaning |
 |---|---|---|---|
 | `height` | 1.27 | 0.9 to 1.6 |  |
-| `baluster_pitch` | 0.12 | 0.06 to 0.12 |  |
+| `baluster_pitch` | 0.11 | 0.06 to 0.12 |  |
+| `handrail` | 0.032 | 0.02 to 0.08 | Height of the handrail's profile, as seen from the room. |
+| `baluster` | 0.013 | 0.008 to 0.03 | Width of an upright bar. |
 | `top_gap` | 0 | 0 to 0.3 | Height of an open band under the handrail, closed by a second bar. |
+| `foot_gap` | 0 | 0 to 0.2 | Height of an open band over the kerb, closed by a bottom bar. |
 | `wires` | 0 | 0 to 0.2 | Distance between thin safety wires from the rail to the ceiling. 0 for none. |
 
 ### `door`

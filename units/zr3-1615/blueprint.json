@@ -412,7 +412,10 @@
       "center": -0.028800000000000048,
       "width": 2.98348,
       "from_room": "balcony",
-      "to_room": "exterior"
+      "to_room": "exterior",
+      "top_gap": 0.12,
+      "foot_gap": 0.09,
+      "baluster_pitch": 0.105
     },
     {
       "id": "balcony_slider",

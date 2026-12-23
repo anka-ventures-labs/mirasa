@@ -479,7 +479,8 @@ func lamp_strength():
 func lighting():
 	env.background_mode=Environment.BG_SKY
 	env.sky=Sky.new()
-	env.sky.sky_material=PanoramaSkyMaterial.new()
+	env.sky.sky_material=ShaderMaterial.new()
+	env.sky.sky_material.shader=preload("res://sky.gdshader")
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_sky_contribution=.26
 	env.tonemap_mode=Environment.TONE_MAPPER_ACES
@@ -600,7 +601,7 @@ func set_time(t):
 		var img=Image.new()
 		img.load_webp_from_buffer(FileAccess.get_file_as_bytes("res://"+spec.skies[sky_file]))
 		img.generate_mipmaps()
-		env.sky.sky_material.panorama=ImageTexture.create_from_image(img)
+		env.sky.sky_material.set_shader_parameter("panorama",ImageTexture.create_from_image(img))
 	# One daylight photo graded in linear light. It follows the sun and never the lamps.
 	for s in outside:
 		s.set_shader_parameter("grade",[Vector3(1.75,1.9,2.1),Vector3(2.35,2.35,2.3),Vector3(1.9,1.36,1.02),Vector3(.018,.026,.05)][t])
@@ -608,6 +609,12 @@ func set_time(t):
 		s.set_shader_parameter("veil",[.2,.08,.2,.2][t])
 		s.set_shader_parameter("night",float(t==3))
 	env.background_energy_multiplier=[1.25,1.82,1.18,.042][t]
+	# The colour the far view fades to, so land and sky meet in the same air. Lit from above, it is
+	# brighter than the towers in it.
+	if not outside.is_empty():
+		var air=outside[0].get_shader_parameter("haze")/env.background_energy_multiplier
+		env.sky.sky_material.set_shader_parameter("air",air*2.)
+		env.sky.sky_material.set_shader_parameter("thick",[.8,.92,.4,.3][t])
 	env.ambient_light_color=Color(["f4f6ff","fff8f1","ffdfcc","7f91be"][t])
 	env.ambient_light_energy=[.38,.402,.326,.288][t]
 	env.fog_light_color=Color(["d0dbea","ccdcee","f8c194","233453"][t])

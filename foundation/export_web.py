@@ -63,6 +63,7 @@ SHADERS = [
     "mirror.gdshader",
     "glazing.gdshader",
     "pano.gdshader",
+    "sky.gdshader",
     "flank.gdshader",
 ]
 SKIES = ["sky0.bin", "sky1.bin", "sky2.bin"]

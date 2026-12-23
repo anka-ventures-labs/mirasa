@@ -73,6 +73,10 @@ def outlook(unit, spec):
         walls = {(known[n]["wall_axis"], known[n]["wall_coord"]) for n in side["openings"]}
         if len(walls) > 1:
             raise UnitError("exterior.json: the openings of one side must lie in one wall")
+        over = [n for n in side["openings"] if known[n]["kind"] == "balcony_rail"]
+        if over and "foot_deg" not in side:
+            raise UnitError(f"exterior.json: over {over[0]} a visitor looks down past the end of the strip, and its "
+                            "last row becomes upright streaks. Give that side foot_deg, about 5")
         axis = "z" if side["heading_deg"] in (0, 180) else "x"
         if walls and next(iter(walls))[0] != axis:
             raise UnitError(f"exterior.json: a side heading {side['heading_deg']} needs openings in a wall across {axis}")
