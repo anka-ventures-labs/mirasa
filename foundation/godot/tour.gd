@@ -335,7 +335,7 @@ func look_out():
 			s.set_shader_parameter("anchor",vec(view.anchor))
 			for key in ["close","room","drop"]:
 				if view.has(key): s.set_shader_parameter(key,float(view[key]))
-			s.set_shader_parameter("air",1000. if spec.get("sun",{}).get("sky","")=="hazy" else 1700.)
+			s.set_shader_parameter("air",1000. if spec.get("sun",{}).get("sky","") in ["hazy","overcast"] else 1700.)
 		var seen=portals.duplicate()
 		if not other.is_empty(): seen=[Vector4(other.portal[0],other.portal[1],other.portal[2],other.portal[3])]
 		while seen.size()<4: seen.append(none)
@@ -720,8 +720,9 @@ func set_time(t):
 		sun.rotation_degrees.y=180.-([105.,160.,255.,140.][t]+float(known.north_deg))
 	for s in outside: s.set_shader_parameter("sunward",sun.global_basis.z)
 	sun.light_color=Color(["fff7eb","fff5e0","ffad5c","7398d4"][t])
-	# In hazy air the light is as strong but comes from everywhere, and the patches are faint.
-	sun.light_energy=[1.19,1.45,1.78,.166][t]*(.22 if known.get("sky","")=="hazy" else 1.)
+	# In hazy air the light is as strong but comes from everywhere, and the patches are faint. Under
+	# a closed sky there are none by day, and the moon stays as faint.
+	sun.light_energy=[1.19,1.45,1.78,.166][t]*{"hazy":.22,"overcast":.22 if t==3 else .0}.get(known.get("sky",""),1.)
 	sun.light_specular=.49 if t==2 else .71
 	glass_shader.set_shader_parameter("night",float(t==3))
 	for m in frosted: m.emission_energy_multiplier=frosted[m]*[.85,1.,.7,.02][t]

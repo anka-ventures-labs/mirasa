@@ -45,6 +45,8 @@ def base_unit(s, p):
     "Kitchen",
     "part",
     params=dict(width=num(MODULE, 0.2, 1.2), light_box=flag(True),
+                bottom=num(1.528, 1.3, 1.7, "Underside above the floor."),
+                depth=num(0.356, 0.28, 0.5),
                 split=num(0, 0, 2.6, "Height of the joint between the tiers. At 0 it is 2.44 m.")),
     slots=dict(front="joinery.light", seam="metal.graphite"),
     nominal=lambda p: (p["width"], 0.36, 0, 0.18),
@@ -52,13 +54,16 @@ def base_unit(s, p):
 def upper_unit(s, p):
     """Wall cabinet with a second tier up to the ceiling, or a single one where that is low."""
     w, top = p["width"] - 0.003, p.get("_top", 2.8) - 0.005
-    split = 2.4415 if top > 2.62 else top + 0.0015
+    low = p.get("bottom", 1.528)
+    split = 2.4415 if top > 2.62 and p.get("split") is not None else top + 0.0015
     if p.get("split"):
         split = min(max(p["split"], 1.7), top - 0.12)
-    s.box("joinery.light", 0, (1.528 + split - 0.0015) / 2, 0.18, w, split - 1.5295, 0.356, 0.004)
-    s.box("metal.graphite", p["width"] / 2, (1.529 + split - 0.0025) / 2, 0.348, 0.003, split - 1.5315, 0.003)
+    deep = p.get("depth", 0.356)
+    z = 0.002 + deep / 2
+    s.box("joinery.light", 0, (low + split - 0.0015) / 2, z, w, split - low - 0.0015, deep, 0.004)
+    s.box("metal.graphite", p["width"] / 2, (low + split - 0.0015) / 2, deep - 0.008, 0.003, split - low - 0.0035, 0.003)
     if top > split:
-        s.box("joinery.light", 0, (split + 0.0015 + top) / 2, 0.18, w, top - split - 0.0015, 0.356, 0.004)
+        s.box("joinery.light", 0, (split + 0.0015 + top) / 2, z, w, top - split - 0.0015, deep, 0.004)
 
 
 @archetype(
@@ -272,6 +277,11 @@ def _sink(p):
     return _along(p, p["sink_at"]) + 0.004
 
 
+def _half(p):
+    """Half the opening in the worktop, 0 without a sink."""
+    return 0 if p["sink"] == "none" else p["sink_width"] / 2 or BOWLS[p["sink"]][2]
+
+
 def niche(s, a, b):
     """The lining of a base unit without a front: floor, back and two cheeks."""
     mid, wide = (a + b) / 2, b - a
@@ -282,6 +292,37 @@ def niche(s, a, b):
     s.box("joinery.mid", mid, 0.047, 0.3, wide, 0.084, 0.56, 0.002)
 
 
+def machine_bay(s, a, b, microwave):
+    """A light bay between a rail and a drawer, with or without a microwave in it."""
+    mid, wide = (a + b) / 2, b - a
+    low, high = 0.285, 0.72
+    s.box("joinery.mid", mid, 0.056, 0.305, wide, 0.094, 0.61, 0.002)
+    for y0, y1 in ((0.1025, low - 0.004), (high, 0.83)):
+        s.box("joinery.mid", mid, (y0 + y1) / 2, 0.615, wide - 0.003, y1 - y0, 0.025, 0.003)
+    for x in (a + 0.012, b - 0.012):
+        s.box("joinery.mid", x, (low + high) / 2 - 0.002, 0.615, 0.021, high - low + 0.004, 0.025, 0.002)
+        s.box("joinery.white", x, (low + high) / 2, 0.312, 0.022, high - low, 0.58, 0.001)
+    for y in (low - 0.009, high + 0.009):
+        s.box("joinery.white", mid, y, 0.312, wide - 0.004, 0.018, 0.58, 0.001)
+    s.box("joinery.white", mid, (low + high) / 2, 0.03, wide - 0.046, high - low, 0.016, 0.001)
+    if microwave:
+        w = min(0.48, wide - 0.1)
+        s.box("panel.black", mid, low + 0.146, 0.37, w, 0.27, 0.34, 0.008)
+        s.box("metal.graphite", mid - 0.055, low + 0.146, 0.5405, w - 0.18, 0.2, 0.003, 0.001)
+        s.box("metal.graphite", mid + w / 2 - 0.105, low + 0.146, 0.549, 0.012, 0.21, 0.016, 0.004)
+        for y in (0.09, 0.19):
+            with s.frame(mid + w / 2 - 0.045, low + y, 0.54, pitch=pi / 2):
+                s.disc("metal.graphite", 0, 0, 0, 0.019, 0.014, 20)
+
+
+def end_splash(s, x, facing, high, room, under):
+    """The splashback carried round onto the wall at the run's end, with its front corner cut away under the wall units."""
+    foot, knee, top = 0.852, 0.852 + 0.45 * high, 0.852 + high
+    for y0, y1, z0, z1 in ((foot, knee, room, room), (knee, top, room, under)):
+        sheet = np.array([[[x, y0, 0.036], [x, y0, z0]], [[x, y1, 0.036], [x, y1, z1]]], float)
+        s.patch("accent.splash", sheet if facing < 0 else sheet[:, ::-1])
+
+
 @archetype(
     "kitchen_run",
     "Kitchen",
@@ -290,11 +331,12 @@ def niche(s, a, b):
     params=dict(
         modules=dict(
             type="array",
-            items=dict(enum=["door", "drawers", "drawers_2", "oven", "open"]),
+            items=dict(enum=["door", "drawers", "drawers_2", "oven", "open", "bay", "microwave"]),
             minItems=2,
             maxItems=12,
             default=["door", "door", "door", "door", "door", "door"],
-            description="Base units from left to right. `open` is a niche without a front, as for an oven that is not there yet.",
+            description="Base units from left to right. `open` is a niche without a front, as for an oven that is not there yet. "
+            "`bay` is a light shelf bay over a drawer, and `microwave` the same with the machine in it.",
         ),
         widths=dict(
             type="array", items=dict(type="number", minimum=0.15, maximum=1.2), maxItems=12, default=[],
@@ -307,10 +349,22 @@ def niche(s, a, b):
         hob_at=num(1.5, 0, 12, "Hob centre, in modules from the left end."),
         sink_at=num(13 / 3, 0, 12, "Sink centre, in modules from the left end."),
         sink=pick("double", "double", "single", "none"),
+        sink_width=num(0, 0, 1.1, "Over both bowls. 0 keeps the drawn 0.96 m, or 0.63 m for a single one."),
+        hob_width=num(0.85, 0.5, 0.95),
         cooktop=pick("induction_2", "induction_2", "gas_2", "none"),
         hood=pick("slim", "slim", "chimney", "none"),
+        hood_width=num(0, 0, 1.2, "Width of a slim hood that is built in flush, under wall units with shorter doors. 0 for a plain one of 0.55 m that stands proud."),
+        lift=num(0, -0.1, 0.06, "Moves the worktop, which stands at 0.876 m, with all on it."),
+        splash_end=pick("none", "none", "left", "right", note="End where the splashback goes on round the corner onto the wall. Facing the front."),
         splash=num(0.694, 0.08, 1.4, "Height of the splashback, low where the run backs onto a half wall."),
         uppers=flag(True),
+        upper_bottom=num(1.528, 1.3, 1.7, "Underside of the wall units above the floor."),
+        upper_depth=num(0.356, 0.28, 0.5, "Of the wall units."),
+        fascia=num(0, 0, 0.2, "Height of a plain strip over the doors of the wall units, along the ceiling."),
+        flaps=dict(
+            type="array", items=dict(type="integer", minimum=1, maximum=12), maxItems=12, default=[],
+            description="Wall units, counted from the left, with two flaps that meet at `upper_split`. The others then have one door each.",
+        ),
         upper_split=num(0, 0, 2.6, "Height of the joint between the two tiers of wall units. At 0 it is 2.44 m, with one tier under a low ceiling."),
         edge=num(0, 0, 0.04, "Thickness of a line in the finish of `edge` between the tiers, along the ceiling and under the worktop."),
         under_light=flag(True, "A lit strip under the wall units."),
@@ -340,7 +394,7 @@ def niche(s, a, b):
         if p["cooktop"] == "none"
         else int(np.sign(round(_along(p, p["hob_at"]) - _length(p) / 2, 3))),
     ),
-    supports=lambda p: {"counter": (0, TOP, 0), "splash": (0, 0.853 + p["splash"] / 2, 0.036)},
+    supports=lambda p: {"counter": (0, TOP + p["lift"], 0), "splash": (0, 0.853 + p["lift"] + p["splash"] / 2, 0.036)},
     inventory=lambda p: {"sink": {"double": 2, "single": 1, "none": 0}[p["sink"]]},
 )
 def kitchen_run(s, p):
@@ -348,63 +402,97 @@ def kitchen_run(s, p):
     length = _length(p)
     middle = length / 2
     c = _sink(p)
-    half = BOWLS[p["sink"]][2] if p["sink"] != "none" else 0
+    half = _half(p)
     edges = _edges(p)
+    hob = _along(p, p["hob_at"])
+    with s.frame(scale=(1, 1 + p["lift"] / TOP, 1)):
+        base_run(s, p, length, edges, c, half, hob)
+    with s.frame(0, p["lift"], 0):
+        splashback(s, dict(length=length, height=p["splash"]))
+        if p["splash_end"] != "none":
+            left = p["splash_end"] == "left"
+            end_splash(s, 0.003 if left else length - 0.003, 1 if left else -1, p["splash"], 0.57, p["upper_depth"])
+        if half:
+            with s.feature("sink"), s.frame(c - 0.014, TOP, 0.089):
+                tap(s, dict(height=0.33))
+    if p["uppers"]:
+        wall_run(s, p, length, edges, hob)
+    if p["hood"] != "none" and not (p["hood"] == "slim" and p["hood_width"]):
+        with s.frame(hob, p["upper_bottom"] - 1.528, 0):
+            hood(s, dict(style=p["hood"], _top=p.get("_top", 2.8) - p["upper_bottom"] + 1.528))
+
+
+def base_run(s, p, length, edges, c, half, hob):
+    """Everything up to the worktop, with the bowls and the hob in it."""
+    middle = length / 2
     # The carcass behind closed fronts, from one open niche to the next.
-    shut = []
+    shut, bays = [], []
     for i, kind in enumerate(p["modules"]):
         a, b = edges[i] if i else 0.0, edges[i + 1] if i + 1 < len(p["modules"]) else length
         if kind == "open":
             niche(s, a, b)
+        elif kind in ("bay", "microwave"):
+            machine_bay(s, a, b, kind == "microwave")
+            bays.append((a, b))
         elif shut and shut[-1][1] == a:
             shut[-1][1] = b
         else:
             shut.append([a, b])
     for a, b in shut:
         s.box("joinery.mid", (a + b) / 2, 0.349, 0.31, b - a, 0.68, 0.601, 0.01)
-    # A shadow gap under the counter, open where the bowls hang.
-    gaps = [(0, c - 0.5), (c + 0.5045, length)] if half else [(0, length)]
+    # A shadow gap under the counter, open where the bowls hang and over a bay.
+    beside = max(0.5, half + 0.022)
+    gaps = [(0, c - beside), (c + beside + 0.0045, length)] if half else [(0, length)]
+    for a, b in bays:
+        gaps = [part for x, y in gaps for part in ((x, min(y, a)), (max(x, b), y))]
     for a, b in gaps:
         if b - a > 0.004:
             s.box("joinery.deep", (a + b) / 2, 0.738, 0.296, b - a, 0.162, 0.57)
-    splashback(s, dict(length=length, height=p["splash"]))
     for i, kind in enumerate(p["modules"]):
         wide = float(edges[i + 1] - edges[i])
         with s.frame(float(edges[i] + edges[i + 1]) / 2):
             if kind == "oven":
                 with s.frame(scale=(wide / MODULE, 1, 1)):
                     oven(s, {})
-            elif kind != "open":
+            elif kind in ("door", "drawers", "drawers_2"):
                 base_unit(s, dict(width=wide, fronts={"drawers": 3, "drawers_2": 2}.get(kind, 1)))
-    if p["uppers"]:
-        above = np.array(p.get("upper_widths") or np.diff(edges), float)
-        above = np.concatenate([[0.0], np.cumsum(above * (edges[-1] / above.sum()))])
-        for a, b in zip(above, above[1:]):
-            with s.frame(float(a + b) / 2):
-                upper_unit(s, dict(width=float(b - a), _top=p.get("_top", 2.8), split=p["upper_split"]))
     if p["edge"]:
-        top, line = p.get("_top", 2.8) - 0.005, p["edge"]
-        s.box("timber.frame", middle, 0.828 - line / 2, 0.64, length - 0.004, line, 0.014, 0.002)
-        split = min(max(p["upper_split"], 1.7), top - 0.12) if p["upper_split"] else 2.4415 if top > 2.62 else None
-        for y in ([split, top - line / 2] if split else [top - line / 2]) if p["uppers"] else ():
-            s.box("timber.frame", middle, y, 0.3585, length - 0.004, line, 0.008, 0.002)
-    hob = _along(p, p["hob_at"])
-    if p["hood"] != "none":
-        with s.frame(hob):
-            hood(s, dict(style=p["hood"], _top=p.get("_top", 2.8)))
-    if p["uppers"] and p["under_light"]:
-        s.box("light", middle + 0.007, 1.52, 0.215, length - 0.01, 0.012, 0.02)
-        s.glow((0.02, 1.512, 0.215), (length - 0.006, 1.512, 0.215), 1.7, p["glow"])
+        s.box("timber.frame", middle, 0.828 - p["edge"] / 2, 0.64, length - 0.004, p["edge"], 0.014, 0.002)
     counter(s, dict(length=length), (c, half, p["sink"] == "double") if half else None)
     if half:
-        with s.feature("sink"):
-            with s.frame(c, 0, 0.333):
-                sink(s, dict(style=p["sink"], bowl_depth=0.178))
-            with s.frame(c - 0.014, TOP, 0.089):
-                tap(s, dict(height=0.33))
+        with s.feature("sink"), s.frame(c, 0, 0.333, scale=(half / BOWLS[p["sink"]][2], 1, 1)):
+            sink(s, dict(style=p["sink"], bowl_depth=0.178))
     if p["cooktop"] != "none":
-        with s.feature("hob"), s.frame(hob, 0, 0.322):
+        with s.feature("hob"), s.frame(hob, 0, 0.322, scale=(p["hob_width"] / 0.85, 1, 1)):
             cooktop(s, dict(style=p["cooktop"]))
+
+
+def wall_run(s, p, length, edges, hob):
+    """The wall units with their joints, a hood between them, and the light under them."""
+    middle, low, deep = length / 2, p["upper_bottom"], p["upper_depth"]
+    top = p.get("_top", 2.8) - p["fascia"]
+    above = np.array(p.get("upper_widths") or np.diff(edges), float)
+    above = np.concatenate([[0.0], np.cumsum(above * (edges[-1] / above.sum()))])
+    flush = p["hood_width"] if p["hood"] == "slim" else 0
+    for i, (a, b) in enumerate(zip(above, above[1:])):
+        mid = float(a + b) / 2
+        split = p["upper_split"] if not p["flaps"] or i + 1 in p["flaps"] else None
+        with s.frame(mid):
+            upper_unit(s, dict(width=float(b - a), _top=top, split=split, depth=deep, bottom=low + 0.09 * (abs(mid - hob) < flush / 2)))
+    if flush:
+        s.box("joinery.light", hob, low + 0.066, deep / 2 - 0.006, flush - 0.004, 0.046, deep - 0.02, 0.002)
+        s.box("metal.steel", hob, low + 0.021, deep / 2 + 0.002, flush - 0.004, 0.042, deep, 0.003)
+        s.box("metal.graphite", hob, low - 0.001, deep / 2, flush - 0.06, 0.004, deep - 0.08)
+    if p["fascia"]:
+        s.box("joinery.light", middle, top - 0.0025 + p["fascia"] / 2, deep / 2 + 0.003, length - 0.004, p["fascia"] + 0.003, deep + 0.006, 0.0015)
+    if p["edge"]:
+        line, ceiling = p["edge"], top - 0.005
+        split = min(max(p["upper_split"], 1.7), ceiling - 0.12) if p["upper_split"] else 2.4415 if ceiling > 2.62 else None
+        for y in [split, ceiling - line / 2] if split else [ceiling - line / 2]:
+            s.box("timber.frame", middle, y, deep + 0.0025, length - 0.004, line, 0.008, 0.002)
+    if p["under_light"]:
+        s.box("light", middle + 0.007, low - 0.008, 0.215, length - 0.01, 0.012, 0.02)
+        s.glow((0.02, low - 0.016, 0.215), (length - 0.006, low - 0.016, 0.215), 1.7, p["glow"])
 
 
 @archetype(
@@ -547,6 +635,8 @@ def kitchen_island(s, p):
         control_side=side("right", "Door with the controls, or the handle edge."),
         energy_label=flag(True),
         over_cabinet=flag(True, "A cupboard that fills the gap to the ceiling."),
+        cabinet_depth=num(0.36, 0.2, 0.74, "Of that cupboard, as a part of the fridge's 0.75 m."),
+        fascia=num(0, 0, 0.2, "Height of a plain strip over its door, as on the `kitchen_run` beside it."),
         height=num(1.95, 1.2, 2.1, "Top of the doors. Common ones with the freezer on top are 1.5 to 1.75 m."),
         badge=dict(type="null", default=None, description="Never a brand mark."),
     ),
@@ -619,9 +709,12 @@ def fridge(s, p):
             for i in range(4):
                 s.box("joinery.white", x, 1.83 - 0.006 * i, 0.749, 0.046, 0.002, 0.001)
     if p["over_cabinet"]:
-        low, top = p["height"] + 0.0265, p.get("_top", 2.8) - 0.0085
+        low, top, deep = p["height"] + 0.0265, p.get("_top", 2.8) - (0.001 if p["fascia"] else 0.0085), p["cabinet_depth"]
         if top - low > 0.1:
-            s.box("joinery.light", 0, (low + top) / 2, 0.18, 0.914, top - low, 0.36, 0.006)
+            strip = min(p["fascia"], top - low - 0.05)
+            s.box("joinery.light", 0, (low + top - strip) / 2, deep / 2, 0.914, top - low - strip - 0.002 * (strip > 0), deep, 0.006)
+            if strip:
+                s.box("joinery.light", 0, top - strip / 2, deep / 2 + 0.002, 0.918, strip, deep + 0.004, 0.0015)
 
 
 @archetype(

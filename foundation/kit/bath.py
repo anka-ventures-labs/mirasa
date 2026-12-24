@@ -53,6 +53,7 @@ def looking_glass(s, x, y, z, w, h, oval=False):
         mirror=num(0.476, 0.3, 0.9, "Mirror diameter."),
         drawers=whole(1, 1, 3, "Drawer fronts side by side."),
         corner=num(0.09, 0, 0.2, "Radius of a desk's two front corners."),
+        lift=num(0, -0.15, 0.1, "Moves the shelf and its mirror. The top stands at 0.85 m."),
     ),
     slots=dict(
         top="joinery.dark",
@@ -61,7 +62,7 @@ def looking_glass(s, x, y, z, w, h, oval=False):
         ring="metal.brass",
     ),
     nominal=(1.11, 0.55, 0, 0.275),
-    supports=dict(top=(0, 0.8455, 0.27)),
+    supports=lambda p: {"top": (0, 0.8455 + p["lift"], 0.27)},
     handed=dict(
         pedestal=lambda p: sign(p["pedestal_side"])
         if p["style"] == "desk_round_led"
@@ -70,6 +71,15 @@ def looking_glass(s, x, y, z, w, h, oval=False):
 )
 def vanity(s, p):
     """Dressing shelf with a drawer and a round mirror in a lit ring."""
+    if p["style"] == "desk_round_led":
+        with s.feature("pedestal"):
+            foot, top = 0.007, 0.697 + p["lift"]
+            s.box("joinery.deep", sign(p["pedestal_side"]) * 0.395, (foot + top) / 2, 0.244, 0.057, top - foot, 0.428)
+    with s.frame(0, p["lift"], 0):
+        shelf_and_mirror(s, p)
+
+
+def shelf_and_mirror(s, p):
     kx, kz = stretch(s)
     r = p["corner"] if p["style"] == "desk_round_led" else 0
     r = min(r, 0.4 * kx, 0.4 * kz)
@@ -85,17 +95,6 @@ def vanity(s, p):
     for i in range(n):
         x = b * ((2 * i + 1) / n - 1)
         s.box("joinery.white", x, 0.743, 0.541, 2 * b / n - 0.004 * (n > 1), 0.117, 0.016, 0.004)
-    if p["style"] == "desk_round_led":
-        with s.feature("pedestal"):
-            s.box(
-                "joinery.deep",
-                sign(p["pedestal_side"]) * 0.395,
-                0.352,
-                0.244,
-                0.057,
-                0.69,
-                0.428,
-            )
     # The mirror stays round, and stays on its desk, however narrow the desk is.
     r = min(p["mirror"], 1.05 * kx) / 2
     y = 0.928 + r
@@ -121,6 +120,7 @@ def vanity(s, p):
         mirror_height=num(0.917, 0.4, 1.3),
         mirror_bottom=num(1.1085, 0.85, 1.4, "Lower edge of the mirror above the floor."),
         lift=num(0, -0.25, 0.15, "Moves the shelf, its bowl and the tap. The top stands at 0.84 m, the slab's bowl at 0.94 m."),
+        overhang=num(0, 0, 0.16, "Slab only: how far the front of the bowl reaches down over the face of the shelf, as a semi-recessed square one does."),
     ),
     slots=dict(
         counter="stone.counter",
@@ -169,6 +169,9 @@ def washstand(s, p, x):
                 tap(s, dict(height=0.2))
         else:
             bowl(s, "basin", x, 0.944, 0.371, 0.501, 0.384, "ceramic.white", 0.11)
+            if p["overhang"]:
+                s.box("ceramic.white", x, 0.836 - p["overhang"] / 2, 0.549, 0.519, p["overhang"], 0.04, 0.003)
+                s.box("ceramic.white", x, (1.778 - p["overhang"]) / 2, 0.5725, 0.519, 0.106 + p["overhang"], 0.009, 0.004, 2)
             with s.frame(x, 0.82, 0.109):
                 tap(s, dict(height=0.256))
     s.rod("metal.chrome", [0, 0.452, 0.27], [0, 0.7, 0.27], 0.02)
@@ -196,12 +199,13 @@ def round_basin(s, x):
     "toilet",
     "Bath",
     "fixture",
-    styles=dict(close_coupled={}, wall_hung={}),
+    styles=dict(close_coupled={}, wall_hung={}, skirted={}),
     params=dict(
         controls=pick(
             "right", "none", "left", "right", note="Washlet panel. Facing the front."
         ),
         lid=pick("closed", "closed", "open", note="An open lid leans on the wall or the cistern."),
+        spray=pick("none", "none", "left", "right", note="A hand spray on the wall beside the cistern. Facing the front."),
     ),
     slots=dict(
         body="ceramic.white",
@@ -211,7 +215,8 @@ def round_basin(s, x):
     ),
     nominal=(0.46, 0.722, 0, 0.361),
     handed=dict(
-        controls=lambda p: 0 if p["controls"] == "none" else sign(p["controls"])
+        controls=lambda p: 0 if p["controls"] == "none" else sign(p["controls"]),
+        spray=lambda p: 0 if p["spray"] == "none" else sign(p["spray"]),
     ),
     inventory=lambda p: {"toilet bowl": 1},
 )
@@ -231,6 +236,14 @@ def toilet(s, p):
             (0.199, 0.372),
             (0.198, 0.418),
         ]
+        base = 0
+    elif p["style"] == "skirted":
+        # A square cistern with a thin lid on a body whose smooth sides run down to the floor.
+        s.box(m, 0, 0.58, 0.105, 0.375, 0.35, 0.18, 0.024, 3)
+        s.box(m, 0, 0.769, 0.105, 0.392, 0.034, 0.197, 0.012, 2)
+        s.disc("metal.chrome", 0, 0.786, 0.105, 0.03, 0.005)
+        s.prism(m, 0, 0.21, 0.2, 0.262, 0.42, 0.38, (0.05, 0.05, 0.02, 0.02))
+        outer = [(0.121, 0), (0.127, 0.012), (0.139, 0.16), (0.168, 0.3), (0.194, 0.385), (0.198, 0.418)]
         base = 0
     else:
         s.box(m, 0, 0.31, 0.12, 0.34, 0.24, 0.24, 0.05, 3)
@@ -256,6 +269,8 @@ def toilet(s, p):
             s.disc(m, 0, 0, 0.27, 0.186, 0.02, 48, 1.4)
     else:
         s.disc(m, 0, 0.429, 0.422, 0.193, 0.041, 48, 1.43)
+    if p["spray"] != "none":
+        hand_spray(s, sign(p["spray"]))
     if p["controls"] != "none":
         e = sign(p["controls"])
         with s.feature("controls"):
@@ -270,6 +285,19 @@ def toilet(s, p):
                     0.003,
                     10,
                 )
+
+
+def hand_spray(s, e):
+    """A trigger spray in its holder, with a hose down to a valve."""
+    m = "metal.chrome"
+    x = e * 0.285
+    with s.feature("spray"):
+        s.box(m, x, 0.66, 0.018, 0.03, 0.04, 0.034, 0.005)
+        s.rod(m, [x, 0.6, 0.045], [x, 0.72, 0.04], 0.012, 0.014)
+        s.ball(m, x, 0.735, 0.048, 0.02, 0.024, 0.024)
+        s.rod(m, [x, 0.24, 0.002], [x, 0.24, 0.05], 0.013)
+        hang = [[x + e * 0.07 * sin(pi * t), 0.6 - 0.36 * t - 0.1 * sin(pi * t), 0.045] for t in np.linspace(0, 1, 28)]
+        s.tube(m, hang, 0.006, 8)
 
 
 @archetype(
@@ -291,6 +319,8 @@ def toilet(s, p):
             "right",
             note="Wall with the riser. On an end wall the handset row names that end.",
         ),
+        riser_offset=num(0, -0.45, 0.45, "Metres from the middle of its wall to the riser. Positive is right, facing that wall."),
+        towel_bar=flag(False, "Glass door only: a rail across the glass from the foot of its pull handle."),
         head=pick("rain", "rain", "hand", note="A rain head on a tall riser, or only a hand shower on a short bar."),
         kerb=flag(False, "A raised stone kerb under the glass."),
         curtain=num(0, 0, 0.9, "Share of the front that a cloth curtain covers, from the end without the door."),
@@ -309,6 +339,8 @@ def toilet(s, p):
         handset=lambda p: sign(p["handset_side" if p["riser"] == "back" else "riser"]),
         door=lambda p: sign(p["door_side"]),
     ),
+    # A hand shower hangs beside its riser, wherever on the wall that is.
+    datum=dict(handset=lambda p: p["riser_offset"] if p["riser"] == "back" else 0),
 )
 def shower(s, p):
     """Shower behind glass, or open to the room with a strip in the floor, with a separate drain, handset and door side."""
@@ -356,6 +388,10 @@ def shower(s, p):
                     ],
                     0.012,
                 )
+            if p["towel_bar"]:
+                far = -d * (e - 0.16)
+                s.rod(m, [x, 0.904, deep + 0.07], [far, 0.904, deep + 0.07], 0.012)
+                s.rod(m, [far, 0.904, deep - 0.005], [far, 0.904, deep + 0.076], 0.012)
         if p["curtain"]:
             wide, z = 2 * e * p["curtain"], deep + 0.05
             s.rod("metal.steel", [-e, 2.12, z], [e, 2.12, z], 0.011)
@@ -366,7 +402,7 @@ def shower(s, p):
                 s.patch("textile.curtain", turned, uv=uv if turned is sheet else uv[:, ::-1])
         # The riser stands on the back wall or half way along an end wall.
         turn = {"back": 0, "left": 1, "right": -1}[p["riser"]]
-        with s.frame(-turn * e, 0, deep / 2 if turn else 0, yaw=turn * pi / 2):
+        with s.frame(-turn * e, 0, deep / 2 if turn else 0, yaw=turn * pi / 2), s.frame(p["riser_offset"], 0, 0):
             (hand_shower if p["head"] == "hand" else riser)(s, sign(p["handset_side"]))
         with s.feature("drain"):
             x = sign(p["drain_side"]) * (e - 0.201)

@@ -126,7 +126,7 @@ CLASSES = {
     "light": dict(rough=0.5),
     "film": dict(rough=0.19, metal=0.18, map=dict(recipe="panorama")),
     "glazing": dict(rough=0.23),
-    # Obscured window glass. It glows with the daylight behind it and goes dark at night.
+    # Obscured window glass, or with an opacity the sheer of a blind. It glows with the daylight behind it and goes dark at night.
     "frosted": dict(rough=0.4, chroma=0.3),
 }
 SYSTEM = ("glass", "sheer", "frosted", "mirror", "light", "display", "film")

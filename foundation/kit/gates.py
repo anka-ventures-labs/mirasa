@@ -330,6 +330,9 @@ def sides(unit, frame, points):
             x, _, z = centre_of(found)
             a, b = blueprint.side_axis(item)
             got = (x - item["pos"][0]) * a + (z - item["pos"][1]) * b
+            archetype, p = blueprint.model(item)
+            if name in archetype.datum:
+                got -= archetype.datum[name](p) * (-1 if item.get("mirror_x") else 1)
         else:
             axis = 2 if item["wall_axis"] == "x" else 0
             if item["kind"] == "door":
