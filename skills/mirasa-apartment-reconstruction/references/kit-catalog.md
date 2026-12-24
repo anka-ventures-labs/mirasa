@@ -1120,7 +1120,7 @@ Pleated panels that draw along a rail, or a fixed roller blind.
 | `drop` | 0.35 | 0.02 to 1 | Roller only: share of the opening that is covered. |
 | `drapes` | true | true or false | Off: only the sheers draw, and the drapes stay gathered at the sides. |
 | `rail` | 0 | 0 to 6 | Height of the rail on the wall. At 0 the curtain hangs from the ceiling. |
-| `detail` | 1 | 0.4 to 1 | Fineness of the folds. Take 0.7 in a home with three or more curtained openings. |
+| `detail` | 1 | 0.4 to 1 | Fineness of the folds. Unless given, a home with more than two curtained openings takes coarser ones. |
 
 ## Storage
 

@@ -554,7 +554,7 @@ def landing(s, p):
         drop=num(0.35, 0.02, 1, "Roller only: share of the opening that is covered."),
         drapes=flag(True, "Off: only the sheers draw, and the drapes stay gathered at the sides."),
         rail=num(0, 0, 6, "Height of the rail on the wall. At 0 the curtain hangs from the ceiling."),
-        detail=num(1, 0.4, 1, "Fineness of the folds. Take 0.7 in a home with three or more curtained openings."),
+        detail=num(1, 0.4, 1, "Fineness of the folds. Unless given, a home with more than two curtained openings takes coarser ones."),
     ),
     slots=dict(curtain="textile.curtain"),
     handed=dict(stack=lambda p: {"split": 0, "low": -1, "high": 1}[p["stack"]]),

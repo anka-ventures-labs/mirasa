@@ -666,6 +666,8 @@ func set_time(t):
 		s.set_shader_parameter("veil",[.2,.08,.2,.2][t])
 		s.set_shader_parameter("night",float(t==3))
 	env.background_energy_multiplier=[1.25,1.82,1.18,.042][t]
+	var compat=RenderingServer.get_current_rendering_method()=="gl_compatibility"
+	env.sky.sky_material.set_shader_parameter("again",pow(env.background_energy_multiplier,1./2.4-1.) if compat and t==3 else 1.)
 	# The colour the far view fades to, so land and sky meet in the same air. Lit from above, it is
 	# brighter than the towers in it.
 	if not outside.is_empty():

@@ -15,6 +15,7 @@ import numpy as np
 from foundation import compile as compiler
 from foundation.assets import fetch
 from foundation.atum.solids.check import cast
+from foundation.atum.solids.check import check as solid_check
 from foundation.kit import ARCHETYPES, blueprint, catalog, gates, schema, shell
 from foundation.kit.scene import Scene
 from foundation.materials import palette as colours
@@ -254,6 +255,21 @@ class Walking(unittest.TestCase):
         self.assertEqual(list(gates.reach(self.frame)), [])
         self.assertEqual(list(gates.walks(self.frame)), [])
 
+    def test_the_first_step_leads_somewhere(self):
+        self.unit["tour"]["views"] = [dict(id="start")]
+        name, eye, *_ = self.frame["views"][0]
+        for turn in np.arange(0, 2 * np.pi, 0.2):
+            target = [eye[0] + np.cos(turn), 1.3, eye[2] + np.sin(turn)]
+            self.frame["views"][0] = [name, eye, target, 68]
+            if not list(gates.first_steps(self.unit, self.frame)):
+                break
+        self.assertEqual(list(gates.first_steps(self.unit, self.frame)), [])
+        way = np.array([target[0] - eye[0], target[2] - eye[2]])
+        self.block(*(np.array([eye[0], eye[2]]) + way / np.linalg.norm(way) * 0.8), 0.2, 0.2)
+        self.assertIn("metre of free floor", " ".join(gates.first_steps(self.unit, self.frame)))
+        self.unit["tour"]["views"] = []
+        self.assertEqual(list(gates.first_steps(self.unit, self.frame)), [])
+
     def test_blocked_door(self):
         self.block(15.75, 23, 0.6, 0.3)
         self.assertIn("bath_door", list(gates.passages(self.unit, self.frame))[0])
@@ -443,6 +459,29 @@ class Kit(unittest.TestCase):
                 room["soffits"] = [dict(min=rect["min"], max=rect["max"], height=height)]
             s, _, _ = compiler.draw(unit, None)
             self.assertEqual({c["height"] for c in s.spec["curtains"]}, {height or unit["shell"]["ceiling_height"]})
+
+    def test_many_curtains_weigh_no_more_than_two(self):
+        def weight(count, **params):
+            unit = smoke()
+            pane = next(o for o in unit["openings"] if o["kind"] == "window")
+            unit["openings"].remove(pane)
+            wide = pane["width"] / count
+            for i in range(count):
+                at = pane["center"] + (i - (count - 1) / 2) * wide
+                unit["openings"].append(dict(pane, id=f"window_{i}", width=wide - 0.1, center=at, curtain=dict(params=params)))
+            s, _, _ = compiler.draw(unit, None)
+            return sum(len(q[0]) for name, _, q, _ in s.walk() if name.startswith("Curtain"))
+
+        self.assertGreater(weight(2), 0)
+        self.assertLess(weight(4), 1.05 * weight(2))
+        self.assertEqual(weight(4, detail=1), 2 * weight(2))
+
+    def test_a_small_pendant_keeps_a_sound_shade(self):
+        for diameter in (0.12, 0.2, 0.36, 0.9):
+            s = self.draw_one(type="pendant", params=dict(diameter=diameter))
+            pieces = [q for _, _, q, _ in s.walk() if (getattr(q, "body", None) or {}).get("label") == "pendant shade"]
+            with self.subTest(diameter):
+                self.assertEqual(solid_check(pieces[0].body, pieces)[0], [])
 
     def test_soffits_are_checked(self):
         for wrong, text in ((dict(min=[0, 0], max=[1, 1], height=2.3), "outside its room"),

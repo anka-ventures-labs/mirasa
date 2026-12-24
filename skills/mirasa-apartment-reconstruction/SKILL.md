@@ -121,6 +121,8 @@ Do all of this **before** compiling. Files are named by their content, so a chan
 
 1. `python foundation/compile.py --unit units/<id> --out "$BUILD" --media "$CLEAN" --draft`, then
    `python foundation/acceptance/run.py "$BUILD" --only import,walk,actions`. Correct the data until both pass.
+   Then `python foundation/verify.py --unit units/<id> --build "$BUILD" --no-run`: every S gate and the size of the
+   scene in G3 already count on a draft. Its L2 and G4 do not.
    Omit `--media "$CLEAN"` for synthetic units. For a reviewed panorama add `--exterior-pixels "$REVIEW/exterior.png"`
    to both compiles. Sanitising the gallery changes source digests and can otherwise trigger an illustrated fallback.
 2. Open `$BUILD/plan-review.png`. Compare each bathroom and every marked hand with the footage, from the way in and

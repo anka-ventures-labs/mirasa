@@ -262,7 +262,8 @@ def pendant(s, p):
     else:
         rise = 0.62 * r
         s.rod("metal.graphite", [0, -drop + rise, 0], [0, -0.02, 0], 0.004)
-        # The shade opens downward, so turn an ordinary bowl over.
+        # The shade opens downward, so turn an ordinary bowl over. A small one needs a crown as wide
+        # as a larger one, or its floor runs out over the slope and thins.
         with s.frame(0, -drop + rise, 0, pitch=pi):
             s.vessel(
                 "pendant shade",
@@ -270,7 +271,7 @@ def pendant(s, p):
                 0,
                 0,
                 0,
-                [(0.14 * r, 0), (0.55 * r, 0.2 * rise), (r, rise)],
+                [(max(0.14 * r, 0.025), 0), (0.55 * r, 0.2 * rise), (r, rise)],
                 wall=0.003,
                 k=40,
                 detail=4,

@@ -65,7 +65,8 @@ static func run(scene):
 		var point=h.point_for(a)
 		var matched=false
 		for i in 16:
-			for distance in [1.1,1.6,2.1]:
+			# Close steps: a narrow bathroom leaves only a small patch of floor to stand on.
+			for distance in [.85,1.1,1.35,1.6,1.85,2.1]:
 				var pos=point+Vector3(sin(i*PI/8),0,cos(i*PI/8))*distance
 				if scene.unit.blocked(pos,.184):continue
 				pos.y=1.57

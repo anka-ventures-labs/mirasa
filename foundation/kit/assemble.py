@@ -93,7 +93,12 @@ def V3(x, y, z):
     return np.array([x, y, z], dtype=float)
 
 
-def opening(s, op, rooms, h, wall):
+def folds(openings):
+    """How fine the curtains are when the home does not say: all of them weigh what two would."""
+    return min(1.0, max(0.4, (2 / max(1, sum(op.get("curtain") is not None for op in openings))) ** 0.5))
+
+
+def opening(s, op, rooms, h, wall, detail=1.0):
     """Draw one opening in its wall's frame, with its curtain and landing."""
     cross = op["wall_axis"] == "x"
     w, c = op["width"], op["wall_coord"]
@@ -122,7 +127,7 @@ def opening(s, op, rooms, h, wall):
     with s.owned(op["id"], finish(item, op.get("finishes"))):
         if op.get("curtain") is not None:
             soft = get("curtain")
-            q = soft.fill(op["curtain"].get("style"), op["curtain"].get("params"))
+            q = soft.fill(op["curtain"].get("style"), dict(detail=detail) | (op["curtain"].get("params") or {}))
             q.update(p | q, sill=p.get("sill", 0), height=p["height"])
             # A curtain hangs from the ceiling just inside, which may be a lower box over the window.
             step = inward * 0.2 * (-1 if cross else 1)
@@ -247,8 +252,9 @@ def assemble(s, unit):
     by_room = {}
     for r in rects:
         by_room.setdefault(r["id"], []).append(r)
+    detail = folds(unit.get("openings", []))
     for op in unit.get("openings", []):
-        opening(s, op, by_room, h, shell.get("wall_thickness", 0.12))
+        opening(s, op, by_room, h, shell.get("wall_thickness", 0.12), detail)
     for room in unit["rooms"]:
         for strip in room.get("lighting", {}).get("strips", []):
             q = get("led_strip").fill(None, {k: strip[k] for k in ("reach", "power") if k in strip})

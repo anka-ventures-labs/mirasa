@@ -136,6 +136,21 @@ def walks(frame):
                 break
 
 
+def first_steps(unit, frame):
+    """B5: a visit starts at the first view, and the first press forward has to lead somewhere.
+
+    Only for views the unit names. The ones the compiler finds are for a first look."""
+    if not unit.get("tour", {}).get("views"):
+        return
+    name, eye, target = frame["views"][0][:3]
+    way = np.array([target[0] - eye[0], target[2] - eye[2]], dtype=float)
+    way /= np.linalg.norm(way)
+    hit = np.flatnonzero(~free(np.array([eye[0], eye[2]]) + way * np.linspace(0, 1, 41)[:, None], frame))
+    # A step takes 0.62 m, and the visitor may start a little askew.
+    if len(hit) and hit[0] < 36:
+        yield f"{name}: the first view needs a metre of free floor ahead, and has {hit[0] / 40:.2f} m"
+
+
 # ---------- names ----------
 
 
@@ -356,6 +371,7 @@ def layout(unit, palette, frame, points, problems):
     record(problems, "B3", passages(unit, frame))
     record(problems, "B4", reach(frame))
     record(problems, "B5", walks(frame))
+    record(problems, "B5", first_steps(unit, frame))
     record(problems, "H2", sides(unit, frame, points))
 
 
