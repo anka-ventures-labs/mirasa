@@ -704,7 +704,7 @@ func set_time(t):
 		glass_shader.set_shader_parameter("sky_light",Vector3(sky.r,sky.g,sky.b))
 		# So strong that a drape in the room's light shows about the colour that its finish states.
 		for d in drape_fill:
-			d[0].light_color=sky*(.7 if lite else 1.) if d[2]<0 else sky*.44+lamp*.3 if lite else sky*.3+lamp*.03
+			d[0].light_color=sky*(.7 if lite else 1.) if d[2]<0 else sky*.44+lamp*.3 if lite else sky*.78+lamp*.08
 			d[0].light_energy=.55
 		# Without live bounce light a fold that turns from both lights would be black, and
 		# without live lamps the cloth would miss their pools too.
