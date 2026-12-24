@@ -19,7 +19,7 @@ from foundation.tools import new_unit
 ROOT = Path(__file__).resolve().parents[2]
 ENGINE = ["godot/unit_frame.gd", "godot/consumer_check.gd", "habitat/habitat.gd",
           "atum/handling/handling.gd", "atum/handling/drape.gdshader",
-          "habitat/sheer.gdshader"]  # fmt: skip
+          "habitat/sheer.gdshader", "habitat/tied.gdshader"]  # fmt: skip
 CONFIG = 'config_version=5\n[application]\nconfig/name="Host"\n'
 
 

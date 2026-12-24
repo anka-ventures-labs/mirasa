@@ -79,7 +79,7 @@ def fixture(s, fx, y, h):
         # front stay fixed. Colliders, mirror centres and interaction points follow.
         sx = (-1 if fx.get("mirror_x", False) else 1) * w / mw
         # A cupboard may stop short of the ceiling. A worktop never moves with it.
-        sy = (p.get("top") or h) / NOMINAL_CEILING if item.tall else 1
+        sy = (p.get("top") or h) / NOMINAL_CEILING if item.tall and not p.get("metric") else 1
         if item.to_ceiling:
             p = dict(p, _top=h)
         with s.frame(x, base, z, yaw * pi / 180, scale=(sx, sy, d / md)):
@@ -139,7 +139,7 @@ def folds(openings):
     return min(1.0, max(0.4, (2 / max(1, sum(op.get("curtain") is not None for op in openings))) ** 0.5))
 
 
-def opening(s, op, rooms, h, wall, detail=1.0, skirting=None):
+def opening(s, op, rooms, h, wall, detail=1.0):
     """Draw one opening in its wall's frame, with its curtain and landing."""
     cross = op["wall_axis"] == "x"
     w, c = op["width"], op["wall_coord"]
@@ -173,6 +173,9 @@ def opening(s, op, rooms, h, wall, detail=1.0, skirting=None):
             # A curtain hangs from the ceiling just inside, which may be a lower box over the window.
             step = inward * 0.2 * (-1 if cross else 1)
             q["ceiling"] = min(headroom(rect, x + step * cross, z + step * (not cross), h), q["rail"] or h)
+            # The rail runs on past the opening, and never into the wall beside it.
+            free = [op["center"] - rect["min"][int(cross)], rect["max"][int(cross)] - op["center"]]
+            q["reach"] = [min(w / 2 + q["beyond"], max(w / 2, f - wall / 2 - 0.02)) for f in free]
             with s.owned(op["id"], finish(soft, op["curtain"].get("finishes"))), s.frame(*frame):
                 curtain(s, q)
         if glazed:
@@ -184,7 +187,7 @@ def opening(s, op, rooms, h, wall, detail=1.0, skirting=None):
                 ]
             )
         with s.frame(*frame):
-            skins(s, op, p, [(inward, rooms[op["from_room"]]), (-inward, rooms.get(op.get("to_room"), []))], skirting)
+            skins(s, op, p, [(inward, rooms[op["from_room"]]), (-inward, rooms.get(op.get("to_room"), []))])
             item.build(s, p)
             if op.get("landing") is not None:
                 q = get("landing").fill(None, op["landing"])
@@ -194,7 +197,7 @@ def opening(s, op, rooms, h, wall, detail=1.0, skirting=None):
                     landing(s, q)
 
 
-def skins(s, op, p, sides, skirting=None):
+def skins(s, op, p, sides):
     """Carry a room's tile, paper and skirting on over and under an opening in its wall."""
     pieces = []
     # The height of a rail is where it ends. Over it there is air, not wall.
@@ -208,7 +211,8 @@ def skins(s, op, p, sides, skirting=None):
             with s.owned(None, {"tile.cool": skin}):
                 tile_wainscot(s, dict(width=p["width"], y=(low + high) / 2, height=high - low, z=sign * (half + 0.004), depth=0.01))
         r = rects[0] if rects else None
-        if skirting and skirting["height"] and r and r["indoors"] and not r["wall_tile"] and op["kind"] == "window" and p["sill"] > skirting["height"]:
+        skirting = r and r["baseboard"]
+        if r and skirting["height"] and r["indoors"] and not r["wall_tile"] and op["kind"] == "window" and p["sill"] > skirting["height"]:
             out = p["wall"] / 2 + 0.005 + (0.006 if r["walls"] != "wall.paint" else 0)
             with s.owned(None, {"joinery.dark": skirting["finish"]}):
                 baseboard(s, dict(width=p["width"], y=r["floor_y"], z=sign * out, height=skirting["height"], depth=0.015))
@@ -235,9 +239,15 @@ def flatten(unit, shell):
                     downlights=light.get("downlights", "auto"),
                     soffits=room.get("soffits", []),
                     cornice=room.get("cornice", True),
+                    baseboard=skirting(shell, room),
                 )
             )
     return flat
+
+
+def skirting(shell, room):
+    """Height and finish of the skirting in one room: its own, else the home's."""
+    return dict(height=0.084, finish="joinery.dark") | shell.get("baseboard", {}) | room.get("baseboard", {})
 
 
 def assemble(s, unit):
@@ -270,8 +280,6 @@ def assemble(s, unit):
 
     for r in rects:
         room_slab(s, r, h, hang)
-    finish_of = shell.get("baseboard", {})
-    skirting = dict(height=finish_of.get("height", 0.084), finish=finish_of.get("finish", "joinery.dark"))
     boundaries(
         s,
         rects,
@@ -279,7 +287,6 @@ def assemble(s, unit):
         h,
         dict(
             wall_thickness=shell.get("wall_thickness", 0.12),
-            baseboard=skirting,
         ),
     )
     for room in unit["rooms"]:
@@ -301,7 +308,7 @@ def assemble(s, unit):
         by_room.setdefault(r["id"], []).append(r)
     detail = folds(unit.get("openings", []))
     for op in unit.get("openings", []):
-        opening(s, op, by_room, h, shell.get("wall_thickness", 0.12), detail, skirting)
+        opening(s, op, by_room, h, shell.get("wall_thickness", 0.12), detail)
     for room in unit["rooms"]:
         for strip in room.get("lighting", {}).get("strips", []):
             q = get("led_strip").fill(None, {k: strip[k] for k in ("reach", "power", "aim", "color") if k in strip})

@@ -45,6 +45,7 @@ def flutes(s, m, x, y, z, w, h, pitch=0.045, deep=0.012):
         width=num(1.2, 0.1, 8),
         height=num(2.7, 0.05, 3.2, "Drawn for a 2.8 m room and follows the ceiling. A low one is a plinth."),
         bottom=num(0, 0, 2.5),
+        metric=flag(False, "Its heights are metres as measured, and do not follow the ceiling."),
         depth=num(0.03, 0.008, 0.8),
         strips=whole(0, 0, 12, "Upright inlays, spread evenly. With the style rolls, pairs of padded half rounds."),
         strip_width=num(0.05, 0.005, 0.2, "Of an inlay, or from one rib to the next."),

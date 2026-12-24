@@ -138,10 +138,10 @@ def exterior(folder):
         turns = a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]
         if (turns * np.sign(turns.sum()) < -1e-6).any() or abs(turns).sum() < 1e-3:
             raise UnitError(f"exterior.json: the corners of a {item['kind']} on the ground run once round a shape without a notch")
-        if item["kind"] == "court" and len(c) != 4:
-            raise UnitError("exterior.json: a court has four corners")
-        if (np.linalg.norm(c, axis=1) > 250).any():
-            raise UnitError(f"exterior.json: a {item['kind']} on the ground lies within 250 m")
+        if item["kind"] in ("basketball", "court", "pitch") and len(c) != 4:
+            raise UnitError(f"exterior.json: a {item['kind']} has four corners")
+        if (np.linalg.norm(c, axis=1) > 900).any():
+            raise UnitError(f"exterior.json: a {item['kind']} on the ground lies within 900 m")
         if item.get("storeys", [1, 1])[0] > item.get("storeys", [1, 1])[1]:
             raise UnitError("exterior.json: storeys of houses run from low to high")
     if spec["mode"] in ("pano", "strips"):
@@ -318,6 +318,7 @@ def references(unit, roles):
                 raise UnitError(f"{room['id']}: an accent lies on a wall of its room, and {q['axis']} {q['at']} is none")
             if q.get("from", -1e9) >= q.get("to", 1e9) or q.get("bottom", 0) >= q.get("top", 1e9):
                 raise UnitError(f"{room['id']}: an accent runs from low to high")
+        role(room.get("baseboard", {}).get("finish"), room["id"])
         for q in room.get("soffits", []):
             role(q.get("finish"), room["id"])
             if q["min"][0] >= q["max"][0] or q["min"][1] >= q["max"][1]:

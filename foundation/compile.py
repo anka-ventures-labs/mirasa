@@ -84,6 +84,7 @@ RUNTIME = [
     "atum/handling/drape.gdshader",
     "habitat/habitat.gd",
     "habitat/sheer.gdshader",
+    "habitat/tied.gdshader",
     "habitat/check.gd",
 ]
 DRAFT_RAYS = 16

@@ -81,6 +81,7 @@ left out. Photos of a home with neutral lamps want about `fff8f0`: set it before
 | `soffits` | Parts of the ceiling that hang lower: `min`, `max`, `height` above the floor, optional `finish`. Bulkheads over wardrobes, lowered corridors, bathrooms and kitchens. Downlights, ceiling fixtures and full-height joinery under one follow it |
 | `accents` | Walls, or parts of them, in another colour: `axis` and `at` name the wall as in an opening, `finish` its role. `from` and `to` limit it along the wall, `bottom` and `top` in height, as for a wall painted in two colours. Openings are left free, and the piece over a door is coloured too |
 | `cornice` | `false` for a room without the crown moulding |
+| `baseboard` | `height` and `finish` of this room's skirting where it differs from the home's: timber in the bedrooms, tile in the living room |
 | `label_pos` | Where the plan writes the name |
 | `finishes` | `floor`, `walls`, `wall_tile` (or `null`): roles of the palette |
 | `lighting` | `downlights`: `auto`, `none` or points. `strips`: `from`, `to`, `reach`, `power`, `aim` (`down`, or `up` for a cove that washes the ceiling) and `color` when its light is not that of the lamps: an amber cove is about `#ffc060` |
@@ -280,7 +281,8 @@ In a class map a figured veneer is easily too bold. `picture` also knows the mot
 Stone and tile come from the recipe `stone`: `base`, `figure` (`band`, `vein`, `sweep` for white marble with long veins, `breccia` for broken brown or beige marble, `cloud` for plaster, `trowel` for concrete paper with hairlines), `tiles` across the map (0 for a slab),
 `strength` of the figure, `rows` of tiles above each other when they are not square, and `relief`. A class draws one such map for every colour, three pictures each. In a home with
 several honed tiles, name one pale map for all of them and let `base_rgb` tint it. Its mean is about the `base`, so divide
-the wanted colour by it in linear light. `"relief": false` keeps a polished slab to its colour map.
+the wanted colour by it in linear light. A role that names a map already in its final colour has a white `base_rgb`: the two
+multiply, and oak tinted with the colour of oak comes out dark red. `"relief": false` keeps a polished slab to its colour map.
 
 ## exterior.json
 
@@ -292,10 +294,13 @@ the wanted colour by it in linear light. `"relief": false` keeps a polished slab
   the photos by `foundation/exterior/nearby.py`. Also an illustration. `faces` holds up to four facades, and `face` of a box
   chooses. A face has `storey_m`, `width_m` before it repeats, `bays` (`window`, `balcony`, `recess` or `panel`, with the span `x` in
   metres), `fins` and `paint` (`wall`, `slab`, `glass`, `rail`, `frame`, `panel`, `cream`) in the colours of the photo.
-- `ground` of both lists what the photos show on the ground, from far to near where they overlap: `kind` (`court` for tennis, `lawn`,
+  A box below the eye shows its roof: flat, or `roof` with its `rise` in metres above the `y` span, the number of `ridges` (one runs
+  along the building, several across it) and a `tone` (`red`, `blue`, `grey`).
+- `ground` of both lists what the photos show on the ground, from far to near where they overlap: `kind` (`court` for tennis, `basketball`, `pitch` for football, `lawn`,
   `garden`, `trees`, `water`, `road`, `paving`, `earth` for a building site, `yard` for a bus station or a car park, or `houses`) and the
   `corners` once round, `[x, z]` from `anchor`. A long `road` with four corners gets lanes and cars, and with a `height` it stands on piers.
   `houses` take `roofs` (`mixed`, `red`, `blue`, `grey`) and `storeys`, a range. `nearby.py` finds the corners from marks in a photo.
+  They may lie up to 900 m away: a photo from a high floor shows quarters of red roofs at 300 to 600 m. Beyond all this farmland runs to the horizon.
 - `land` of both is `country` or `city`. A city is filled with houses, trees and streets wherever nothing else stands. `seen` says what the photos show, one row for every window, louvre and rail that looks
   outside: `opening`, `shows` (`buildings`, `city`, `open` or `unseen`) and the `photo`. For a balcony rail,
   `below` lists the kinds that the photo shows on the ground, or nothing: `[]`. B2 fails for a home with a gallery when a row is missing, or when a photo shows buildings or a city and the view does not.

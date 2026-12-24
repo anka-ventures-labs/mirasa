@@ -273,6 +273,7 @@ def unit_schema():
         accents=arr(obj(["axis", "at", "finish"], axis=dict(enum=["x", "z"]), at=num(), finish=ROLE,
                         bottom=num(0, 6), top=num(0.1, 6), **{"from": num(), "to": num()}), 1, 24),
         cornice=dict(type="boolean"),
+        baseboard=obj(height=num(0, 0.3), finish=ROLE),
         indoors=dict(type="boolean"),
         label_pos=POINT,
         finishes=obj(
@@ -623,6 +624,7 @@ def exterior_schema():
                below=arr(dict(enum=list(KINDS)), 0, len(KINDS)))  # fmt: skip
     ground = obj(["kind", "corners"], kind=dict(enum=list(KINDS)), corners=arr(POINT, 3, 12), height=num(3, 25),
                  roofs=dict(enum=["mixed", "red", "blue", "grey"]), storeys=arr(dict(type="integer", minimum=1, maximum=8), 2, 2))  # fmt: skip
+    roof = obj(["rise"], rise=num(0.5, 20), ridges=dict(type="integer", minimum=1, maximum=12), tone=dict(enum=["red", "blue", "grey"]))
     drawn = dict(land=dict(enum=["country", "city"]), seen=arr(seen, 0, 32), ground=arr(ground, 1, 48))
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -656,7 +658,7 @@ def exterior_schema():
                 ["schema", "mode", "anchor", "boxes"],
                 mode=dict(const="massing"),
                 source=NOTE,
-                boxes=arr(obj(["x", "z", "y"], x=POINT, z=POINT, y=POINT, face=dict(enum=[0, 1, 2, 3])), 1, 128),
+                boxes=arr(obj(["x", "z", "y"], x=POINT, z=POINT, y=POINT, face=dict(enum=[0, 1, 2, 3]), roof=roof), 1, 128),
                 faces=arr(face, 1, 4),
                 **drawn,
                 **shared,

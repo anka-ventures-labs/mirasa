@@ -23,6 +23,9 @@ from .registry import archetype, flag, num, pick, side, sign, whole
         throw=flag(False, "A rolled fleece at the head end."),
         duvet=num(0, 0, 0.5, "How far a quilted cover hangs over the sides and the foot. 0 leaves the mattress bare. "
                              "It takes the finish of `throw`, and its turned back edge that of `topper`."),
+        cover=pick("quilted", "quilted", "flat", note="A quilted cover, or a plain sheet of cloth."),
+        runner=num(0, 0, 1, "Width of a cloth across the foot half of the bed. Without a `duvet` there is none."),
+        runner_at=num(1.55, 0.9, 1.9, "Its middle, from the head of the bed."),
         channels=whole(12, 4, 16, "upholstered_channel: pads across the headboard."),
         rows=whole(1, 1, 3, "upholstered_channel: pads one above the other."),
         drawers=whole(2, 0, 3, "Light fronts along each side of the base."),
@@ -34,6 +37,7 @@ from .registry import archetype, flag, num, pick, side, sign, whole
         topper="textile.sheet",
         headboard="textile.light",
         throw="textile.throw",
+        runner="textile.runner",
         plinth="timber.frame",
         slat_a="accent.cool",
         slat_b="accent.warm",
@@ -52,7 +56,7 @@ def bed(s, p):
     )
     if p["duvet"]:
         top = {"floor_slats": 0.312, "panel_box": 0.562, "channel_box": 0.562, "thin_frame": 0.482, "on_floor": 0.2}.get(p["style"], 0.62)
-        duvet(s, top, 0.92, 2.13, p["duvet"])
+        duvet(s, top, 0.92, 2.13, p["duvet"], p["cover"] == "quilted", p["runner"] and (p["runner_at"], p["runner"]))
     if p["style"] in ("panel_box", "channel_box", "floor_slats", "thin_frame", "on_floor"):
         return plain_bed(s, p)
     s.box("joinery.deep", 0, 0.196, 1.09, 1.856, 0.369, 2.153, 0.017)
@@ -155,12 +159,12 @@ def plain_bed(s, p):
         s.box("textile.light", -0.95 + wide * (i + 0.5), top / 2 + 0.16, 0.07, wide, top - 0.32, 0.1, 0.045, 2)
 
 
-def duvet(s, top, half, foot, hang):
+def duvet(s, top, half, foot, hang, quilted=True, runner=None):
     """A quilted cover that lies on the mattress, hangs over three edges and is turned back at the head.
 
     The cloth is laid out flat and each point is dropped over the nearest edge, so that the
     corners of the foot fall in one soft cone, as cloth does."""
-    def lay(a, b, lift):
+    def lay(a, b, lift, full=1.0 if quilted else 0.0):
         over = np.stack([np.maximum(abs(a) - half, 0) * np.sign(a), np.maximum(b - foot, 0)], -1)
         far = np.linalg.norm(over, axis=-1)
         way = over / np.maximum(far, 1e-6)[..., None]
@@ -171,7 +175,7 @@ def duvet(s, top, half, foot, hang):
         down = bend * 0.64 * (1 - np.cos(turn)) + 0.99 * np.maximum(far - bend, 0)
         # Stitched seams hold the filling down along two families of slanting lines.
         seams = [abs((k / 0.46 + 0.5) % 1 - 0.5) * 0.46 for k in (a + b, a - b)]
-        puff = 0.024 * (1 - np.exp(-((np.minimum(*seams) / 0.06) ** 2)))
+        puff = full * 0.024 * (1 - np.exp(-((np.minimum(*seams) / 0.06) ** 2)))
         puff = puff + 0.004 * np.sin(21 * a + 5 * np.sin(6 * b)) * np.sin(17 * b + 2)
         lift = lift + puff * (1 - 0.55 * np.clip(far / 0.12, 0, 1))
         flat = 1 - np.sin(turn)
@@ -182,6 +186,16 @@ def duvet(s, top, half, foot, hang):
     a, b = np.meshgrid(np.linspace(-reach, reach, 65), np.r_[np.linspace(0.8, foot, 34), np.linspace(foot, foot + hang, 11)[1:]])
     a, b = a[::-1], b[::-1]
     s.patch("textile.throw", lay(a, b, 0.024), uv=np.stack([a, b], -1))
+    if runner:
+        # It rests on the crests of the quilt and sinks at its two edges.
+        at, wide = runner
+        reach = half + max(0.16, hang * 0.9)
+        a, b = np.meshgrid(np.linspace(-reach, reach, 65), np.linspace(-0.5, 0.5, 13))
+        edge = 1 - np.clip((abs(b) - 0.42) / 0.08, 0, 1) ** 2
+        rest = 0.034 + (0.024 if quilted else 0.004) * edge
+        a, b, rest = a[::-1], b[::-1], rest[::-1]
+        s.patch("textile.runner", lay(a, at + wide * b, rest, 0.12), uv=np.stack([a, wide * b], -1))
+        reach = half + hang
     # The turned back edge starts with a roll and lies on top.
     a, b = np.meshgrid(np.linspace(-reach + 0.03, reach - 0.03, 65), np.linspace(1, 0, 11))
     roll = np.sin(np.clip(b / 0.25, 0, 1) * pi / 2) * 0.04

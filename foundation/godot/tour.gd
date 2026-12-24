@@ -332,6 +332,10 @@ func look_out():
 			s.shader=preload("res://flank.gdshader")
 			s.set_shader_parameter("plain",1. if name=="exterior.plain" else 0.)
 			s.set_shader_parameter("relief",1. if view.get("relief",false) and name=="exterior.near" else 0.)
+			s.set_shader_parameter("anchor",vec(view.anchor))
+			for key in ["close","room","drop"]:
+				if view.has(key): s.set_shader_parameter(key,float(view[key]))
+			s.set_shader_parameter("air",1000. if spec.get("sun",{}).get("sky","")=="hazy" else 1700.)
 		var seen=portals.duplicate()
 		if not other.is_empty(): seen=[Vector4(other.portal[0],other.portal[1],other.portal[2],other.portal[3])]
 		while seen.size()<4: seen.append(none)
@@ -564,7 +568,8 @@ func lighting():
 	env.tonemap_mode=Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure=.857
 	env.tonemap_white=5.0
-	env.ssao_enabled=not web
+	# Compatibility draws it as a dotted line round every edge, and no visitor sees that: the web has none.
+	env.ssao_enabled=not web and not compat()
 	env.ssao_radius=.61
 	env.ssao_intensity=2.92
 	env.ssil_enabled=not web
@@ -729,13 +734,15 @@ func set_time(t):
 		for s in surfaces: light_surface(s)
 		glass_shader.set_shader_parameter("sky_light",Vector3(sky.r,sky.g,sky.b))
 		# So strong that a drape in the room's light shows about the colour that its finish states.
+		# On the side of the room daylight has met walls and floor first, and lost some of its blue.
+		var inside=Color(sky.r*1.06,sky.g,sky.b*.92)
 		for d in drape_fill:
-			d[0].light_color=sky*(.7 if lite else 1.) if d[2]<0 else sky*.44+lamp*.3 if lite else sky*.78+lamp*.08
+			d[0].light_color=sky*(.7 if lite else 1.) if d[2]<0 else inside*.44+lamp*.3 if lite else inside*.78+lamp*.08
 			d[0].light_energy=.55
 		# Without live bounce light a fold that turns from both lights would be black, and
 		# without live lamps the cloth would miss their pools too.
 		if lite:
-			var soft=sky*.14+lamp*.11
+			var soft=inside*.14+lamp*.11
 			for cloth in habitat.panels: cloth.set_shader_parameter("around",Vector3(soft.r,soft.g,soft.b))
 		var behind=sky*.75+lamp*(.07 if lite else .02)
 		for cloth in habitat.thin: cloth.set_shader_parameter("around",Vector3(behind.r,behind.g,behind.b))

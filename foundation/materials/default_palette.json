@@ -127,6 +127,10 @@
    "class": "fabric",
    "base_rgb": [136, 118, 102]
   },
+  "textile.runner": {
+   "class": "fabric",
+   "base_rgb": [92, 98, 106]
+  },
   "textile.sheet": {
    "class": "quilt",
    "base_rgb": [232, 231, 228]

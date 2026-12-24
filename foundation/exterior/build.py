@@ -146,7 +146,7 @@ def floor(draw, drop, near, field):
 
 def ground_haze(draw, drop):
     """Below and beside the picture there is only haze, never a hole."""
-    y, r = -drop - 1.5, 700
+    y, r = -drop - 12, 700
     draw.quad(PLAIN, [[-r, y, -r], [r, y, -r], [-r, y, r], [r, y, r]], (0, 0, 1, 1), (0, 0, 0))
 
 
@@ -213,8 +213,8 @@ def portal(unit, spec):
     return [{"x": 0, "z": 1}[held[0]["wall_axis"]], held[0]["wall_coord"], min(ends), max(ends)]
 
 
-def solid(draw, group, xs, zs, ys, boxes=None):
-    """The four sides and the roof of a box."""
+def solid(draw, group, xs, zs, ys, boxes=None, lit=False):
+    """The four sides and the roof of a box. ``lit`` when the player shades it by the sun."""
     (a, b), (c, d), (l, h) = xs, zs, ys
     out = np.array([(a + b) / 2, (l + h) / 2, (c + d) / 2])
     box = boxes or (0, 0, 1, 1)
@@ -227,32 +227,77 @@ def solid(draw, group, xs, zs, ys, boxes=None):
     ]
     for side in sides:
         side = np.array(side, float)
-        draw.quad(group, side, box, side.mean(0) * 2 - out)
+        draw.quad(group, side, box, side.mean(0) * 2 - out, side.mean(0) - out if lit else None)
 
 
-def massing(draw, spec):
-    """Neighbours as boxes, each clad in one of the unit's own ``faces`` or the library's facade."""
+def massing(draw, spec, drop=1e9):
+    """Neighbours as boxes, each clad in one of the unit's own ``faces`` or the library's facade.
+
+    A facade shows as many storeys as the box is high, and whoever looks down on a box sees its roof.
+    The ground is flat, so no foot is drawn below it: a far one would hang in front of the land."""
     faces = spec.get("faces", [])
     for item in spec["boxes"]:
-        low, high = item["y"]
+        low, high = max(item["y"][0], min(-drop, item["y"][1] - 1)), item["y"][1]
         which = item.get("face", 0)
-        step, wide = (4 * faces[which]["storey_m"], faces[which]["width_m"]) if faces else (12.8, 26.0)
+        storey, wide = (faces[which]["storey_m"], faces[which]["width_m"]) if faces else (3.2, 26.0)
         (a, b), (c, d) = item["x"], item["z"]
         corners = [(a, d), (b, d), (b, c), (a, c)]
         middle = np.array([(a + b) / 2, 0, (c + d) / 2])
         for (x0, z0), (x1, z1) in zip(corners, corners[1:] + corners[:1]):
             run = np.hypot(x1 - x0, z1 - z0)
             across = max(1, round(run / wide))
-            up = max(1, round((high - low) / step))
+            storeys = max(1, round((high - low) / storey))
+            # From the top down, four storeys of the picture at a time and what is left at the foot.
+            cuts = [*range(0, storeys, 4), storeys]
             for i in range(across):
-                for j in range(up):
+                for upper, lower in zip(cuts[:-1], cuts[1:]):
                     f, g = i / across, (i + 1) / across
-                    y0, y1 = low + (high - low) * j / up, low + (high - low) * (j + 1) / up
+                    y0, y1 = high - (high - low) * lower / storeys, high - (high - low) * upper / storeys
                     p = [[x0 + (x1 - x0) * t, y, z0 + (z1 - z0) * t]
                          for y in (y1, y0) for t in (f, g)]  # fmt: skip
                     out = (np.array([(x0 + x1) / 2, 0, (z0 + z1) / 2]) - middle) * [abs(z1 - z0) < 1e-9, 0, abs(x1 - x0) < 1e-9]
-                    draw.quad(NEAR, p, texels(f"wing{which}", 0, 0.004, 1, pano.UPPER - 0.004, draw.atlas), np.mean(p, 0) + out, normal=out)
+                    draw.quad(NEAR, p, texels(f"wing{which}", 0, 0.004, 1, pano.UPPER * (lower - upper) / 4 - 0.004, draw.atlas), np.mean(p, 0) + out, normal=out)
         solid(draw, SHADE, (a, b), (c, d), (low, high))
+        cover(draw, item, f"wing{which}")
+
+
+TONES = dict(red="roof5", blue="roof6", grey="roof2")
+
+
+def cover(draw, item, wall):
+    """The roof of a neighbour: flat with what stands on such roofs, or folded into ``ridges``."""
+    (a, b), (c, d), high = item["x"], item["z"], item["y"][1]
+    shape, long = item.get("roof", {}), b - a >= d - c
+    name, rise, ridges = TONES[shape.get("tone", "grey")], shape.get("rise", 0), shape.get("ridges", 1)
+    at = lambda u, y, v: [u, y, v] if long else [v, y, u]  # noqa: E731
+    (u0, u1), (v0, v1) = ((a, b), (c, d)) if long else ((c, d), (a, b))
+    tile = lambda *box: texels(name, *box, atlas=draw.atlas)  # noqa: E731
+    if not rise:
+        if high > 6:
+            return
+        cells = [np.linspace(p, q, 1 + max(1, min(8, round((q - p) / 25)))) for p, q in ((u0, u1), (v0, v1))]
+        for p, q in zip(cells[0][:-1], cells[0][1:]):
+            for e, f in zip(cells[1][:-1], cells[1][1:]):
+                draw.quad(NEAR, [at(p, high, e), at(q, high, e), at(p, high, f), at(q, high, f)], tile(0.12, 0.12, 0.88, 0.88), (0, high + 50, 0), (0, 1, 0))
+        # Stair heads and machine rooms, one for each 500 square metres, never the same twice nor by chance.
+        for k in range(min(8, int((b - a) * (d - c) / 500))):
+            u, v = u0 + (u1 - u0) * (0.13 + 0.618 * k % 0.78), v0 + (v1 - v0) * (0.2 + 0.382 * (k + 1) % 0.6)
+            x, _, z = at(u, 0, v)
+            solid(draw, NEAR, (x - 2.4, x + 2.4), (z - 1.8, z + 1.8), (high, high + 2.6), texels("side0", 0.6, 0, 1, 0.15, draw.atlas), True)
+        return
+    # One ridge runs along the building. Several run across it, side by side.
+    if ridges == 1:
+        at = lambda u, y, v: [v, y, u] if long else [u, y, v]  # noqa: E731
+        (u0, u1), (v0, v1) = (v0, v1), (u0, u1)
+    step = (u1 - u0) / ridges
+    for k in range(ridges):
+        left, top, right = (u0 + step * (k + t) for t in (0, 0.5, 1))
+        for foot, e in ((left, -1), (right, 1)):
+            way = at(e * rise, step / 2, 0)
+            draw.quad(NEAR, [at(top, high + rise, v0), at(top, high + rise, v1), at(foot, high, v0), at(foot, high, v1)], tile(), np.array(at(top, high, (v0 + v1) / 2)) + way, way)
+        for v, e in ((v0, -1), (v1, 1)):
+            p = [at(top, high + rise, v), at(top, high + rise, v), at(left, high, v), at(right, high, v)]
+            draw.quad(NEAR, p, texels(wall, 0.02, 0.01, 0.1, 0.03, draw.atlas), np.mean(p, 0) + at(0, 0, e), at(0, 0, e))
 
 
 # ---------- what the photos show ----------
@@ -338,7 +383,7 @@ def generic(s, unit, spec):
     draw.quad(NEAR, [[a, y, d], [b, y, d], [a, y, c], [b, y, c]], texels("field", atlas=draw.atlas),
               (0, 0, 0), (0, 1, 0), False)  # fmt: skip
     if spec and spec["mode"] == "massing":
-        massing(draw, spec)
+        massing(draw, spec, drop)
     if "roof0" in draw.atlas[0]:
         eye, views = draw.at[[0, 2]], list(outward(unit))
         low, high = (np.array(s.spec["bounds"][k]) - eye for k in ("min", "max"))
@@ -348,7 +393,7 @@ def generic(s, unit, spec):
             return np.any([(points + eye - at) @ way > -25 for at, way in views], 0)
 
         town.lay(draw, spec, lambda name, *box: texels(name, *box, atlas=draw.atlas), NEAR, -drop, seen,
-                 town.rectangle((low[0], high[0]), (low[1], high[1])))  # fmt: skip
+                 town.rectangle((low[0], high[0]), (low[1], high[1])), country=True)  # fmt: skip
     return illustration(spec), draw
 
 
@@ -416,9 +461,11 @@ def stage(s, unit, spec, media=None, reviewed=None, say=None):
         record["mode"] = "massing" if spec and spec["mode"] == "massing" else "generic"
         # A view that is not the real one starts behind its sheers.
         public = dict(mode=record["mode"], illustrative=True, caption=ILLUSTRATIVE,
-                      towers=[], distance=400, drawn=True, sides=[], openings=openings(unit, None))  # fmt: skip
+                      towers=[], distance=4000, drawn=True, sides=[], openings=openings(unit, None))  # fmt: skip
     public["relief"] = not record["mode"] == "pano"
-    public.update(anchor=[float(v) for v in draw.at], radius=RADIUS)
+    public.update(anchor=[float(v) for v in draw.at], radius=RADIUS, close=CLOSE, room=ROOM)
+    if public["relief"]:
+        public["drop"] = max(2.0, float(unit["unit"].get("elevation_m", 30))) + 2.1
     s.spec["exterior"] = public
     return atlas, record
 

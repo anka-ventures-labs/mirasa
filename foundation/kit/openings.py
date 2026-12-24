@@ -551,6 +551,13 @@ def landing(s, p):
     s.glow((-0.75, h - 0.1, 1.2), (0.75, h - 0.1, 1.2), 4.5, 0.9)
 
 
+def held(v):
+    """How wide a tied drape is at a height from 0 to 1, as in habitat/tied.gdshader."""
+    above = 0.46 + 0.54 * np.clip((v - 0.42) / 0.58, 0, 1) ** 0.65
+    t = np.clip((0.42 - v) / 0.26, 0, 1)
+    return np.where(v > 0.42, above, 0.46 + 0.29 * t * t * (3 - 2 * t))
+
+
 @archetype(
     "curtain",
     "Soft",
@@ -567,6 +574,9 @@ def landing(s, p):
         drop=num(0.35, 0.02, 1, "Roller only: share of the opening that is covered."),
         drapes=flag(True, "Off: only the sheers draw, and the drapes stay gathered at the sides."),
         rail=num(0, 0, 6, "Height of the rail on the wall. At 0 the curtain hangs from the ceiling."),
+        beyond=num(0.16, 0, 1.2, "How far the rail runs past the opening on each side. A gathered panel is 0.42 m wide, so from "
+                                 "0.45 on it hangs beside the glass. It ends at the wall of the room."),
+        tied=flag(False, "Open drapes are tied back to the side, 1.1 m above the floor."),
         parted=num(0, 0, 0.8, "Share of the opening that the sheers leave free when they are drawn, where the panels would meet."),
         detail=num(1, 0.4, 1, "Fineness of the folds. Unless given, a home with more than two curtained openings takes coarser ones."),
     ),
@@ -598,8 +608,9 @@ def curtain(s, p):
     # Each pleated panel hangs from its own rail endpoint, in a node of its own.
     for side in ends:
         name = "Curtain" + str(len(s.spec["curtains"])) + "_"
-        span = (w / 2 + 0.16) * (2 / len(ends))
-        s.copies[name] = [s.world_point(side * (w / 2 + 0.16), 0, 0)]
+        low, high = p["reach"]
+        span = (low if side < 0 else high) if len(ends) == 2 else low + high
+        s.copies[name] = [s.world_point(side * (low if side < 0 else high), 0, 0)]
         s.spec["curtains"].append(
             dict(
                 name=name + "0",
@@ -612,6 +623,7 @@ def curtain(s, p):
                 weave=s.resolve("textile.curtain"),
                 drapes=p["drapes"],
                 parted=p["parted"],
+                tied=p["tied"],
             )
         )
         kept = s.origin
@@ -623,6 +635,8 @@ def curtain(s, p):
                 )
                 tie = np.exp(-(((v - 0.45) / 0.27) ** 2))
                 xx = -side * u * width * (1 - 0.14 * tie + 0.18 * (1 - v) ** 3)
+                if p["tied"] and m != "sheer":
+                    xx = xx * held(v)
                 zz = inward * (
                     depth
                     + (0.043 - 0.022 * tie)

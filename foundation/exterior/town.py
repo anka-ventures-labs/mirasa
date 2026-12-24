@@ -10,15 +10,21 @@ from math import cos, hypot, pi, radians, sin
 import numpy as np
 
 # Flat kinds are one patch of colour. ``trees``, ``garden`` and ``houses`` also stand up from it.
-FLAT = ("court", "earth", "lawn", "paving", "road", "water", "yard")
+FLAT = ("basketball", "court", "earth", "lawn", "paving", "pitch", "road", "water", "yard")
 # Their pictures. A straight road shows its lanes, and a yard is paving with buses and cars on it.
-FLOORS = ("court", "lawn", "paving", "road", "water", "earth", "lanes")
+FLOORS = ("court", "lawn", "road", "earth", "lanes", "pitch", "basketball", "land")
+PLAIN = ("paving", "water")
+# Those with lines on them, which run along the longer side.
+MARKED = ("basketball", "court", "lanes", "pitch")
 KINDS = (*FLAT, "garden", "houses", "trees")
 # How far houses are drawn, in heights of the eye: to where the painted skyline has its foot.
 REACH, NEAREST, FARTHEST = 3.3, 150, 300
 # Metres kept free around the home itself, whose own building is not known, and the grounds of a tower.
 OWN, GROUNDS = 14, 42
 FRONTS, ROOFS, LEAVES = 6, 7, 2
+# The open country: how far it goes, the size of its picture on the ground, and where it is drawn. The
+# backdrop stands at 140 metres, and whatever stands on the ground is brought to 136 at the most.
+HORIZON, TILE, BEHIND = 3120, 260, 137
 RED, BLUE = 5, 6
 CARS = 5
 CELL, WIDE = 128, 256
@@ -27,7 +33,7 @@ CELL, WIDE = 128, 256
 def regions(top):
     """Where the pictures of these things lie in an atlas, in a band of 512 rows from ``top``."""
     small = [*(f"front{i}" for i in range(FRONTS)), "side0", "side1", *(f"roof{i}" for i in range(ROOFS)), *(f"leaf{i}" for i in range(LEAVES)),
-             *(f"car{i}" for i in range(CARS))]  # fmt: skip
+             *(f"car{i}" for i in range(CARS)), *PLAIN]  # fmt: skip
     found = {name: (i % 16 * CELL, top + i // 16 * CELL, CELL, CELL) for i, name in enumerate(small)}
     return found | {name: (i * WIDE, top + 256, WIDE, WIDE) for i, name in enumerate(FLOORS)}
 
@@ -112,7 +118,7 @@ def pictures(rng, noise):
     yield "lanes", out(im)
     for name, tone, rough in (("lawn", [0.13, 0.20, 0.07], 0.14), ("paving", [0.42, 0.39, 0.34], 0.05),
                               ("road", [0.17, 0.17, 0.18], 0.05), ("water", [0.10, 0.17, 0.18], 0.05)):
-        im = plain(tone, n, rough)
+        im = plain(tone, CELL - 16 if name in PLAIN else n, rough)
         if name == "lawn":
             im *= np.clip(1 + 0.2 * noise(rng, n, n, (70, 70)), 0.6, 1.5)[..., None]
         yield name, out(im)
@@ -127,6 +133,48 @@ def pictures(rng, noise):
     im[line] = [0.6, 0.62, 0.6]
     im[(abs(U) < 0.1) & (abs(V) < 5.9)] = [0.05, 0.05, 0.05]
     yield "court", out(im)
+    # A football pitch of artificial grass, mown in stripes, with its lines. 44 by 24 metres to the fence.
+    im = plain([0.10, 0.21, 0.05], n, 0.05)
+    u = (np.arange(n) + 0.5) / n * 44 - 22
+    v = (np.arange(n) + 0.5) / n * 24 - 12
+    V, U = np.meshgrid(v, u, indexing="ij")
+    im[(np.floor((U + 22) / 4.4) % 2 == 0)] *= [1.75, 1.5, 1.7]
+    out_to = hypot_of(U, V)
+    line = (abs(abs(U) - 20.3) < 0.16) & (abs(V) < 10.6) | (abs(abs(V) - 10.5) < 0.13) & (abs(U) < 20.4) | (abs(U) < 0.15) & (abs(V) < 10.5)
+    line |= abs(out_to - 3) < 0.15
+    for e in (-1, 1):
+        line |= (abs(hypot_of(U - e * 20.3, V) - 6.2) < 0.15) & (abs(U) < 20.3)
+    im[line] = [0.62, 0.66, 0.6]
+    yield "pitch", out(im)
+    # A basketball court, 32 by 19 metres with 28 by 15 of play.
+    im = plain([0.10, 0.20, 0.13], n, 0.03)
+    u = (np.arange(n) + 0.5) / n * 32 - 16
+    v = (np.arange(n) + 0.5) / n * 19 - 9.5
+    V, U = np.meshgrid(v, u, indexing="ij")
+    im[(abs(U) < 14) & (abs(V) < 7.5)] = [0.07, 0.20, 0.42]
+    im[(abs(U) > 8.2) & (abs(U) < 14) & (abs(V) < 2.45)] = [0.30, 0.13, 0.08]
+    line = (abs(abs(U) - 14) < 0.1) & (abs(V) < 7.5) | (abs(abs(V) - 7.45) < 0.08) & (abs(U) < 14) | (abs(U) < 0.09) & (abs(V) < 7.5)
+    line |= abs(hypot_of(U, V) - 1.8) < 0.09
+    line |= (abs(abs(V) - 2.45) < 0.08) & (abs(U) > 8.2) & (abs(U) < 14) | (abs(abs(U) - 8.2) < 0.09) & (abs(V) < 2.45)
+    line |= (abs(hypot_of(abs(U) - 12.4, V) - 6.75) < 0.09) & (abs(U) < 14)
+    im[line] = [0.62, 0.62, 0.6]
+    yield "basketball", out(im)
+    # Farmland from far above: parcels of several greens, the rows of trees between them and a few tracks.
+    im = np.empty((n, n, 3))
+    cuts = lambda k: np.r_[0, np.sort(rng.choice(np.arange(3, 37), k, replace=False)) * 6, n]  # noqa: E731
+    rows = cuts(6)
+    for a, b in zip(rows[:-1], rows[1:]):
+        cols = cuts(4)
+        for c, d in zip(cols[:-1], cols[1:]):
+            im[a:b, c:d] = np.array([[0.13, 0.20, 0.07], [0.17, 0.22, 0.08], [0.10, 0.16, 0.06], [0.22, 0.22, 0.12], [0.08, 0.13, 0.05]][rng.choice(5, p=[0.3, 0.2, 0.25, 0.08, 0.17])])
+            if rng.random() < 0.55:
+                im[a:b, max(0, c - 2) : c + 2] = [0.06, 0.10, 0.045]
+        im[max(0, a - 2) : a + 2] = [0.06, 0.10, 0.045] if rng.random() < 0.7 else [0.30, 0.28, 0.23]
+    yield "land", out(im * np.clip(1 + 0.16 * noise(rng, n, n, (50, 50)) + 0.12 * noise(rng, n, n, (12, 12)), 0.5, 1.6)[..., None])
+
+
+def hypot_of(u, v):
+    return np.sqrt(u * u + v * v)
 
 
 # ---------- places ----------
@@ -151,6 +199,13 @@ def reaches(points, corners, margin):
     return near
 
 
+def beyond(p):
+    """Points of the far ground, drawn in the same direction but behind all that stands on it."""
+    far = np.linalg.norm(p[..., [0, 2]], axis=-1)
+    pulled = BEHIND + 2.6 * (1 - np.exp(-(far - BEHIND) / 400))
+    return p * np.where(far > BEHIND, pulled / np.maximum(far, 1e-6), 1)[..., None]
+
+
 def rectangle(xs, zs):
     return np.array([[xs[0], zs[0]], [xs[1], zs[0]], [xs[1], zs[1]], [xs[0], zs[1]]], float)
 
@@ -169,12 +224,12 @@ class Town:
         self.draw.quad(self.group, p, self.texels(name, *box), p.mean(0) + out, normal=out)
 
     def patch(self, name, corners, lift):
-        """A flat piece of any convex outline. A court turns its picture along its longer side."""
+        """A flat piece of any convex outline. A court or a pitch turns its picture along its longer side."""
         c, y = np.array(corners, float), self.y + lift
         if name == "road" and len(c) == 4 and np.divide(*width_and_depth(c)) > 3:
             name = "lanes"
         if len(c) == 4:
-            if name in ("court", "lanes") and np.linalg.norm(c[1] - c[0]) < np.linalg.norm(c[2] - c[1]):
+            if name in MARKED and np.linalg.norm(c[1] - c[0]) < np.linalg.norm(c[2] - c[1]):
                 c = np.roll(c, 1, 0)
             cells = 6
             a, b = np.meshgrid(np.linspace(0, 1, cells + 1), np.linspace(0, 1, cells + 1))
@@ -266,11 +321,12 @@ class Town:
             # Heaps stand round the trunk, the later ones smaller and higher.
             r, turn = size * (0.72 - 0.1 * k), first + 2.2 * k
             at = np.array([x + cos(turn) * size * 0.32, self.y + size * (1.15 + 0.25 * k), z + sin(turn) * size * 0.32])
-            a, b = np.meshgrid(np.linspace(0, 2 * pi, 8), np.linspace(pi / 2, -pi / 5, 5))
+            around, down = (6, 3) if far > 250 else (8, 5)
+            a, b = np.meshgrid(np.linspace(0, 2 * pi, around), np.linspace(pi / 2, -pi / 5, down))
             n = np.stack([np.cos(a) * np.cos(b), np.sin(b), np.sin(a) * np.cos(b)], -1)
             bump = 1 + 0.16 * np.sin(3 * a + k * 2 + x) * np.cos(b)
             u0, v0, u1, v1 = self.texels(name, 0, 0, 1, 1)
-            uv = np.stack([u0 + a / (2 * pi) * (u1 - u0), v0 + np.linspace(0, 1, 5)[:, None] * np.ones(8) * (v1 - v0)], -1)
+            uv = np.stack([u0 + a / (2 * pi) * (u1 - u0), v0 + np.linspace(0, 1, down)[:, None] * np.ones(around) * (v1 - v0)], -1)
             self.draw.grid(self.group, at + n * bump[..., None] * [r, r * 0.8, r], uv, at + [0, 50, 0], normal=n)
 
     def house(self, x, z, turn, wide, deep, tall, roofs):
@@ -312,16 +368,18 @@ class Town:
     def houses(self, corners, clear, roofs, turn=None, storeys=(2, 5)):
         """Terraces back to back between streets with trees, inside a polygon."""
         rng, c = self.rng, np.array(corners, float)
+        # From half a kilometre one sees roofs, not houses: far quarters are drawn from fewer, larger ones.
+        coarse = min(2.5, max(1.0, np.linalg.norm(c, axis=1).min() / 200))
         turn = radians(rng.uniform(-14, 14)) if turn is None else turn
         ahead, over = np.array([cos(turn), sin(turn)]), np.array([-sin(turn), cos(turn)])
         u0, u1, v0, v1 = (c @ ahead).min(), (c @ ahead).max(), (c @ over).min(), (c @ over).max()
         spots, trees, v = [], [], v0 + rng.uniform(2, 6)
         while v < v1:
-            deep, street = rng.uniform(11, 15), rng.uniform(5, 8)
+            deep, street = rng.uniform(11, 15) * coarse, rng.uniform(5, 8) * coarse
             for back in (0, 1):
                 u, lane = u0 + rng.uniform(0, 6), rng.integers(7, 14)
                 while u < u1:
-                    wide, lane = rng.uniform(4.2, 7.0), lane - 1
+                    wide, lane = rng.uniform(4.2, 7.0) * coarse, lane - 1
                     if lane < 0:
                         u, lane = u + rng.uniform(4, 7), rng.integers(7, 14)
                         trees.append((u - 2.5, v + deep, rng.uniform(1.6, 2.6)))
@@ -341,7 +399,7 @@ class Town:
             good = within(at, c) & self.seen(at) & ~clear(at, gap)
             if items is spots:
                 # A town house never stands alone between a court and a garden.
-                near = np.linalg.norm(at[:, None] - at[None, good], axis=2) < 17
+                near = np.linalg.norm(at[:, None] - at[None, good], axis=2) < 17 * coarse
                 good &= near.sum(1) > 4
             for p, item, ok in zip(at, items, good):
                 if ok:
@@ -350,15 +408,58 @@ class Town:
     def wood(self, corners, clear, every):
         """Trees over a patch, about ``every`` metres apart."""
         c, rng = np.array(corners, float), self.rng
+        every *= max(1.0, np.linalg.norm(c, axis=1).min() / 160)
         low, high = c.min(0), c.max(0)
         a, b = np.meshgrid(np.arange(low[0], high[0] + every, every), np.arange(low[1], high[1] + every, every))
         at = np.stack([a.ravel(), b.ravel()], 1) + rng.uniform(-0.4, 0.4, (a.size, 2)) * every
         for x, z in at[within(at, c) & self.seen(at) & ~clear(at, 3.5)]:
-            self.tree(x, z, min(4.0, max(1.8, every * rng.uniform(0.45, 0.65))))
+            self.tree(x, z, min(max(4.0, 0.55 * every), max(1.8, every * rng.uniform(0.45, 0.65))))
+
+    def country(self, clear):
+        """Farmland from where the near ground ends to where the painted hills begin, with rows of trees.
+
+        Everything far off stands on it. It is drawn behind whatever stands there, see ``beyond``."""
+        u0, v0, u1, v1 = self.texels("land", 0, 0, 1, 1)
+        # Fine tiles near by, and beyond a kilometre larger ones around them.
+        tiles = [(TILE, i, j) for i in range(-4, 4) for j in range(-4, 4)]
+        tiles += [(4 * TILE, i, j) for i in range(-3, 3) for j in range(-3, 3) if max(abs(i + 0.5), abs(j + 0.5)) > 1]
+        for size, i, j in tiles:
+            cells = 10 if size == TILE and max(abs(i + 0.5), abs(j + 0.5)) < 1 else 5
+            a, b = np.meshgrid(np.linspace(0, 1, cells + 1), np.linspace(0, 1, cells + 1))
+            x, z = (i + a) * size, (j + b) * size
+            far = np.hypot(x, z)
+            if far.min() > HORIZON or far.max() < 100:
+                continue
+            if not self.seen(np.stack([x.ravel(), z.ravel()], 1)).any():
+                continue
+            # Every other tile is mirrored, so that the parcels run on across the seams.
+            s, t = (1 - a if i % 2 else a), (1 - b if j % 2 else b)
+            p = beyond(np.stack([x, 0 * x + self.y - 0.6, z], -1))
+            self.draw.grid(self.group, p, np.stack([u0 + s * (u1 - u0), v0 + t * (v1 - v0)], -1), (0, 0, 0), normal=(0, 1, 0), pull=False)
+        rng = self.rng
+        for _ in range(420):
+            far, turn = 210 * 8 ** rng.random(), rng.uniform(0, 2 * pi)
+            at, across = far * np.array([cos(turn), sin(turn)]), np.array([-sin(turn), cos(turn)])
+            wide, tall = rng.uniform(0.1, 0.35) * far, rng.uniform(5, 9)
+            ends = np.array([at - across * wide / 2, at, at + across * wide / 2])
+            if self.seen(ends).all() and not clear(ends, 6).any():
+                self.row_of_trees(at, across, wide, tall)
+
+    def row_of_trees(self, at, across, wide, tall):
+        """The tops of a wood or a hedge seen from far off: a strip that faces the home."""
+        rng, n = self.rng, 17
+        s = np.linspace(-0.5, 0.5, n)
+        top = tall * np.clip(0.85 + 0.1 * rng.normal(size=n), 0.65, 1.1) * np.clip(12 * (0.5 - abs(s)), 0.3, 1)
+        u0, v0, u1, v1 = self.texels(f"leaf{rng.integers(LEAVES)}", 0, 0, 1, 1)
+        foot = at + across * (wide * s)[:, None]
+        p = np.stack([np.stack([foot[:, 0], self.y + h, foot[:, 1]], 1) for h in (top, 0 * top)])
+        u, v = np.meshgrid(u0 + (s + 0.5) * (u1 - u0), [v0, v1])
+        self.draw.grid(self.group, p, np.stack([u, v], -1), (0, 0, 0), normal=(-at[0], hypot(*at), -at[1]))
 
 
-def lay(draw, spec, texels, group, y, seen, home):
-    """Everything on the ground of one view. ``home`` is the footprint that stays free."""
+def lay(draw, spec, texels, group, y, seen, home, country=False):
+    """Everything on the ground of one view. ``home`` is the footprint that stays free, and ``country``
+    carries the open land on to the horizon."""
     town, items = Town(draw, texels, group, y, seen), spec.get("ground", [])
     walls = [reach for reach in (rectangle(b["x"], b["z"]) for b in spec.get("boxes", []))]
 
@@ -388,6 +489,8 @@ def lay(draw, spec, texels, group, y, seen, home):
             town.houses(corners, clear(flats), roofs, storeys=item.get("storeys", (2, 5)))
         elif kind in ("trees", "garden"):
             town.wood(corners, clear(flats), 5.0 if kind == "trees" else 10.0)
+    if country and spec.get("land") != "city":
+        town.country(clear([item["corners"] for item in items]))
     if spec.get("land") == "city":
         taken, grounds = [item["corners"] for item in items], []
         if y < -25:

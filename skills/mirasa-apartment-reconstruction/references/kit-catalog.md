@@ -469,6 +469,7 @@ A flat or ribbed facing on a wall: stone, timber, cloth or paint, with optional 
 | `width` | 1.2 | 0.1 to 8 |  |
 | `height` | 2.7 | 0.05 to 3.2 | Drawn for a 2.8 m room and follows the ceiling. A low one is a plinth. |
 | `bottom` | 0 | 0 to 2.5 |  |
+| `metric` | false | true or false | Its heights are metres as measured, and do not follow the ceiling. |
 | `depth` | 0.03 | 0.008 to 0.8 |  |
 | `strips` | 0 | 0 to 12 | Upright inlays, spread evenly. With the style rolls, pairs of padded half rounds. |
 | `strip_width` | 0.05 | 0.005 to 0.2 | Of an inlay, or from one rib to the next. |
@@ -1147,13 +1148,16 @@ Bed with its head at local -Z: a platform, a white box, a thin metal frame, or a
 - Footprint: 1.9 × 2.17 m (width × depth)
 - Styles: `platform_dimple`, `upholstered_channel`, `panel_box`, `floor_slats`, `channel_box`, `thin_frame`, `on_floor`
 - Supports: `pillows` at 0.62 m
-- Finish slots: `base` = joinery.deep, `inlay` = joinery.white, `mattress` = textile.mattress, `topper` = textile.sheet, `headboard` = textile.light, `throw` = textile.throw, `plinth` = timber.frame, `slat_a` = accent.cool, `slat_b` = accent.warm, `slat_c` = accent.leaf
+- Finish slots: `base` = joinery.deep, `inlay` = joinery.white, `mattress` = textile.mattress, `topper` = textile.sheet, `headboard` = textile.light, `throw` = textile.throw, `runner` = textile.runner, `plinth` = timber.frame, `slat_a` = accent.cool, `slat_b` = accent.warm, `slat_c` = accent.leaf
 
 | Parameter | Default | Allowed | Meaning |
 |---|---|---|---|
 | `headboard_top` | 1.241 | 0.7 to 1.8 | Upper edge of the headboard. |
 | `throw` | true | true or false | A rolled fleece at the head end. |
 | `duvet` | 0 | 0 to 0.5 | How far a quilted cover hangs over the sides and the foot. 0 leaves the mattress bare. It takes the finish of `throw`, and its turned back edge that of `topper`. |
+| `cover` | quilted | `quilted` · `flat` | A quilted cover, or a plain sheet of cloth. |
+| `runner` | 0 | 0 to 1 | Width of a cloth across the foot half of the bed. Without a `duvet` there is none. |
+| `runner_at` | 1.55 | 0.9 to 1.9 | Its middle, from the head of the bed. |
 | `channels` | 12 | 4 to 16 | upholstered_channel: pads across the headboard. |
 | `rows` | 1 | 1 to 3 | upholstered_channel: pads one above the other. |
 | `drawers` | 2 | 0 to 3 | Light fronts along each side of the base. |
@@ -1174,6 +1178,8 @@ Pleated panels that draw along a rail, or a fixed roller blind.
 | `drop` | 0.35 | 0.02 to 1 | Roller only: share of the opening that is covered. |
 | `drapes` | true | true or false | Off: only the sheers draw, and the drapes stay gathered at the sides. |
 | `rail` | 0 | 0 to 6 | Height of the rail on the wall. At 0 the curtain hangs from the ceiling. |
+| `beyond` | 0.16 | 0 to 1.2 | How far the rail runs past the opening on each side. A gathered panel is 0.42 m wide, so from 0.45 on it hangs beside the glass. It ends at the wall of the room. |
+| `tied` | false | true or false | Open drapes are tied back to the side, 1.1 m above the floor. |
 | `parted` | 0 | 0 to 0.8 | Share of the opening that the sheers leave free when they are drawn, where the panels would meet. |
 | `detail` | 1 | 0.4 to 1 | Fineness of the folds. Unless given, a home with more than two curtained openings takes coarser ones. |
 

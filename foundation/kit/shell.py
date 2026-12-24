@@ -454,13 +454,14 @@ def painted_corners(rects):
                 yield parts[0], x, z, -dx, -dz
 
 
-def round_the_corner(s, r, x, z, dx, dz, height, thick, skirting):
+def round_the_corner(s, r, x, z, dx, dz, height, thick):
     """The square that two walls leave open where they meet, and the skirting round it."""
     half, y = thick / 2, r["floor_y"]
     # A paper or a paint of its own is a skin on the walls beside it.
     wide = half + (0.011 if r["walls"] != "wall.paint" else 0)
     with s.owned(None, {"wall.paint": r["walls"]}):
         s.box("wall.paint", x + dx * wide / 2, (height + y) / 2, z + dz * wide / 2, wide, height - y, wide)
+    skirting = r["baseboard"]
     if r["indoors"] and skirting["height"]:
         high, out = skirting["height"], wide + 0.005
         with s.owned(None, {"joinery.dark": skirting["finish"]}):
@@ -500,9 +501,8 @@ def boundaries(s, rects, openings, height, shell):
                         ),
                     )
     thick = shell["wall_thickness"]
-    skirting = shell["baseboard"]
     for corner in painted_corners(rects):
-        round_the_corner(s, *corner, height, thick, skirting)
+        round_the_corner(s, *corner, height, thick)
     # Partition collinear edges at every endpoint and jamb. Opposite edges
     # of one room cancel, even when they share only part of an edge.
     for axis, i in (("x", 0), ("z", 1)):
@@ -547,6 +547,7 @@ def boundaries(s, rects, openings, height, shell):
                         if skin:
                             with s.owned(None, {"tile.cool": skin}):
                                 tile_wainscot(s, dict(size, z=face, depth=0.012))
+                        skirting = r["baseboard"]
                         if not r["wall_tile"] and r["indoors"] and skirting["height"]:
                             with s.owned(None, {"joinery.dark": skirting["finish"]}):
                                 baseboard(

@@ -17,7 +17,7 @@ from foundation.assets import fetch
 from foundation.atum.roomlight.atlas import FLOOR, Chart, Patch
 from foundation.atum.solids.check import cast
 from foundation.atum.solids.check import check as solid_check
-from foundation.kit import ARCHETYPES, batch, bath, blueprint, catalog, gates, schema, shell
+from foundation.kit import ARCHETYPES, assemble, batch, bath, blueprint, catalog, gates, openings, schema, shell
 from foundation.kit.scene import Scene
 from foundation.materials import palette as colours
 from foundation.tools import new_unit
@@ -518,6 +518,68 @@ class Kit(unittest.TestCase):
             s, _, _ = compiler.draw(unit, None)
             self.assertEqual({c["height"] for c in s.spec["curtains"]}, {height or unit["shell"]["ceiling_height"]})
 
+    def test_a_curtain_may_hang_beside_the_glass_but_not_in_the_wall(self):
+        unit = smoke()
+        pane = next(o for o in unit["openings"] if o["kind"] == "window")
+        cross = pane["wall_axis"] == "x"
+        rect = next(r for r in named(unit["rooms"], pane["from_room"]).get("rects", [named(unit["rooms"], pane["from_room"])])
+                    if r["min"][int(cross)] <= pane["center"] <= r["max"][int(cross)] and pane["wall_coord"] in (r["min"][int(not cross)], r["max"][int(not cross)]))
+
+        def rails(**params):
+            pane["curtain"] = dict(style="blackout", params=params)
+            s, _, _ = compiler.draw(unit, None)
+            at = {c["side"]: s.copies[c["name"][:-1]][0][2 if cross else 0] for c in s.spec["curtains"]}
+            return at, s.spec["curtains"]
+
+        at, held = rails(beyond=0)
+        self.assertAlmostEqual(at[1] - at[-1], pane["width"], 6)
+        at, held = rails(beyond=1.2, tied=True)
+        half = unit["shell"]["wall_thickness"] / 2
+        for side, wall in ((-1, rect["min"][int(cross)] + half), (1, rect["max"][int(cross)] - half)):
+            reach = pane["width"] / 2 + 1.2
+            self.assertAlmostEqual(at[side], side * min(side * pane["center"] + reach, max(side * wall - 0.02, side * pane["center"] + pane["width"] / 2)), 6)
+        for c in held:
+            self.assertAlmostEqual(c["span"], abs(at[c["side"]] - pane["center"]), 6, "drawn, the two meet in the middle")
+            self.assertTrue(c["tied"])
+
+    def test_a_tied_drape_has_the_same_waist_in_the_model_and_in_the_player(self):
+        code = (compiler.ROOT / "foundation/habitat/tied.gdshader").read_text()
+        self.assertIn("if (y>.42) return .46+.54*pow((y-.42)/.58,.65);", code)
+        self.assertIn("return .46+.29*smoothstep(0.,1.,(.42-y)/.26);", code)
+        np.testing.assert_allclose(openings.held(np.array([0, 0.42, 1])), [0.75, 0.46, 1])
+
+    def test_one_room_may_have_a_skirting_of_its_own(self):
+        unit = smoke()
+        pane = next(o for o in unit["openings"] if o["kind"] == "window")
+        room = named(unit["rooms"], pane["from_room"])
+        room["finishes"].pop("wall_tile", None)
+        room["baseboard"] = dict(height=0.13, finish="accent.warm")
+        s, _, _ = compiler.draw(unit, None)
+        own = np.concatenate([q[0] for _, m, q, _ in s.walk() if m == "accent.warm" and not q.owner])
+        self.assertAlmostEqual(own[:, 1].max(), 0.13 + room.get("floor_y", 0), 3)
+        rest = [q for _, m, q, _ in s.walk() if m == unit["shell"]["baseboard"]["finish"] and not q.owner]
+        self.assertTrue(rest, "the other rooms keep the home's")
+
+    def test_a_panel_may_keep_its_measured_height(self):
+        for metric, high in ((False, 0.66 * 2.5 / 2.8), (True, 0.66)):
+            unit = smoke()
+            unit["shell"]["ceiling_height"] = 2.5
+            s = compiler.Scene()
+            s.paint(*colours.resolve(colours.merge(None)[0])[:2])
+            s.spec.update(colliders=[], interactions=[])
+            assemble.fixture(s, dict(id="it", type="wall_panel", pos=[0, 0], params=dict(height=0.66, bottom=0.8, metric=metric)), 0, 2.5)
+            drawn = np.concatenate([q[0] for _, _, q, _ in s.walk()])
+            self.assertAlmostEqual(np.ptp(drawn[:, 1]), high, 3)
+
+    def test_a_runner_lies_on_the_quilt(self):
+        for cover in ("quilted", "flat"):
+            s = self.draw_one(type="bed", style="panel_box", params=dict(duvet=0.2, runner=0.5, cover=cover))
+            cloth, quilt = (np.concatenate([q[0] for _, m, q, _ in s.walk() if m == role]) for role in ("textile.runner", "textile.throw"))
+            top = cloth[cloth[:, 1] > cloth[:, 1].max() - 0.05]
+            under = quilt[(np.abs(quilt[:, None, [0, 2]] - top[None, ::7, [0, 2]]).max(2) < 0.05).any(1)]
+            self.assertGreater(np.median(top[:, 1]), np.percentile(under[:, 1], 90) - 0.004)
+            self.assertGreater(np.ptp(cloth[:, 1]), 0.1, "it hangs over both sides")
+
     def test_many_curtains_weigh_no_more_than_two(self):
         def weight(count, **params):
             unit = smoke()
@@ -923,10 +985,10 @@ class Kit(unittest.TestCase):
         self.assertNotIn("wall.paint", soffits)
 
     def test_an_opening_that_ends_in_a_corner_leaves_no_speck_of_wall(self):
-        room = dict(floor_y=0, wall_tile=None, walls="wall.paint", indoors=True)
+        room = dict(floor_y=0, wall_tile=None, walls="wall.paint", indoors=True, baseboard=dict(height=0.09, finish="joinery.trim"))
         rects = [dict(room, id="a", min=[0, 0], max=[2, 1.2]), dict(room, id="b", min=[2, 0], max=[4, 1.2])]
         arch = dict(wall_axis="x", wall_coord=2, center=0.6, width=1.2 - 4e-6)
-        base = dict(wall_thickness=0.14, baseboard=dict(height=0.09, finish="joinery.trim"))
+        base = dict(wall_thickness=0.14)
         s = compiler.Scene()
         s.paint(*colours.resolve(colours.merge(None)[0])[:2])
         shell.boundaries(s, rects, [arch], 2.7, base)

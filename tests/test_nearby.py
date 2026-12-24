@@ -215,6 +215,73 @@ class Ground(unittest.TestCase):
         self.assertFalse(self.standing(self.lay(ground=[dict(kind="water", corners=[[0, -20], [30, -20], [30, -90]])])))
         self.assertTrue(self.standing(self.lay(ground=[dict(kind="trees", corners=[[0, -20], [40, -20], [40, -90]])])))
 
+    def test_the_country_reaches_the_hills_behind_whatever_stands_on_it(self):
+        drawn = []
+
+        class Draw:
+            def grid(self, group, p, uv, toward, normal=None, pull=True):
+                p = np.asarray(p, float).reshape(-1, 3)
+                drawn.append((p, pull))
+
+        town.lay(Draw(), {}, lambda name, *box: (0, 0, 1, 1), "near", -50, lambda p: p[:, 1] < 0, town.rectangle((-5, 5), (0, 12)), country=True)
+        land = np.concatenate([p for p, pull in drawn if not pull])
+        flat = np.hypot(land[:, 0], land[:, 2])
+        self.assertLess(flat[flat > town.BEHIND].max(), outside.RADIUS)
+        # The lowest angle under which land is still seen is nearly level.
+        self.assertGreater((land[flat > 1, 1] / flat[flat > 1]).max(), -50 / 2800)
+        rows = [p for p, pull in drawn if pull]
+        self.assertGreater(len(rows), 60)
+        self.assertLess(max(np.hypot(*outside.nearer(p)[:, [0, 2]].T).max() for p in rows), town.BEHIND)
+        away = np.array([town.BEHIND + 1, 300, 1000, 3000.0])
+        p = town.beyond(np.stack([away, -0 * away - 50, 0 * away], -1))
+        self.assertTrue((np.diff(p[:, 0]) > 0).all())
+        np.testing.assert_allclose(p[:, 1] / p[:, 0], -50 / away)
+
+    def test_a_low_neighbour_has_a_roof_and_its_own_number_of_storeys(self):
+        def draw(**more):
+            quads = []
+
+            class Draw(outside.Planes):
+                def __init__(self):
+                    self.atlas = pano.regions(dict(mode="massing"))
+
+                def quad(self, group, corners, box, toward, normal=None, pull=True):
+                    if group == outside.NEAR:
+                        quads.append((np.array(corners, float).reshape(4, 3), box, normal))
+
+            box = dict(x=[-60, -20], z=[-80, -60], y=[-60, -20], face=0) | more
+            outside.massing(Draw(), dict(boxes=[box], faces=[dict(FACE, storey_m=4)]), 50)
+            return quads
+
+        flat = draw()
+        points = np.concatenate([p for p, *_ in flat])
+        self.assertAlmostEqual(points[:, 1].min(), -50, msg="no foot below the ground")
+        self.assertAlmostEqual(points[:, 1].max(), -20 + 2.6)
+        self.assertTrue(any(np.ptp(p[:, 1]) == 0 and abs(p[0, 1] + 20) < 1e-9 for p, *_ in flat), "a roof")
+        # 30 metres are eight storeys of 4: two whole pictures, one after the other.
+        self.assertEqual(len({round(p[:, 1].min(), 3) for p, *_ in flat if abs(np.ptp(p[:, 1]) - 15) < 1e-6}), 2)
+        self.assertFalse(any(np.ptp(p[:, 1]) == 0 for p, *_ in draw(y=[-50, 60])), "nobody sees the roof of a tower")
+        for ridges in (1, 3):
+            folded = np.concatenate([p for p, *_ in draw(roof=dict(rise=5, ridges=ridges))])
+            top = folded[folded[:, 1] > -15.01]
+            self.assertAlmostEqual(top[:, 1].max(), -15)
+            self.assertEqual(len({round(v, 3) for v in top[:, 2 if ridges == 1 else 0]}), ridges)
+
+    def test_pitches_turn_with_their_longer_side(self):
+        for kind in ("pitch", "basketball"):
+            for corners in ([[0, -20], [40, -20], [40, -42], [0, -42]], [[0, -20], [22, -20], [22, -60], [0, -60]]):
+                drawn = []
+
+                class Draw:
+                    def grid(self, group, p, uv, toward, normal=None, pull=True):
+                        drawn.append((p, uv))
+
+                town.lay(Draw(), dict(ground=[dict(kind=kind, corners=corners)]), lambda name, *box: (0, 0, 1, 1), "near", -50, lambda p: p[:, 1] < 0, town.rectangle((-5, 5), (0, 12)))
+                (p, uv), = drawn
+                along = p[0, -1] - p[0, 0]
+                self.assertAlmostEqual(np.linalg.norm(along), 40)
+                self.assertEqual(uv[0, -1, 0] - uv[0, 0, 0], 1)
+
     def test_far_neighbours_stay_in_order_inside_the_backdrop(self):
         away = np.array([20, 109, 111, 150, 300, 900.0])
         p = outside.nearer(np.stack([away * 0.6, away * 0.1, -away * 0.8], 1))

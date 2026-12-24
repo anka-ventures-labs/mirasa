@@ -86,7 +86,8 @@ repository. Set `$TEMPLATE` to the pinned Godot Web template.
    a still from the rail, the seconds of a pan, or the seconds in which the phone moved past louvres. List what must be
    hidden. An opening that nobody filmed is listed as such. **Any photo that shows a window shows a view**, even a
    small one behind a sofa: write down whether buildings stand close, a city lies below or the land is open. A photo
-   over a rail also shows the ground: note each court, garden, road, pool, wood and row of houses, and where it lies.
+   over a rail also shows the ground: note each court, pitch, garden, road, pool, wood and row of houses, and where it lies,
+   and which neighbours show a pitched or folded roof.
 9. Trace rooms, openings and fixtures on the straightened plan, in pixels, into a copy of `templates/trace.json` as
    `trace.md` explains. Without a plan, build an estimated trace from measured references. Never invent a source or a
    route.

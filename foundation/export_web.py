@@ -68,6 +68,7 @@ SCRIPTS = [
 SHADERS = [
     "drape.gdshader",
     "sheer.gdshader",
+    "tied.gdshader",
     "roomlight.gdshaderinc",
     "surface.gdshader",
     "mirror.gdshader",

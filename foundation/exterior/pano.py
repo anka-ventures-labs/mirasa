@@ -12,7 +12,7 @@ A unit that also looks out to another side has one more band of 512 rows for eac
 A ``wide`` side, a whole front, is stored upright and takes 1024 rows from edge to edge. A side
 that is ``like`` another shows that side's strip and takes none.
 
-An illustrated view adds a band for its third and fourth facade, and one for what lies on its ground.
+An illustrated view adds a band for its third and fourth facade, and one for what lies on its ground and for the roofs of its neighbours.
 
 Everything is measured from ``anchor``, the eye that took the still. The atlas is private
 until its pixels match a review in the unit's exterior.json (see ``privacy``).
@@ -64,7 +64,7 @@ def regions(spec):
         if len(spec.get("faces", [])) > 2:
             found["wing2"], found["wing3"] = (0, y, 1024, 512), (1024, y, 1024, 512)
             y += 512
-        if spec.get("ground") or spec.get("land") == "city":
+        if spec.get("mode") == "massing" or spec.get("ground") or spec.get("land") == "city":
             found |= town.regions(y)
             y += 512
     return found, (ATLAS[0], y)
