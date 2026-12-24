@@ -17,7 +17,9 @@ from foundation.assets import fetch
 from foundation.atum.roomlight.atlas import FLOOR, Chart, Patch
 from foundation.atum.solids.check import cast
 from foundation.atum.solids.check import check as solid_check
-from foundation.kit import ARCHETYPES, assemble, batch, bath, blueprint, catalog, gates, openings, schema, shell
+from foundation.atum.interior import assemble, bath, openings, shell
+from foundation.atum.roomlight import boxes
+from foundation.kit import ARCHETYPES, blueprint, catalog, gates, schema
 from foundation.kit.scene import Scene
 from foundation.materials import palette as colours
 from foundation.tools import new_unit
@@ -613,7 +615,7 @@ class Kit(unittest.TestCase):
             self.assertTrue(c["tied"])
 
     def test_a_tied_drape_has_the_same_waist_in_the_model_and_in_the_player(self):
-        code = (compiler.ROOT / "foundation/habitat/tied.gdshader").read_text()
+        code = (compiler.ROOT / "foundation/atum/handling/cloth.gdshaderinc").read_text()
         self.assertIn("if (y>.42) return .46+.54*pow((y-.42)/.58,.65);", code)
         self.assertIn("return .46+.29*smoothstep(0.,1.,(.42-y)/.26);", code)
         np.testing.assert_allclose(openings.held(np.array([0, 0.42, 1])), [0.75, 0.46, 1])
@@ -1286,7 +1288,7 @@ class Kit(unittest.TestCase):
         """Their reflections mix at the joint. Another room's box behind a wall stays out."""
         box = lambda x, z, w, d: dict(pos=[x, 1.4, z], size=[w, 2.8, d])  # noqa: E731
         probes = [box(1, 1, 2, 2), box(3, 1, 2, 2), box(1, 3, 2, 2), box(6, 6, 1, 1)]
-        batch.neighbours(probes, ["living", "living", "bed", "living"])
+        boxes.neighbours(probes, ["living", "living", "bed", "living"])
         self.assertEqual([q.get("beside") for q in probes], [[1], [0], None, None])
 
     def test_loose_props_and_floors_are_labelled(self):

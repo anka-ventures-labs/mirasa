@@ -1,6 +1,6 @@
-"""Split the interior by room, so every static surface knows which reflection it wears.
+"""Split what stands still by room, so that each is culled, lit and reflected by itself.
 
-One batch is one floor rectangle: ``Apartment_<room>_<letter>``. The letter keeps a room
+One batch is one floor rectangle: ``Interior_<room>_<letter>``. The letter keeps a room
 id such as ``bed2`` apart from the copy number that ends a node's name.
 """
 
@@ -8,19 +8,18 @@ import re
 
 import numpy as np
 
-from .scene import INTERIOR
 
 # Slides a centroid off its own surface into the air it faces: walls are 8 cm or more.
 OFF = 0.09
 
 
-def names(rects):
+def names(rects, interior="Interior"):
     """The batch of each rectangle, in the plan's order."""
     count, found = {}, []
     for r in rects:
         k = count[r["id"]] = count.get(r["id"], -1) + 1
         room = re.sub(r"[^A-Za-z0-9]", "", r["id"].title())
-        found.append(f"{INTERIOR}_{room}_{chr(97 + k)}")
+        found.append(f"{interior}_{room}_{chr(97 + k)}")
     return found
 
 
@@ -66,7 +65,7 @@ def split(s, rects, whole):
     Pieces whose owner is in ``whole`` (fixtures and props) stay together, and so do the
     parts of one vessel or basin. Walls and openings go face by face, because their two
     sides belong to two rooms. Moving parts, curtains and the landing are left alone."""
-    source = s.parts.pop(INTERIOR, None)
+    source = s.parts.pop(s.INTERIOR, None)
     if not source:
         return
     joint = {}
@@ -86,14 +85,14 @@ def split(s, rects, whole):
             else:
                 key = ("piece", id(piece))
             sets.setdefault(key, []).append(piece)
-    listed = names(rects)
-    home = {}
+    listed = names(rects, s.INTERIOR)
+    place = {}
     for (kind, _), pieces in sets.items():
         at = listed[nearest(rects, anchor(pieces, kind == "piece"))]
-        home.update((id(piece), at) for piece in pieces)
+        place.update((id(piece), at) for piece in pieces)
     for name in listed:
         for m, pieces in source.items():
-            mine = [p for p in pieces if home[id(p)] == name]
+            mine = [p for p in pieces if place[id(p)] == name]
             if mine:
                 s.parts[name][m] = mine
     # The interior leads, as the light bake and the file expect.
@@ -101,7 +100,7 @@ def split(s, rects, whole):
     for name in rest:
         s.parts[name] = s.parts.pop(name)
     for basin in s.receptacles:
-        basin["pieces"] = [(home.get(id(p), g), m, p) for g, m, p in basin["pieces"]]
+        basin["pieces"] = [(place.get(id(p), g), m, p) for g, m, p in basin["pieces"]]
     for probe, name in zip(s.spec["probes"], [n for n, r in zip(listed, rects) if r["indoors"]]):
         probe["group"] = name
     neighbours(s.spec["probes"], [r["id"] for r in rects if r["indoors"]])

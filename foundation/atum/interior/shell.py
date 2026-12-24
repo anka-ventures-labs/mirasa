@@ -26,12 +26,11 @@ def slab(s, p):
     x, y, z, w, d = p["x"], p["y"], p["z"], p["width"], p["depth"]
     s.box("wall.paint", x, y - 0.003 - p["thickness"] / 2, z, w, p["thickness"], d)
     a, b, c, e = p["bounds"]
-    # The finish is flat and its map runs straight, so two triangles carry it. Only light
-    # that lives in vertices needs more of them.
-    fine = s.carrier != "atlas"
+    # The finish is flat and its map runs straight, so two triangles carry it, unless light
+    # is kept in the corners.
     u, v = np.meshgrid(
-        np.linspace(a, b, max(2, int(w * 13)) if fine else 2),
-        np.linspace(e, c, max(2, int(d * 13)) if fine else 2),
+        np.linspace(a, b, max(2, int(w * s.floor_grid))),
+        np.linspace(e, c, max(2, int(d * s.floor_grid))),
     )
     s.floors.add(s.resolve("floor.main"))
     s.patch(
@@ -49,7 +48,7 @@ def slab(s, p):
     slots=dict(body="wall.paint"),
 )
 def ceiling(s, p):
-    """Flat soffit slab at the unit's ceiling height."""
+    """Flat soffit slab at the place's ceiling height."""
     s.box("wall.paint", p["x"], p["y"] + 0.09, p["z"], p["width"], 0.18, p["depth"])
 
 

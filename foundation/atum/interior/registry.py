@@ -2,7 +2,7 @@
 
 A builder is a function ``build(s, p)``. ``s`` is the Scene, already standing in the
 fixture's own frame, and ``p`` holds validated parameters with every default filled in.
-It never sees a blueprint or a unit id. Colours are palette roles, never values.
+It never sees the place around it. Colours are palette roles, never values.
 """
 
 from collections import Counter
@@ -52,7 +52,7 @@ class Archetype:
     # Style name to the parameter defaults it changes. The first one is the default.
     styles: dict = field(default_factory=lambda: {"standard": {}})
     params: dict = field(default_factory=dict)
-    # Slot name to the palette role it takes unless a unit overrides it.
+    # Slot name to the palette role it takes unless a placement overrides it.
     slots: dict = field(default_factory=dict)
     # (width, depth, centre x, centre z) in the model's own axes, or a function of p.
     nominal: object = None
@@ -72,7 +72,7 @@ class Archetype:
     to_ceiling: bool = False
     # Fixed to the ceiling and drawn with its room's slab.
     ceiling: bool = False
-    # May be moved by a visitor in a later furniture-fit tool.
+    # Furniture that people move, for tools that try another piece in its place.
     loose: bool = False
     # Extra ground the model covers beyond its cabinet: p to (x, z, w, d) or None.
     reach: object = None

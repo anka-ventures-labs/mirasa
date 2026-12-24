@@ -26,6 +26,7 @@ var probes := []
 var sky_shown := -1
 # The view outside: its materials, and one entry per room box of baked reflections.
 var outside := []
+var outlook: Outlook
 var rooms_seen := []
 var lost := []
 var bare := {}
@@ -35,6 +36,7 @@ var curtains := []
 var fixtures: StandardMaterial3D
 var period := 1
 var lit := true
+const Outlook := preload("res://outlook.gd")
 const DAYLIGHT := 2.8
 var waiting := false # Lamps that are off by day until somebody touches the switch
 var habitat = preload("res://habitat.gd").new()
@@ -299,6 +301,17 @@ func look_out():
 	var view=spec.get("exterior",{})
 	var atlas=finish_map("exterior")
 	if not view.has("anchor") or atlas==null: return
+	if view.illustrative:
+		# A drawn view is Atum World's. Its meshes came with the home, and the picture in this pack's own size.
+		var parts: Array[MeshInstance3D]=[]
+		for n in building.find_children("Exterior*","MeshInstance3D",true,false): parts.append(n)
+		outlook=Outlook.new()
+		add_child(outlook)
+		outlook.dress(parts,atlas,view)
+		outlook.set_time({"air":1000. if spec.get("sun",{}).get("sky","") in ["hazy","overcast"] else 1700.})
+		outside.append_array(outlook.materials)
+		if view.get("drawn",false): habitat.closed=true
+		return
 	# Another photographed side brings its own planes, named by a letter after the finish.
 	var sides={}
 	var portals=[]
@@ -331,11 +344,6 @@ func look_out():
 		else:
 			s.shader=preload("res://flank.gdshader")
 			s.set_shader_parameter("plain",1. if name=="exterior.plain" else 0.)
-			s.set_shader_parameter("relief",1. if view.get("relief",false) and name=="exterior.near" else 0.)
-			s.set_shader_parameter("anchor",vec(view.anchor))
-			for key in ["close","room","drop"]:
-				if view.has(key): s.set_shader_parameter(key,float(view[key]))
-			s.set_shader_parameter("air",1000. if spec.get("sun",{}).get("sky","") in ["hazy","overcast"] else 1700.)
 		var seen=portals.duplicate()
 		if not other.is_empty(): seen=[Vector4(other.portal[0],other.portal[1],other.portal[2],other.portal[3])]
 		while seen.size()<4: seen.append(none)

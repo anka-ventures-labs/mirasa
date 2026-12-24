@@ -8,9 +8,9 @@ struct RoomLight {
 
 // `light_page` holds the roots of the three lights over `light_scale`, and openness as alpha.
 // Both are plain numbers: import them lossless, without mipmaps, and sample without repeat.
-RoomLight room_light(sampler2D light_page, sampler2D tint_page, vec2 uv2, vec3 light_scale) {
+RoomLight room_light(sampler2D light_page, sampler2D tint_page, vec2 uv2, vec3 page_scale) {
 	vec4 code = textureLod(light_page, uv2, 0.);
-	return RoomLight(code.rgb*code.rgb*light_scale, textureLod(tint_page, uv2, 0.).rgb, code.a);
+	return RoomLight(code.rgb*code.rgb*page_scale, textureLod(tint_page, uv2, 0.).rgb, code.a);
 }
 
 vec3 to_linear(vec3 c) {

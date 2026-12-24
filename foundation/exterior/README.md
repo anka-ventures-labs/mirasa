@@ -8,7 +8,7 @@ generic view.
 | `pano` | The listing's own still and video, reviewed | none |
 | `strips` | Video of each side, reviewed. For a home without a usable still from the rail | none |
 | `massing` | Boxes from measured footprints or from the listing's photos, with haze | Khung cảnh minh hoạ / Illustrative view |
-| `generic` | `library/generic.webp` | the same |
+| `generic` | Open country or a city, from numbers alone | the same |
 
 An illustrated view starts with its sheer curtains drawn. The frame carries `exterior.mode`, `exterior.illustrative`
 and `exterior.caption` for the HUD.
@@ -42,7 +42,9 @@ Most listings have no footage from the rail, but their room photos show what sta
   `{"ground": [{"kind": "court", "photo": "rail", "at": [[0.44, 0.68], [0.55, 0.72], [0.49, 0.90], [0.37, 0.89]]}]}`, corners once round.
   A tennis court is always about 36 by 18 m with its fence, so the tool tells from it whether `--elevation` is right.
 - Beyond 110 m everything is drawn nearer in the same direction, so give true distances: windows keep their size and nothing is
-  hidden. `town.py` draws the houses, trees and courts. It is the same town every time and no real place.
+  hidden. Atum World's `tools/outlook` (`foundation/atum/outlook`) draws the neighbours, houses, trees, courts and the land. It is the
+  same town every time and no real place. `build.py` tells it this home's outline, height and openings, and prints as `LOOK` what may look odd, such
+  as a tower that hangs above the ground. `outlook.gd` lights it.
 
 It stays an illustration and says so in the player. No photograph gets into it, so it needs no review.
 

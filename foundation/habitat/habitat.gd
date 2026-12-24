@@ -5,7 +5,6 @@ var film: StandardMaterial3D
 var focus: Button
 var playing := true
 var source_color: Color
-var tied := [] # Drapes that stay gathered while their sheers draw
 var thin := [] # Sheers, which the day shines through
 
 func setup(model, data, blocks, eye, screen=null):
@@ -18,31 +17,16 @@ func setup(model, data, blocks, eye, screen=null):
 	for c in data.get("curtains",[]):
 		# ``inward`` is signed in the wall's own frame, which is mirrored for a wall of constant x.
 		c.front=-c.inward if c.axis=="z" else c.inward
+		c.daylight=true
 	super(model,data,blocks,eye)
-	for cloth in panels:
-		if cloth.get_shader_parameter("sheer"):
-			cloth.shader=preload("sheer.gdshader")
-			thin.append(cloth)
-	for c in data.get("curtains",[]):
-		if c.get("tied",false):
-			var held=model.find_child(c.name,false,false)
-			for i in held.mesh.get_surface_count():
-				var cloth=held.get_surface_override_material(i)
-				if not cloth.get_shader_parameter("sheer"): cloth.shader=preload("tied.gdshader")
-		var parted=float(c.get("parted",0.))
-		if c.get("drapes",true) and parted==0.: continue
-		var panel=model.find_child(c.name,false,false)
-		for i in panel.mesh.get_surface_count():
-			var cloth=panel.get_surface_override_material(i)
-			if cloth.get_shader_parameter("sheer"): cloth.set_shader_parameter("extent",c.span*(1.-parted))
-			elif not c.get("drapes",true): tied.append(cloth)
+	thin=panels.filter(func(cloth): return cloth.get_shader_parameter("sheer"))
 	var start=data.get("start",{})
 	if start.get("curtains","")=="drawn":
 		closed=true
 		travel=1.
 		hem=1.
 		for cloth in panels:
-			for key in ["draw","hem"]: cloth.set_shader_parameter(key,0. if cloth in tied else 1.)
+			for key in ["draw","hem"]: cloth.set_shader_parameter(key,0. if cloth in still else 1.)
 	if film and start.get("television","")=="off": act({"kind":"tv"})
 	for a in items:
 		# Doors inside a home are drawn standing open, the entry shut.
@@ -82,7 +66,5 @@ func act(a) -> void:
 
 func tick(dt,enabled):
 	super(dt,enabled)
-	for cloth in tied:
-		for key in ["draw","hem"]: cloth.set_shader_parameter(key,0.)
 	focus.visible=enabled and prompt!="" and not OS.has_feature("web")
 	focus.text="F   "+prompt

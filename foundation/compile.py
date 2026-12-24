@@ -39,8 +39,9 @@ from foundation.audio import synth  # noqa: E402
 from foundation.exterior import build as outside  # noqa: E402
 from foundation.exterior import pano  # noqa: E402
 from foundation.habitat import pack  # noqa: E402
-from foundation.kit import batch, blueprint  # noqa: E402
-from foundation.kit.assemble import assemble  # noqa: E402
+from foundation.atum.interior import batch  # noqa: E402
+from foundation.kit import blueprint  # noqa: E402
+from foundation.atum.interior.assemble import assemble  # noqa: E402
 from foundation.kit.scene import Scene, digest  # noqa: E402
 from foundation.materials import palette as colours  # noqa: E402
 from foundation.materials import surface  # noqa: E402
@@ -66,12 +67,19 @@ RUNTIME = [
     "godot/pano.gdshader",
     "godot/sky.gdshader",
     "exterior/flank.gdshader",
+    "atum/outlook_view/outlook.gd",
+    "atum/outlook_view/outlook_far.gdshader",
+    "atum/outlook_view/outlook_ground.gdshader",
+    "atum/outlook_view/outlook_haze.gdshader",
+    "atum/outlook_view/outlook_near.gdshader",
+    "atum/outlook_view/outlook_near.gdshaderinc",
     "godot/mirror.gdshader",
     "godot/glazing.gdshader",
     "godot/splat.gd",
     "godot/main.tscn",
     "godot/project.godot",
     "atum/roomlight_view/roomlight.gdshaderinc",
+    "atum/roomlight_view/boxes.gdshaderinc",
     "atum/handling/handling.gd",
     "atum/walking/stride.gd",
     "atum/walking/ground.gd",
@@ -81,10 +89,10 @@ RUNTIME = [
     "atum/measuring/tape.gd",
     "atum/measuring/fit.gd",
     "atum/measuring/marks.gd",
+    "atum/handling/cloth.gdshaderinc",
     "atum/handling/drape.gdshader",
+    "atum/handling/sheer.gdshader",
     "habitat/habitat.gd",
-    "habitat/sheer.gdshader",
-    "habitat/tied.gdshader",
     "habitat/check.gd",
 ]
 DRAFT_RAYS = 16

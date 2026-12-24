@@ -18,7 +18,8 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from foundation.kit import assemble, get  # noqa: E402
+from foundation.atum.interior import assemble  # noqa: E402
+from foundation.kit import get  # noqa: E402
 from foundation.kit.scene import Scene  # noqa: E402
 from foundation.materials import palette  # noqa: E402
 

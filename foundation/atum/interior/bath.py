@@ -317,7 +317,7 @@ def hand_spray(s, e):
             "back",
             "left",
             "right",
-            note="Wall with the riser. On an end wall the handset row names that end.",
+            note="Wall with the riser.",
         ),
         riser_offset=num(0, -0.45, 0.45, "Metres from the middle of its wall to the riser. Positive is right, facing that wall."),
         towel_bar=flag(False, "Glass door only: a rail across the glass from the foot of its pull handle."),

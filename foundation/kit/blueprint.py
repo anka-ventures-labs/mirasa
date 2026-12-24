@@ -16,8 +16,8 @@ from foundation.materials import palette as colours
 from pipeline.blueprint import to_v1, validate_blueprint
 
 from . import schema
-from .assemble import humanise
-from .registry import finish, get
+from foundation.atum.interior.assemble import humanise
+from foundation.atum.interior.registry import finish, get
 
 FILES = {"blueprint.json", "palette.json", "photos.json", "exterior.json", "README.md"}
 

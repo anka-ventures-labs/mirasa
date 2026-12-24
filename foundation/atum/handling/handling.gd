@@ -31,7 +31,9 @@ var weave: Texture2D
 var sheer := ["sheer"]
 # World-space GLB batches, metres, Y up.
 var items := []
+## The materials of all curtains, and those among them that stay gathered while the sheers before them draw.
 var panels := []
+var still := []
 var blockers := {}
 var camera: Camera3D
 var prompt := ""
@@ -103,37 +105,63 @@ func setup(model, data, blocks, eye):
 		var panel=model.find_child(c.name,false,false)
 		# Shader vertices travel beyond the gathered mesh bounds.
 		panel.extra_cull_margin=c.span+.05
+		var moves := false
 		for i in panel.mesh.get_surface_count():
 			var original=panel.mesh.surface_get_material(i)
 			if original==null: original=StandardMaterial3D.new()
 			var fabric=ShaderMaterial.new()
-			fabric.shader=preload("drape.gdshader")
+			var thin: bool=original.resource_name in sheer
+			fabric.shader=preload("sheer.gdshader") if thin and c.get("daylight",false) else preload("drape.gdshader")
 			fabric.set_shader_parameter("tint",original.albedo_color)
 			fabric.set_shader_parameter("weave",original.albedo_texture if original.albedo_texture else weave)
-			fabric.set_shader_parameter("extent",c.span)
+			fabric.set_shader_parameter("extent",c.span*(1.-c.get("parted",0.)) if thin else c.span)
 			fabric.set_shader_parameter("side",float(c.side))
 			fabric.set_shader_parameter("depth",float(c.front))
 			fabric.set_shader_parameter("vertical",c.axis=="z")
 			fabric.set_shader_parameter("height",c.height)
-			fabric.set_shader_parameter("sheer",original.resource_name in sheer)
+			fabric.set_shader_parameter("sheer",thin)
+			if not thin:
+				fabric.set_shader_parameter("tied",c.get("tied",false))
+				if not c.get("drapes",true): still.append(fabric)
+				# Opaque, so it may be drawn before all that is see-through. Else it covers its sheer from outside.
+				if c.get("daylight",false): fabric.render_priority=-1
+			moves=moves or fabric not in still
 			panel.set_surface_override_material(i,fabric)
 			panels.append(fabric)
+		if not moves: continue
 		# The panel starts on the wall's middle line, and the cloth hangs in front of the wall.
 		var front=(Vector3.RIGHT if c.axis=="z" else Vector3.BACK)*c.front*.17
 		items.append({"kind":"curtain","point":panel.position+front+Vector3.UP*1.3,"span":c.span})
 
+## How wide a gathered drape is at a height from 0 at the floor to 1 at the rail. `cloth.gdshaderinc` has the same shape.
+static func outline(y: float, tied := false) -> float:
+	var width := .42*(1.-.14*exp(-pow((y-.45)/.27,2.))+.18*pow(1.-y,3.))
+	if not tied: return width
+	return width*(.46+.54*pow((y-.42)/.58,.65) if y>.42 else .46+.29*smoothstep(0.,1.,(.42-y)/.26))
+
+## How far a rail runs from the middle of its opening, toward the low and toward the high end of its axis: `beyond` the opening on
+## each side, but not into the walls of the room, whose faces are `low` and `high` away from that middle. A curtain's node stands at an end.
+static func rail(width: float, beyond: float, low: float, high: float) -> Vector2:
+	var half := width*.5
+	return Vector2(minf(half+beyond,maxf(half,low-.02)),minf(half+beyond,maxf(half,high-.02)))
+
 ## A gathered curtain for `drape.gdshader`: a flat grid from the gathered edge along the rail, seen
-## from both sides. `axis`, `side` and `height` as in the data.
-static func curtain_mesh(axis: String, side: int, height: float, material: BaseMaterial3D = null) -> ArrayMesh:
+## from both sides. `axis`, `side` and `height` as in the data. A `tied` one has the outline of a drape that is tied back,
+## with a row of corners where the band sits.
+static func curtain_mesh(axis: String, side: int, height: float, material: BaseMaterial3D = null, tied := false) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	const ACROSS := 96
 	const DOWN := 24
 	for y in DOWN+1:
+		var up := float(y)/DOWN
+		if tied: up=.042*y if y<=10 else .42+.58*(y-10)/(DOWN-10)
+		# A sheer is wider than a drape, and widest at the floor. What reaches beyond the outline lies on its edge.
+		var wide := outline(up,true) if tied else .56*maxf(1.,outline(up)/.42)
 		for x in ACROSS+1:
-			var along := -side*.56*x/ACROSS
-			tool.set_uv(Vector2(float(x)/ACROSS,float(y)/DOWN))
-			tool.add_vertex(Vector3(along if axis=="x" else 0.,height*y/DOWN,along if axis=="z" else 0.))
+			var along := -side*wide*x/ACROSS
+			tool.set_uv(Vector2(float(x)/ACROSS,up))
+			tool.add_vertex(Vector3(along if axis=="x" else 0.,height*up if tied else height*y/DOWN,along if axis=="z" else 0.))
 	for y in DOWN:
 		for x in ACROSS:
 			var a := y*(ACROSS+1)+x
@@ -567,6 +595,7 @@ func tick(dt,enabled):
 	speed+=((smoothstep(0.,1.,travel)-hem)*74.-speed*11.)*step
 	hem+=speed*step
 	for panel in panels:
+		if panel in still: continue
 		panel.set_shader_parameter("draw",smoothstep(0.,1.,travel))
 		panel.set_shader_parameter("hem",hem)
 	for a in items:

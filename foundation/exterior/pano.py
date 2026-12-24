@@ -12,14 +12,11 @@ A unit that also looks out to another side has one more band of 512 rows for eac
 A ``wide`` side, a whole front, is stored upright and takes 1024 rows from edge to edge. A side
 that is ``like`` another shows that side's strip and takes none.
 
-An illustrated view adds a band for its third and fourth facade, and one for what lies on its ground and for the roofs of its neighbours.
-
 Everything is measured from ``anchor``, the eye that took the still. The atlas is private
 until its pixels match a review in the unit's exterior.json (see ``privacy``).
 """
 
 import io
-import math
 import subprocess
 import tempfile
 import unicodedata
@@ -27,9 +24,11 @@ from hashlib import sha256
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageOps
 
-from . import project, town
+from foundation.atum.outlook.atlas import PAD, UPPER, elevation, encoded, finish, linear, place  # noqa: F401
+
+from . import project
 from .project import Camera, blur, sample
 
 ATLAS = (2048, 1024)
@@ -41,10 +40,7 @@ REGIONS = {
     "field": (1536, 0, 512, 512),
     "wing0": (1536, 512, 512, 512),
 }
-PAD = 8
 GREY = np.array([0.2126, 0.7152, 0.0722], "f4")
-# Share of a wing's rows given to its upper part, which is close to the eye.
-UPPER = 0.75
 
 
 def regions(spec):
@@ -60,13 +56,6 @@ def regions(spec):
         else:
             found[f"side{i}"], found[f"facade{i}"] = (0, y, 1024, 512), (1024, y, 1024, 512)
         y += found[f"side{i}"][3]
-    if spec and spec.get("mode", "generic") in ("massing", "generic"):
-        if len(spec.get("faces", [])) > 2:
-            found["wing2"], found["wing3"] = (0, y, 1024, 512), (1024, y, 1024, 512)
-            y += 512
-        if spec.get("mode") == "massing" or spec.get("ground") or spec.get("land") == "city":
-            found |= town.regions(y)
-            y += 512
     return found, (ATLAS[0], y)
 
 
@@ -74,16 +63,6 @@ def like(spec):
     """The sides, each one that is ``like`` another with that side's picture filled in."""
     sides = spec.get("sides", [])
     return [dict(sides[side["like"]], **side) if "like" in side else side for side in sides]
-
-
-def linear(c):
-    c = np.clip(c, 0, 255) / 255
-    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4).astype("f4")
-
-
-def encoded(c):
-    c = np.clip(c, 0, 1)
-    return 255 * np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
 
 
 def digest(path):
@@ -338,97 +317,6 @@ def tones(spec, shots):
     return np.clip(level / np.median(level), 0.75, 1.1)
 
 
-def elevation(spec, name):
-    """An opaque elevation of a flank: four typical storeys, then its podium.
-
-    The grid of bays, slabs and frames is measured from the photo. No photographed opening
-    is reused. Panes are flat glass, and alpha marks the ones that glow at night."""
-    _, _, w, h = inner(name)
-    big = 3
-    upper = round(h * UPPER)
-    z0, z1 = spec["z"]
-    storey = spec["storey_m"]
-    paint = {k: tuple(v) for k, v in spec["paint"].items()}
-    X = lambda z: (z - z0) / (z1 - z0) * w * big  # noqa: E731
-    parts = []
-    for rows, storeys, low in ((upper, 4, False), (h - upper, spec["podium_storeys"], True)):
-        im = Image.new("RGB", (w * big, rows * big), paint["podium" if low else "wall"])
-        glow = Image.new("L", im.size, 0)
-        pen, lamp = ImageDraw.Draw(im), ImageDraw.Draw(glow)
-        Y = lambda up: rows * big - up / (storeys * storey) * rows * big  # noqa: E731, B023
-        box = lambda d, za, zb, ua, ub, c: d.rectangle(  # noqa: E731
-            [X(za), Y(ub), X(zb) - 1, Y(ua) - 1], fill=c  # noqa: B023
-        )
-        for bay in spec["bays"]:
-            za, zb = bay["z"]
-            kind = bay["kind"]
-            if kind == "panel":
-                box(pen, za, zb, 0, storeys * storey, paint["podium" if low else "panel"])
-            for k in range(storeys):
-                up = k * storey
-                if kind == "window":
-                    pane = (za, zb, up + 1.05, up + 2.45)
-                    box(pen, za - 0.06, zb + 0.06, up + 0.99, up + 2.51, paint["frame"])
-                elif kind in ("balcony", "recess"):
-                    pane = (za, zb, up + 0.2, up + 2.75)
-                else:
-                    continue
-                box(pen, *pane, paint["glass"])
-                left, right, foot, head = pane
-                mix = lambda c, d, t: tuple(  # noqa: E731
-                    round(x * (1 - t) + y * t) for x, y in zip(paint[c], paint[d])
-                )
-                count = max(1, round((zb - za) / 1.6))
-                if kind == "window":
-                    # A pane greys a little toward the top, where it mirrors the sky.
-                    box(pen, left, right, foot + 0.7, head, mix("glass", "frame", 0.35))
-                    box(pen, (left + right) / 2 - 0.03, (left + right) / 2 + 0.03, foot, head,
-                        paint["frame"])  # fmt: skip
-                    glows = [(left + 0.06, right - 0.06, foot + 0.06, head - 0.06)]
-                else:
-                    # A recess: shaded wall, glazed doors in it, the slab's shadow, a railing.
-                    box(pen, left, right, foot, head, mix("rail", "wall", 0.22))
-                    step = (right - left) / count
-                    glows = []
-                    for part in range(count):
-                        a = left + step * (part + 0.14)
-                        door = (a, a + step * 0.72, foot + 0.05, head - 0.35)
-                        box(pen, *door, paint["glass"])
-                        box(pen, a + step * 0.34, a + step * 0.38, *door[2:], paint["frame"])
-                        glows.append((door[0], door[1], foot + 1.1, door[3]))
-                    box(pen, left, right, head - 0.4, head, mix("glass", "rail", 0.5))
-                    box(pen, left, right, foot, foot + 1.02, paint["rail"])
-                    box(pen, left, right, foot + 1.02, foot + 1.08, paint["frame"])
-                    slab = paint["slab" if kind == "balcony" else "cream"]
-                    slab = paint["podium_slab"] if low else slab
-                    box(pen, za, zb, up + 2.75, up + storey, slab)
-                    box(pen, za, zb, up, up + 0.2, slab)
-                for part, lit in enumerate(glows):
-                    seed = math.sin(k * 127.1 + (za + part) * 311.7 + low * 74.7) * 43758.5453
-                    seed -= math.floor(seed)
-                    if seed > 0.8:
-                        box(lamp, *lit, 70 + int(700 * (seed - 0.8)))
-        if not low:
-            for za, zb in spec["bands"]:
-                for k in range(storeys):
-                    box(pen, za, zb, k * storey - 0.2, k * storey + 0.2, paint["slab"])
-                box(pen, za, zb, 4 * storey - 0.2, 4 * storey, paint["slab"])
-            for za, zb in spec["fins"]:
-                box(pen, za, zb, 0, storeys * storey, paint["slab"])
-            for za, zb in spec["boxes"]:
-                # Every fourth storey wears a projecting white frame.
-                for a in (za, zb - 0.45):
-                    box(pen, a, a + 0.45, 3 * storey, 4 * storey, paint["white"])
-                for u in (3 * storey - 0.05, 4 * storey - 0.45):
-                    box(pen, za, zb, u, u + 0.45, paint["white"])
-        size = (w, rows)
-        rgb = np.asarray(im.resize(size, Image.Resampling.BOX), "f4")
-        lit = np.asarray(glow.resize(size, Image.Resampling.BOX), "f4")
-        parts.append(np.dstack([linear(rgb), lit / 255]))
-    out = np.vstack(parts)
-    return out
-
-
 def wing(spec, shots, name, exposure):
     """The elevation under the photo's own light: brighter toward the open end."""
     out = elevation(spec, name)
@@ -536,17 +424,6 @@ def facade(spec, name):
 
 
 # ---------- the atlas ----------
-
-
-def place(atlas, at, region):
-    x, y, w, h = at
-    pad = [(PAD, PAD), (PAD, PAD), (0, 0)]
-    atlas[y : y + h, x : x + w] = np.pad(region, pad, mode="edge")
-
-
-def finish(atlas):
-    rgb = encoded(atlas[..., :3])
-    return np.dstack([rgb, np.clip(atlas[..., 3:], 0, 1) * 255]).round().astype("u1")
 
 
 def compose(spec, media):

@@ -1,152 +1,37 @@
-"""The unit, palette and photo schemas, and a checker for the subset they use.
+"""The unit, palette, photo and exterior schemas.
 
-The checker covers the JSON Schema keywords below and refuses any other, so a schema
+The checker, the forms of an opening, a fixture and a prop, and the building blocks are Atum World's
+(foundation/atum/interior/schema.py). The checker refuses any keyword it does not know, so a schema
 cannot quietly ask for something that is not enforced.
 """
 
-import math
-import re
+from foundation.atum.interior import schema as shared
+from foundation.atum.interior.registry import ARCHETYPES
+from foundation.atum.interior.schema import (  # noqa: F401
+    EYE,
+    ID,
+    KEYWORDS,
+    NOTE,
+    POINT,
+    RECT,
+    ROLE,
+    TEXT,
+    Invalid,
+    arr,
+    by_kind,
+    finishes,
+    num,
+    obj,
+    opening,
+    params,
+    pick,
+    prop,
+    styles,
+)
+from foundation.atum.outlook.town import KINDS
 
-from foundation.exterior.town import KINDS
-
-from .registry import ARCHETYPES
-
-KEYWORDS = {
-    "$schema", "$id", "title", "description", "default", "type", "properties",
-    "required", "additionalProperties", "enum", "const", "items", "minItems",
-    "maxItems", "minimum", "maximum", "exclusiveMinimum", "pattern", "anyOf",
-    "minLength", "maxLength",
-}  # fmt: skip
-TYPES = {
-    "object": dict,
-    "array": list,
-    "string": str,
-    "boolean": bool,
-    "null": type(None),
-}
-
-
-class Invalid(ValueError):
-    pass
-
-
-def is_type(value, name):
-    if name in ("number", "integer"):
-        real = isinstance(value, (int, float)) and not isinstance(value, bool)
-        if name == "integer":
-            return real and float(value).is_integer()
-        return real
-    return isinstance(value, TYPES[name])
-
-
-def check(value, schema, at="$"):
-    """Raise Invalid at the first place where ``value`` breaks ``schema``."""
-    unknown = set(schema) - KEYWORDS
-    if unknown:
-        raise TypeError(f"Unsupported schema keywords {sorted(unknown)} at {at}")
-
-    def bad(text):
-        raise Invalid(f"{at}: {text}")
-
-    if isinstance(value, float) and not math.isfinite(value):
-        bad("number must be finite")
-    if "anyOf" in schema:
-        options = schema["anyOf"]
-        # Name the branch that a discriminator picks, so the message is about it.
-        if isinstance(value, dict):
-            chosen = [
-                o
-                for o in options
-                if any(
-                    "const" in spec and value.get(key) == spec["const"]
-                    for key, spec in o.get("properties", {}).items()
-                )
-            ]
-            if len(chosen) == 1:
-                return check(value, chosen[0], at)
-        problems = []
-        for option in options:
-            try:
-                check(value, option, at)
-                break
-            except Invalid as problem:
-                problems.append(str(problem))
-        else:
-            bad("matches no allowed form. " + "; ".join(dict.fromkeys(problems)))
-    if "type" in schema:
-        names = schema["type"]
-        names = [names] if isinstance(names, str) else names
-        if not any(is_type(value, n) for n in names):
-            bad(f"expected {' or '.join(names)}, got {type(value).__name__}")
-    # True equals 1 in Python, but not in JSON.
-    if "const" in schema and (
-        value != schema["const"] or isinstance(value, bool) != isinstance(schema["const"], bool)
-    ):
-        bad(f"expected {schema['const']!r}")
-    if "enum" in schema and not any(
-        value == e and isinstance(value, bool) == isinstance(e, bool)
-        for e in schema["enum"]
-    ):
-        bad(f"{value!r} is not one of {schema['enum']}")
-    if is_type(value, "number"):
-        if value < schema.get("minimum", -math.inf):
-            bad(f"{value} is below {schema['minimum']}")
-        if value > schema.get("maximum", math.inf):
-            bad(f"{value} is above {schema['maximum']}")
-        if value <= schema.get("exclusiveMinimum", -math.inf):
-            bad(f"{value} must exceed {schema['exclusiveMinimum']}")
-    if isinstance(value, str):
-        if "pattern" in schema and not re.search(schema["pattern"], value):
-            bad(f"{value!r} does not match {schema['pattern']}")
-        if not schema.get("minLength", 0) <= len(value) <= schema.get("maxLength", 1e9):
-            bad("text length out of range")
-    if isinstance(value, list):
-        if not schema.get("minItems", 0) <= len(value) <= schema.get("maxItems", 1e9):
-            bad(f"{len(value)} items are out of range")
-        for i, item in enumerate(value):
-            check(item, schema.get("items", {}), f"{at}[{i}]")
-    if isinstance(value, dict):
-        fields = schema.get("properties", {})
-        for key in schema.get("required", []):
-            if key not in value:
-                bad(f"missing {key}")
-        extra = schema.get("additionalProperties", True)
-        for key, item in value.items():
-            if key in fields:
-                check(item, fields[key], f"{at}.{key}")
-            elif extra is False:
-                bad(f"unknown field {key}")
-            elif isinstance(extra, dict):
-                check(item, extra, f"{at}.{key}")
-
-
-# ---------- building blocks ----------
-
-
-def obj(required=(), extra=False, **fields):
-    spec = dict(type="object", properties=fields, additionalProperties=extra)
-    if required:
-        spec["required"] = list(required)
-    return spec
-
-
-def arr(items, low=0, high=512):
-    return dict(type="array", items=items, minItems=low, maxItems=high)
-
-
-def num(low=-1000, high=1000):
-    return dict(type="number", minimum=low, maximum=high)
-
-
-ID = dict(type="string", pattern=r"^[a-z][a-z0-9_]{0,47}$")
 UNIT_ID = dict(type="string", pattern=r"^[a-z0-9][a-z0-9-]{1,63}$")
-ROLE = dict(type="string", pattern=r"^[a-z]+(\.[a-z_]+)?$")
-TEXT = dict(type="string", minLength=1, maxLength=160)
-NOTE = dict(type="string", minLength=1, maxLength=600)
 BOTH = obj(["vi", "en"], vi=TEXT, en=TEXT)
-POINT = arr(num(), 2, 2)
-EYE = arr(num(), 3, 3)
-RECT = obj(["min", "max"], min=POINT, max=POINT)
 SIGN = dict(enum=[-1, 1])
 SECONDS = arr(num(0, 36000), 1, 2)
 FILE = dict(type="string", pattern=r"^[^/\\\x00]{1,160}$")
@@ -161,53 +46,9 @@ SOURCE = dict(
 )
 
 
-def finishes(item):
-    return obj(**{slot: ROLE for slot in item.slots})
-
-
-def params(item):
-    return obj(**item.params)
-
-
-def by_kind(key, items, required, shared):
-    """One closed object per archetype, picked by its ``key``."""
-    return dict(
-        anyOf=[
-            obj([key, *required], **{key: dict(const=item.id)}, **shared(item))
-            for item in items
-        ]
-    )
-
-
-def pick(*kinds):
-    return sorted(
-        (a for a in ARCHETYPES.values() if a.kind in kinds), key=lambda a: a.id
-    )
-
-
-def styles(item):
-    return dict(enum=list(item.styles))
-
-
-def opening(item):
-    fields = dict(
-        id=ID,
-        style=styles(item),
-        wall_axis=dict(enum=["x", "z"]),
-        wall_coord=num(),
-        center=num(),
-        width=num(0.3, 12),
-        from_room=ID,
-        to_room=ID,
-        finishes=finishes(item),
-        **item.params,
-    )
-    if item.id in ("window", "slider"):
-        soft = ARCHETYPES["curtain"]
-        fields["curtain"] = obj(style=styles(soft), params=params(soft), finishes=finishes(soft))
-    if item.id == "door":
-        fields["landing"] = params(ARCHETYPES["landing"])
-    return fields
+def check(value, schema, at="$"):
+    """Raise Invalid at the first place where ``value`` breaks ``schema``."""
+    return shared.check(value, schema, at)
 
 
 ANCHOR = dict(
@@ -220,38 +61,8 @@ ANCHOR = dict(
 
 
 def fixture(item):
-    return dict(
-        id=ID,
-        style=styles(item),
-        room=ID,
-        label=TEXT,
-        pos=POINT,
-        size=arr(num(0.02, 12), 2, 2),
-        yaw_deg=dict(enum=[-90, 0, 90, 180, 270]),
-        mirror_x=dict(type="boolean"),
-        anchors=arr(ANCHOR, 0, 8),
-        finishes=finishes(item),
-        params=params(item),
-        loose=dict(type="boolean"),
-    )
-
-
-def prop(item):
-    return dict(
-        id=ID,
-        style=styles(item),
-        label=dict(type="string", pattern=r"^[a-z][a-z ]{0,40}$"),
-        on=dict(type="string", pattern=r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$"),
-        room=ID,
-        pos=POINT,
-        offset=EYE,
-        yaw_deg=num(-360, 360),
-        fit=dict(enum=["metric", "support"]),
-        movable=dict(type="boolean"),
-        grip=num(0, 2),
-        finishes=finishes(item),
-        params=params(item),
-    )
+    """As in the shared kit, with a public name and what each handed feature lies near."""
+    return dict(shared.fixture(item), label=TEXT, anchors=arr(ANCHOR, 0, 8))
 
 
 def unit_schema():

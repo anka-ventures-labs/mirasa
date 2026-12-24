@@ -20,7 +20,7 @@ from foundation.acceptance import run
 from foundation.exterior import align, pano, project
 from foundation.exterior import build as outside
 from foundation.kit import blueprint, light
-from foundation.kit.registry import ARCHETYPES
+from foundation.atum.interior.registry import ARCHETYPES
 from foundation.kit.scene import Scene
 from foundation.materials import palette
 from pipeline import doorway_clips

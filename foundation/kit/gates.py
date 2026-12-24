@@ -26,7 +26,7 @@ from foundation.atum.walkgrid import grid as walkgrid
 from foundation.exterior import build as outside
 
 from . import blueprint, pack
-from .registry import ARCHETYPES
+from foundation.atum.interior.registry import ARCHETYPES
 
 ROOT = Path(__file__).resolve().parents[2]
 RADIUS = 0.184

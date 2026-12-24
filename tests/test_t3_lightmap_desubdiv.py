@@ -24,7 +24,8 @@ from embreex.rtcore_scene import EmbreeScene  # noqa: E402
 from foundation import compile as compiler  # noqa: E402
 from foundation import verify  # noqa: E402
 from foundation.habitat import bake, pack  # noqa: E402
-from foundation.kit import batch, blueprint, light  # noqa: E402
+from foundation.atum.interior import batch  # noqa: E402
+from foundation.kit import blueprint, light  # noqa: E402
 from foundation.kit.scene import Scene  # noqa: E402
 
 SMOKE = ROOT / "units/_smoke"
@@ -578,7 +579,7 @@ class Contract(unittest.TestCase):
         for needed in (
             '#include "roomlight.gdshaderinc"',
             "room_light(light_map,tint_map,UV2,light_scale)",
-            "code.rgb*code.rgb*light_scale",
+            "code.rgb*code.rgb*page_scale",
             "tone*((baked.x+fill*near*smoothstep(0.,.03,baked.x))*sky_light+baked.y*lamp_light)+pooled*baked.z*lamp_light",
             "if (OUTPUT_IS_SRGB)",
             "uniform sampler2D light_map : hint_default_black, filter_linear, repeat_disable;",

@@ -18,8 +18,8 @@ follow it as it stands. First-time setup is in `foundation/README.md`.
    and the development only.
 2. **Never infer a stack from the unit's digits.** Match the sheet to the footage.
 3. **Never write Python, GDScript or shader code for one unit.** For one odd object use `assembly`. When the kit lacks a
-   shape that other homes have too, extend the archetype in `foundation/kit/` for all of them, with a test and the
-   catalog, in a commit of its own.
+   shape that other homes have too, extend the archetype in Atum World's `tools/interior` for all of them, with a test,
+   and take it over with `foundation/atum/sync.py` (see "Shared with other projects" in `foundation/README.md`).
 4. **Never label a plan `verified`** without a recorded source, sheet, crop and the checks of Phase 1.
 5. **Never use a render as a photo or as a video poster.**
 6. **A failed gate is fixed in the data or reported. It is never bypassed.** Do not loosen a limit, edit evidence to
@@ -137,7 +137,7 @@ Do all of this **before** compiling. Files are named by their content, so a chan
 4. Do steps 1 to 3 of Phase 5: poster, export, and the full gate, which makes the pictures. Then open **every** sheet in
    `$BUILD/compare/`. For each owner photo, list what differs in layout, hand, finish and light. Then take the
    fixtures one at a time against your notes from Phase 2, and the exterior openings one at a time against the footage.
-   When the kit has no style or parameter for a shape, extend the archetype in `foundation/kit/` and run its tests.
+   When the kit has no style or parameter for a shape, extend the archetype in Atum World's `tools/interior`, as hard rule 3 says.
    For a fair comparison stand where the camera stood. Mark some eight known corners in each owner photo and let
    `python -m foundation.tools.camera` find its place, explained in `foundation/tools/README.md`. It writes the file for
    the player's `--poses`, names furniture that does not fit the photo, and measures heights and depths. Do this on the

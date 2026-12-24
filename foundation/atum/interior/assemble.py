@@ -1,4 +1,4 @@
-"""Turn a validated unit blueprint into a drawn Scene."""
+"""Turn a checked description of a place into a drawn Scene."""
 
 from math import pi
 
@@ -11,7 +11,7 @@ from .shell import accents, baseboard, boundaries, crown, headroom, led_strip, r
 NOMINAL_CEILING = 2.8
 
 
-# Closer than this and not touching, a thing leaves a slit that no photo shows and no light reaches.
+# Closer than this and not touching, a thing leaves a dark slit that nobody meant and no light reaches.
 SLIT = 0.0005, 0.03
 
 
@@ -51,8 +51,8 @@ def snug(fx, parts, wall, above):
 
 def fixture(s, fx, y, h):
     """Place one fixture: collider, scale, reflection, turn, model, extra reach."""
-    # Models face +Z. Nominal width, depth and local origin are independent of the unit.
-    # Blueprint sizes are the final world-axis footprints.
+    # Models face +Z. Nominal width, depth and local origin do not depend on the place.
+    # Given sizes are the final world-axis footprints.
     item = get(fx["type"], "fixture", "part")
     p = item.fill(fx.get("style"), fx.get("params"))
     mw, md, cx, cz = item.size(p)
@@ -135,7 +135,7 @@ def V3(x, y, z):
 
 
 def folds(openings):
-    """How fine the curtains are when the home does not say: all of them weigh what two would."""
+    """How fine the curtains are when nobody says: all of them weigh what two would."""
     return min(1.0, max(0.4, (2 / max(1, sum(op.get("curtain") is not None for op in openings))) ** 0.5))
 
 
@@ -194,7 +194,7 @@ def opening(s, op, rooms, h, wall, detail=1.0):
             if op.get("landing") is not None:
                 q = get("landing").fill(None, op["landing"])
                 q["ceiling"] = h
-                # Outside the navigable unit, on the far side of the entrance.
+                # Outside the rooms, on the far side of the entrance.
                 with s.frame(yaw=pi if inward > 0 else 0, name="Landing"):
                     landing(s, q)
 
@@ -220,10 +220,10 @@ def skins(s, op, p, sides):
                 baseboard(s, dict(width=p["width"], y=r["floor_y"], z=sign * out, height=skirting["height"], depth=0.015))
 
 
-def flatten(unit, shell):
+def flatten(place, shell):
     """Rooms as rectangles with their finishes and lighting resolved."""
     flat = []
-    for room in unit["rooms"]:
+    for room in place["rooms"]:
         chosen = room.get("finishes", {})
         light = room.get("lighting", {})
         for rc in room.get("rects", [room]):
@@ -249,23 +249,23 @@ def flatten(unit, shell):
 
 
 def skirting(shell, room):
-    """Height and finish of the skirting in one room: its own, else the home's."""
+    """Height and finish of the skirting in one room: its own, else the shell's."""
     return dict(height=0.084, finish="joinery.dark") | shell.get("baseboard", {}) | room.get("baseboard", {})
 
 
-def assemble(s, unit):
-    """Draw a whole unit. ``unit`` has passed foundation.kit.blueprint.validate."""
-    shell = unit["shell"]
+def assemble(s, place):
+    """Draw all rooms. ``place`` has passed ``place.validate``. Return its floor rectangles."""
+    shell = place["shell"]
     h = shell["ceiling_height"]
-    rects = flatten(unit, shell)
+    rects = flatten(place, shell)
     s.spec.update(
         ceiling_height=h, probes=[], daylight=[], curtains=[], rails=[], interactions=[]
     )
     s.spec["surfaces"] = []
     if "lamp_color" in shell:
         s.spec["lamp_color"] = shell["lamp_color"]
-    fixtures, props = unit.get("fixtures", []), unit.get("props", [])
-    rooms = {r["id"]: r for r in unit["rooms"]}
+    fixtures, props = place.get("fixtures", []), place.get("props", [])
+    rooms = {r["id"]: r for r in place["rooms"]}
     overhead = [f for f in fixtures if get(f["type"], "fixture", "part").ceiling]
     hung = set()
 
@@ -286,19 +286,19 @@ def assemble(s, unit):
     boundaries(
         s,
         rects,
-        unit.get("openings", []),
+        place.get("openings", []),
         h,
         dict(
             wall_thickness=shell.get("wall_thickness", 0.12),
         ),
     )
-    for room in unit["rooms"]:
-        accents(s, room, rects, unit.get("openings", []), h, shell.get("wall_thickness", 0.12))
+    for room in place["rooms"]:
+        accents(s, room, rects, place.get("openings", []), h, shell.get("wall_thickness", 0.12))
     trim = shell.get("cornice")
     crown(
         s,
         rects,
-        unit.get("openings", []),
+        place.get("openings", []),
         h,
         dict(
             wall_thickness=shell.get("wall_thickness", 0.12),
@@ -309,10 +309,10 @@ def assemble(s, unit):
     by_room = {}
     for r in rects:
         by_room.setdefault(r["id"], []).append(r)
-    detail = folds(unit.get("openings", []))
-    for op in unit.get("openings", []):
+    detail = folds(place.get("openings", []))
+    for op in place.get("openings", []):
         opening(s, op, by_room, h, shell.get("wall_thickness", 0.12), detail)
-    for room in unit["rooms"]:
+    for room in place["rooms"]:
         for strip in room.get("lighting", {}).get("strips", []):
             q = get("led_strip").fill(None, {k: strip[k] for k in ("reach", "power", "aim", "color") if k in strip})
             led_strip(s, dict(q, **{"from": strip["from"], "to": strip["to"]}))

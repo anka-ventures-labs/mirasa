@@ -395,5 +395,5 @@ def ceiling_panel(s, p):
         if r:
             e = -1 if left else 1
             with s.feature("corner"):
-                # A hairline shadow gap marks the round end, and gives the gate a place to look.
+                # A hairline shadow gap marks the round end, and gives a test a place to look.
                 s.disc("joinery.deep", e * (w / 2 - r * 0.6), -p["drop"] - 0.001, d / 2 - r * 0.6, 0.01, 0.002, 12)

@@ -17,10 +17,10 @@ def read(path):
 
 
 class Writer:
-    def __init__(self):
-        self.buf = bytearray()
+    def __init__(self, generator="Atum World"):
+        self.buf, self.pictures = bytearray(), {}
         self.doc = dict(
-            asset=dict(version="2.0", generator="Mirasa"),
+            asset=dict(version="2.0", generator=generator),
             scene=0,
             scenes=[dict(nodes=[])],
             nodes=[],
@@ -53,6 +53,17 @@ class Writer:
     def material(self, item):
         self.doc["materials"].append(item)
         return len(self.doc["materials"]) - 1
+
+    def picture(self, path):
+        """A texture from a JPEG or PNG file, which goes into the GLB. The same file is stored once."""
+        doc, known = self.doc, self.pictures
+        if path not in known:
+            kind = "image/png" if path.suffix == ".png" else "image/jpeg"
+            images, textures = doc.setdefault("images", []), doc.setdefault("textures", [])
+            images.append(dict(name=path.stem, mimeType=kind, bufferView=self.chunk(path.read_bytes())))
+            textures.append(dict(source=len(images) - 1))
+            known[path] = len(textures) - 1
+        return known[path]
 
     def primitive(self, material, index, attributes):
         return dict(

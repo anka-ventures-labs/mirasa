@@ -51,6 +51,7 @@ SCRIPTS = [
     "host_web.gd",
     "handling.gd",
     "habitat.gd",
+    "outlook.gd",
     "stride.gd",
     "ground.gd",
     "wayfinder.gd",
@@ -66,9 +67,10 @@ SCRIPTS = [
     "audio.gd",
 ]
 SHADERS = [
+    "cloth.gdshaderinc",
     "drape.gdshader",
     "sheer.gdshader",
-    "tied.gdshader",
+    "boxes.gdshaderinc",
     "roomlight.gdshaderinc",
     "surface.gdshader",
     "mirror.gdshader",
@@ -76,6 +78,11 @@ SHADERS = [
     "pano.gdshader",
     "sky.gdshader",
     "flank.gdshader",
+    "outlook_far.gdshader",
+    "outlook_ground.gdshader",
+    "outlook_haze.gdshader",
+    "outlook_near.gdshader",
+    "outlook_near.gdshaderinc",
 ]
 SKIES = ["sky0.bin", "sky1.bin", "sky2.bin"]
 PACKS = {

@@ -75,7 +75,7 @@ S5 puts a grey copy of every vessel alone on a reference stage, once under an ev
 B and H live in `gates.py`, L and G4 in `light.py`, the other G gates, W1, W7 and P4 in `budgets.py`, the other P gates in `privacy.py`. What needs a running player comes from `foundation/acceptance`. A gate without its input says `not run` and what it needs, and a full run then fails. A gate that this home gives nothing to look at says `not applicable` and why. Every budget is final and fails.
 
 A fixture's `size` stretches its model to the traced footprint. Boxes and shelves may stretch. Pipes, rain heads, handles
-and round mirrors may not: `bath.py` draws them inside `stretch(s)`, a frame scaled by the inverse. Do the same in a new
+and round mirrors may not: the shared `bath.py` draws them inside `stretch(s)`, a frame scaled by the inverse. Do the same in a new
 archetype with round parts. Before this, a shower twice as deep as the nominal one had an oval rain head, and the bake
 turned it into an oval shadow on the tiles.
 
@@ -119,7 +119,7 @@ is still refused.
 
 ## Reflections
 
-`batch.py` splits the interior by room. `foundation/materials/probes.py` renders each room once, offline, into one
+The shared `batch.py` splits the interior by room. `foundation/materials/probes.py` renders each room once, offline, into one
 atlas: the sky's part and the lamps' part, six faces, four roughness levels, and the distance to what is seen.
 `surface.gdshader` mixes the two with the live light, corrects for the room's box, and ignores furniture that hid the
 true spot. Web and Compatibility use these. Forward+ keeps its live probes. Mirrors are always live. Balconies and
@@ -128,9 +128,9 @@ reflection here, so `heaven()` in the shader stands in for it.
 
 ## The kit
 
-[The catalog](../../skills/mirasa-apartment-reconstruction/references/kit-catalog.md) lists every archetype with its parameters, features and finish roles. It is generated: run `python -m foundation.kit.catalog` after changing a builder, or a test fails.
+[The catalog](../../skills/mirasa-apartment-reconstruction/references/kit-catalog.md) lists every archetype with its parameters, features and finish roles. It is generated: run `python -m foundation.kit.catalog` after a sync, or a test fails.
 
-To add an archetype, write a builder with `@archetype` in the module of its family. Model it facing +Z with its right side toward +X, draw with finish roles and never with a colour, and wrap each handed part in `s.feature(name)`. For a single odd object use the `assembly` prop, which needs no code.
+The builders are Atum World's `tools/interior`, copied to `foundation/atum/interior` and never edited here. `scene.py` adds what only this engine needs: proofs of what never shows, the light page and the private maps. To add an archetype, work in a clone of Atum World: write a builder with `@archetype` in the module of its family. Model it facing +Z with its right side toward +X, draw with finish roles and never with a colour, and wrap each handed part in `s.feature(name)`. For a single odd object use the `assembly` prop, which needs no code.
 
 ## Using a unit in another game
 

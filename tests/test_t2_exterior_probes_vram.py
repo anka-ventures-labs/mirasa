@@ -25,7 +25,8 @@ sys.path.insert(0, str(ROOT))
 from foundation import compile as compiler  # noqa: E402
 from foundation.exterior import build as outside  # noqa: E402
 from foundation.exterior import pano, project  # noqa: E402
-from foundation.kit import batch, blueprint, budgets, pack  # noqa: E402
+from foundation.atum.interior import batch  # noqa: E402
+from foundation.kit import blueprint, budgets, pack  # noqa: E402
 from foundation.materials import probes, surface  # noqa: E402
 
 SMOKE = ROOT / "units/_smoke"
@@ -69,7 +70,7 @@ class ExteriorTests(unittest.TestCase):
             self.assertTrue(view["illustrative"] and view["drawn"])
             self.assertEqual(set(view["caption"]), {"vi", "en"})
             self.assertTrue(all(view["caption"].values()))
-            self.assertEqual(atlas.shape, (1024, 2048, 4))
+            self.assertEqual(atlas.shape, (1536, 2048, 4))
 
     def test_massing_draws_blocks_and_says_so(self):
         unit, chosen, _ = blueprint.load(SMOKE)
@@ -244,7 +245,7 @@ class ProbeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             (root / "project.godot").write_text("config_version=5\n")
-            for name in ("godot/surface.gdshader", "atum/roomlight_view/roomlight.gdshaderinc"):
+            for name in ("godot/surface.gdshader", "atum/roomlight_view/roomlight.gdshaderinc", "atum/roomlight_view/boxes.gdshaderinc"):
                 shutil.copy(ROOT / "foundation" / name, root)
 
             def check(image):

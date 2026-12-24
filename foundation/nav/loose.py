@@ -1,6 +1,6 @@
 """Give each loose fixture its own mesh node, so the measuring tool can hide it.
 
-The compiler batches the interior by room (foundation/kit/batch.py). This moves every piece
+The compiler batches the interior by room (foundation/atum/interior/batch.py). This moves every piece
 of a loose fixture, and of the fixed decor standing on it, into a batch of its own named
 ``<room batch>_Loose<N>_``. It runs before the light bake, so the lightmap, the span maps and
 both tiers of the scene all follow. Geometry and finishes do not change.

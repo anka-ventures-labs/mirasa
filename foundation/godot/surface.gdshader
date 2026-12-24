@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "roomlight.gdshaderinc"
+#include "boxes.gdshaderinc"
 uniform vec4 tint : source_color = vec4(1.);
 uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -38,23 +39,8 @@ uniform vec3 probe_min[4];
 uniform vec3 probe_max[4];
 uniform vec3 probe_at[4];
 uniform vec2 probe_scale[4];
-// How far a box still counts beyond its own edge, in metres.
-const float PROBE_REACH = .6;
 // Things that can be picked up and tipped. Their light was baked where they stood.
 uniform float loose = 0.;
-
-// Along a ray that meets a room's box, the way from the capture point to the hit, in
-// metres. Without a hit only the direction is known, and the length says so by being tiny.
-vec3 boxed(int k, vec3 p, vec3 d){
-	vec3 low = probe_min[k];
-	vec3 high = probe_max[k];
-	if (distance(p,clamp(p,low,high))>PROBE_REACH) return d*.001;
-	p = clamp(p,low,high);
-	vec3 safe = mix(d,vec3(1e-5),lessThan(abs(d),vec3(1e-5)));
-	vec3 far = max((low-p)/safe,(high-p)/safe);
-	float t = min(far.x,min(far.y,far.z));
-	return t>0. ? p+d*t-probe_at[k] : d*.001;
-}
 
 // Atlas pixel of a direction on one level, in the sky block.
 vec2 texel(vec3 d, float level){
@@ -84,17 +70,13 @@ vec4 reflected(sampler2D map, vec2 scale, vec3 d, float level){
 // plain surface in the light that arrives here. Metal keeps it, because chrome with some
 // wrong furniture in it still looks like chrome.
 vec4 mirrored(sampler2D map, int k, vec3 p, vec3 d, vec3 facing, float level, vec3 plain, float metallic){
-	d = boxed(k,p,d);
+	d = box_way(p,d,probe_min[k],probe_max[k],probe_at[k]);
 	float low = min(floor(level),2.);
 	vec4 seen = mix(reflected(map,probe_scale[k],d,low),reflected(map,probe_scale[k],d,low+1.),level-low);
 	float hidden = 1.-smoothstep(.55,.85,seen.a/max(length(d),.001));
 	vec3 grey = vec3(.2126,.7152,.0722);
 	return vec4(mix(seen.rgb,plain,hidden*(1.-metallic)),
 		dot(reflected(map,probe_scale[k],dot(facing,facing)>0. ? facing : d,3.).rgb,grey));
-}
-
-float beside(int k, vec3 p){
-	return max(1.-distance(p,clamp(p,probe_min[k],probe_max[k]))/PROBE_REACH,0.);
 }
 
 // Split-sum response after Karis, from the finish's own reflectance.
@@ -156,18 +138,18 @@ void fragment(){
 			// A held vase can point its dark inside at a bright wall, so a loose thing is
 			// judged by what it would mirror, and strictly.
 			vec3 facing = loose>.5 ? vec3(0.) : (INV_VIEW_MATRIX*vec4(NORMAL,0.)).xyz;
-			float share = max(beside(0,p),.001);
+			float share = max(box_share(p,probe_min[0],probe_max[0]),.001);
 			vec4 seen = mirrored(probe_map,0,p,d,facing,level,room*.3,METALLIC)*share;
 			if (probe_count>1) {
-				float w = beside(1,p);
+				float w = box_share(p,probe_min[1],probe_max[1]);
 				if (w>0.) { seen += mirrored(probe_map1,1,p,d,facing,level,room*.3,METALLIC)*w; share += w; }
 			}
 			if (probe_count>2) {
-				float w = beside(2,p);
+				float w = box_share(p,probe_min[2],probe_max[2]);
 				if (w>0.) { seen += mirrored(probe_map2,2,p,d,facing,level,room*.3,METALLIC)*w; share += w; }
 			}
 			if (probe_count>3) {
-				float w = beside(3,p);
+				float w = box_share(p,probe_min[3],probe_max[3]);
 				if (w>0.) { seen += mirrored(probe_map3,3,p,d,facing,level,room*.3,METALLIC)*w; share += w; }
 			}
 			seen /= share;

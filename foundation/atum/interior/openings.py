@@ -59,7 +59,7 @@ def head(s, p):
         film=num(0, 0, 3, "Glazed only: height of a frosted film from the foot."),
         folds_back=flag(False, "The leaf opens right round and rests flat against the wall, as doors in rows of flats often do."),
         lines=flag(True, "Two fine lines across a flush leaf."),
-        shut=flag(False, "An inner door that a visit finds shut, such as one to a private lift lobby. The door to the outside always is."),
+        shut=flag(False, "An inner door that should be found shut. It is drawn open all the same, see `rests` in the README. A door to the outside is drawn shut."),
         side_leaf=num(0, 0, 0.7, "Width of a narrow fixed leaf with one tall pane, at the end away from the hinge. 0 for none."),
         threshold=num(0, 0, 0.04, "Height of a stone sill across the foot of the opening, as at bathrooms. 0 for none."),
     ),
@@ -459,7 +459,7 @@ def louver(s, p):
     slots=dict(kerb="tile.floor", rail="metal.black", wires="metal.steel", pane="glass"),
 )
 def balcony_rail(s, p):
-    """Kerb, balusters or glass, and a handrail. The visitor may lean out over it."""
+    """Kerb, balusters or glass, and a handrail. One may lean out over it."""
     w, top, thick, kerb = p["width"], p["height"], p["baluster"], 0.169
     s.box("tile.floor", 0, 0.074, 0, w, 0.19, 0.10)
     s.box("metal.black", 0, top, 0, w, p["handrail"], 0.057, p["handrail"] * 0.25)
@@ -491,7 +491,7 @@ def balcony_rail(s, p):
         for a in (np.arange(n) + 0.5) * w / n - w / 2:
             s.rod("metal.steel", [a, top, 0], [a, p["ceiling"], 0], 0.0015, k=5)
     s.solid(0, 0, w, 0.1, "rail")
-    # Local -Z times the inward side points out of the unit.
+    # Local -Z times the inward side points out of the place.
     outward = np.round(-p["inward"] * s.T[:, 2]).astype(int) + 0
     s.spec["rails"].append(
         dict(
@@ -540,7 +540,7 @@ def arch(s, p):
     ),
 )
 def landing(s, p):
-    """A short illustrative corridor outside the entrance, beyond the walkable unit."""
+    """A short illustrative corridor outside the entrance, beyond the walkable rooms."""
     w, d, h = p["width"], p["depth"], p["ceiling"]
     s.box("tile.floor", 0, -0.05, d / 2, w, 0.10, d)
     s.box("wall.paint", 0, h, d / 2, w, 0.1, d)
@@ -592,7 +592,7 @@ def zebra(s, p):
 
 
 def held(v):
-    """How wide a tied drape is at a height from 0 to 1, as in habitat/tied.gdshader."""
+    """How wide a tied drape is at a height from 0 to 1, for a shader that lets it go."""
     above = 0.46 + 0.54 * np.clip((v - 0.42) / 0.58, 0, 1) ** 0.65
     t = np.clip((0.42 - v) / 0.26, 0, 1)
     return np.where(v > 0.42, above, 0.46 + 0.29 * t * t * (3 - 2 * t))
@@ -621,7 +621,7 @@ def held(v):
                                  "0.45 on it hangs beside the glass. It ends at the wall of the room."),
         tied=flag(False, "Open drapes are tied back to the side, 1.1 m above the floor."),
         parted=num(0, 0, 0.8, "Share of the opening that the sheers leave free when they are drawn, where the panels would meet."),
-        detail=num(1, 0.4, 1, "Fineness of the folds. Unless given, a home with more than two curtained openings takes coarser ones."),
+        detail=num(1, 0.4, 1, "Fineness of the folds. Unless given, a place with more than two curtained openings takes coarser ones."),
     ),
     slots=dict(curtain="textile.curtain", voile="textile.voile", cassette="joinery.trim", chain="joinery.white"),
     handed=dict(stack=lambda p: {"split": 0, "low": -1, "high": 1}[p["stack"]]),

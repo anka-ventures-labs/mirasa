@@ -61,7 +61,7 @@ def wardrobe_shelf(fx):
     yaw = math.radians(fx.get("yaw_deg", 0))
     c, s = round(math.cos(yaw)), round(math.sin(yaw))
     w, d = fx["size"][::-1] if s else fx["size"]
-    # BAY in foundation/kit/furniture.py, as fractions of the 2.29 by .612 m model. The
+    # BAY in foundation/atum/interior/furniture.py, as fractions of the 2.29 by .612 m model. The
     # bay lies within the cabinet, so the footprint check covers it.
     u = (-1 if fx.get("mirror_x") else 1) * w * 0.944 / 2.29
     v = d * (0.3005 - 0.306) / 0.612

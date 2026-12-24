@@ -3,7 +3,8 @@
 Needs numpy, Pillow and embreex when a scene is baked, and nothing at run time.
 """
 
-from .atlas import TIERS, Chart, Hidden, Patch, decode, sample
-from .bake import SPOT, Lightmap, lightmap, overcast
+from .atlas import KNEE, TIERS, Chart, Hidden, Patch, decode, sample
+from .bake import SPOT, Lightmap, hue, lightmap, overcast
+from .check import check
 
-__all__ = ["SPOT", "TIERS", "Chart", "Hidden", "Lightmap", "Patch", "decode", "lightmap", "overcast", "sample"]
+__all__ = ["KNEE", "SPOT", "TIERS", "Chart", "Hidden", "Lightmap", "Patch", "check", "decode", "hue", "lightmap", "overcast", "sample"]

@@ -53,6 +53,11 @@ class Look(unittest.TestCase):
         lift, _ = self.pair(photo, self.room)
         self.assertAlmostEqual(lift, 1, delta=0.15)
 
+    def test_the_unit_says_with_which_look_it_was_drawn(self):
+        (self.root / "blueprint.json").write_text('{"tour": {"look": {"exposure": 1.3}}}')
+        got = look.drawn_with(["photos", "--unit", str(self.root), "pictures"])
+        self.assertEqual(got, ["photos", "pictures", "--exposure", "1.3", "--warmth", "1"])
+
 
 if __name__ == "__main__":
     unittest.main()
