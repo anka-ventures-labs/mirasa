@@ -15,7 +15,8 @@ const other = process.env.MIRASA_CHROME
 const choice = other ? { executablePath: other } : { channel: 'chrome' }
 export const launch = (...args) => chromium.launch({ ...choice, args: ['--enable-unsafe-swiftshader', ...(other ? ['--no-sandbox', '--use-angle=swiftshader'] : []), ...args] })
 export const MOBILE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }
-export const DESKTOP = { viewport: { width: 1280, height: 800 } }
+// Without a graphics card a full window takes seconds a frame. What is checked there does not depend on its size.
+export const DESKTOP = { viewport: other ? { width: 480, height: 300 } : { width: 1280, height: 800 } }
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.wasm': 'application/wasm',
