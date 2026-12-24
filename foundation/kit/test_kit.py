@@ -637,6 +637,18 @@ class Kit(unittest.TestCase):
         self.assertAlmostEqual(foot[:, 1].max(), high, 2)
         self.assertAlmostEqual(np.ptp(foot[:, 2 - across]), pane["width"], 2)
 
+    def test_an_air_conditioner_lies_on_the_wall_with_its_whole_outline(self):
+        s = self.draw_one(type="split_ac")
+        back = 22.4 - 0.11
+        drawn = np.concatenate([q[0] for _, _, q, _ in s.walk() if q.owner == "it"])
+        self.assertGreater(drawn[:, 2].min(), back - 1e-3)
+        touching = drawn[drawn[:, 2] < back + 0.004]
+        self.assertGreater(np.ptp(touching[:, 0]), 0.85)
+        self.assertGreater(np.ptp(touching[:, 1]), 0.27)
+        # No square corner of the plate looks out from behind the rounded case.
+        x, y = abs(touching[:, 0] - 13.6), abs(touching[:, 1] - drawn[:, 1].mean())
+        self.assertFalse(((x > 0.425) & (y > 0.135)).any())
+
     def test_soffits_are_checked(self):
         for wrong, text in ((dict(min=[0, 0], max=[1, 1], height=2.3), "outside its room"),
                             (dict(min=[1, 1], max=[0, 0], height=2.3), "from min to max"),

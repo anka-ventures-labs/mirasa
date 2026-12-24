@@ -104,8 +104,10 @@ def split_ac(s, p):
     """Wall-hung indoor unit with a rounded face and an air slot."""
     with s.frame(0, p["bottom"], 0):
         s.box("joinery.white", 0, 0.155, 0.1, 0.86, 0.28, 0.2, 0.045, 4)
-        # The rounded case has a square back. A wedge of air there would draw a dark line on the wall.
-        s.box("joinery.white", 0, 0.155, 0.024, 0.86, 0.28, 0.048, 0.002)
+        # The case is rounded all over, but its back lies flat on the wall. A wedge of air there would
+        # draw a dark line, so a plate with the same rounded outline closes it.
+        with s.frame(0, 0.155, 0.0005, pitch=pi / 2):
+            s.prism("joinery.white", 0, 0.025, 0, 0.859, 0.05, 0.279, (0.045,) * 4)
         s.box("metal.graphite", 0, 0.03, 0.14, 0.72, 0.014, 0.09, 0.004)
         s.box("joinery.white", 0, 0.024, 0.165, 0.74, 0.008, 0.07, 0.003)
 
