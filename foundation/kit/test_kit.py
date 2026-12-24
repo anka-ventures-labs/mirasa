@@ -956,6 +956,11 @@ class Kit(unittest.TestCase):
             for _, m, q, _ in drawn(type="plant_pot", style=style).walk():
                 a, b, c = (np.asarray(q[0], float)[np.asarray(q[3]).reshape(-1, 3)[:, k]] for k in range(3))
                 self.assertGreater(np.linalg.norm(np.cross(b - a, c - a), axis=1).min(), 1e-9, f"{style} {m}")
+        for _, m, q, _ in drawn(type="branch_tree").walk():
+            f = np.asarray(q[3]).reshape(-1, 3)
+            p, n = np.asarray(q[0], float), np.asarray(q[1], float)
+            face = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]])
+            self.assertGreater((face * n[f].mean(1)).sum(), 0, f"{m} is lit from behind")
         s = drawn(type="flowers", params=dict(spread=0.13, height=0.2))
         heads = np.array([q[0].mean(0) for _, m, q, _ in s.walk() if m == "accent.warm"])
         far = np.hypot(heads[:, 0], heads[:, 2])

@@ -408,7 +408,7 @@ def branch_tree(s, p):
             blade = np.stack([[at, at + out * long * 0.45 + side], [at + out * long * 0.45 - side, at + out * long]])
             n_ = np.broadcast_to(np.cross(side, out) / np.linalg.norm(np.cross(side, out)), blade.shape)
             v, u = np.gradient(blade, axis=(0, 1))
-            if np.cross(v, u)[0, 0] @ n_[0, 0] < 0:
+            if np.cross(u, v)[0, 0] @ n_[0, 0] < 0:
                 blade = blade[:, ::-1]
             s.patch("accent.leaf", blade, n_)
             s.patch("accent.leaf", blade[:, ::-1], -n_)
