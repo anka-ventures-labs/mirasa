@@ -313,7 +313,7 @@ def window(s, p):
     head(s, p)
     w, top, h = p["width"], p["height"], p["sill"]
     if h:
-        s.box("wall.paint", 0, h / 2, 0, w, h, 0.19)
+        s.box("wall.paint", 0, h / 2, 0, w, h, p["wall"])
     frame_bars(s, p, h)
     middle = (top + h) / 2
     if p["frosted"]:

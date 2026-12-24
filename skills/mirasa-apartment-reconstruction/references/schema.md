@@ -192,7 +192,8 @@ An `assembly` is the escape for one odd object: solid boxes, cylinders and the l
 one: W7 fails for a mirror that no view shows. Start with a view that has a metre of free floor ahead. Without any the
 compiler finds one per room, which is enough for a first look and not for the final gate. `walks`:
 lists of points that must stay free, one from the entrance to every room. `splat`: the name of an optional scan.
-`start` is what a visit finds: `"curtains": "drawn"` and `"television": "off"`, as most listings are photographed. A door with
+`start` is what a visit finds: `"curtains": "drawn"` and `"television": "off"`, as most listings are photographed,
+and `"lamps": "off"` when the photos show plain daylight: they come on at night, or when somebody presses the switch. A door with
 `"shut": true` is drawn open, so its rooms are checked and lit, and a visit starts with it shut. With `"drapes": false` a curtain
 draws its sheers only.
 

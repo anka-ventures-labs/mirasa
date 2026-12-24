@@ -6,7 +6,7 @@ import numpy as np
 
 from .openings import curtain, landing
 from .registry import finish, get
-from .shell import boundaries, crown, headroom, led_strip, room_slab, tile_wainscot
+from .shell import baseboard, boundaries, crown, headroom, led_strip, room_slab, tile_wainscot
 
 NOMINAL_CEILING = 2.8
 
@@ -101,7 +101,7 @@ def folds(openings):
     return min(1.0, max(0.4, (2 / max(1, sum(op.get("curtain") is not None for op in openings))) ** 0.5))
 
 
-def opening(s, op, rooms, h, wall, detail=1.0):
+def opening(s, op, rooms, h, wall, detail=1.0, skirting=None):
     """Draw one opening in its wall's frame, with its curtain and landing."""
     cross = op["wall_axis"] == "x"
     w, c = op["width"], op["wall_coord"]
@@ -146,7 +146,7 @@ def opening(s, op, rooms, h, wall, detail=1.0):
                 ]
             )
         with s.frame(*frame):
-            skins(s, op, p, [(inward, rooms[op["from_room"]]), (-inward, rooms.get(op.get("to_room"), []))])
+            skins(s, op, p, [(inward, rooms[op["from_room"]]), (-inward, rooms.get(op.get("to_room"), []))], skirting)
             item.build(s, p)
             if op.get("landing") is not None:
                 q = get("landing").fill(None, op["landing"])
@@ -156,18 +156,23 @@ def opening(s, op, rooms, h, wall, detail=1.0):
                     landing(s, q)
 
 
-def skins(s, op, p, sides):
-    """Carry a room's tile or paper on over and under an opening in its wall."""
+def skins(s, op, p, sides, skirting=None):
+    """Carry a room's tile, paper and skirting on over and under an opening in its wall."""
     pieces = []
     if p["ceiling"] - p.get("height", p["ceiling"]) > 0.002:
         pieces.append((p["height"], p["ceiling"], p["wall"] / 2))
     if op["kind"] == "window" and p["sill"]:
-        pieces.append((0, p["sill"], 0.095))
+        pieces.append((0, p["sill"], p["wall"] / 2))
     for sign, rects in sides:
         skin = next((r["wall_tile"] or (r["walls"] if r["walls"] != "wall.paint" else None) for r in rects), None)
         for low, high, half in pieces if skin else ():
             with s.owned(None, {"tile.cool": skin}):
                 tile_wainscot(s, dict(width=p["width"], y=(low + high) / 2, height=high - low, z=sign * (half + 0.004), depth=0.01))
+        r = rects[0] if rects else None
+        if skirting and skirting["height"] and r and r["indoors"] and not r["wall_tile"] and op["kind"] == "window" and p["sill"] > skirting["height"]:
+            out = p["wall"] / 2 + 0.005 + (0.006 if r["walls"] != "wall.paint" else 0)
+            with s.owned(None, {"joinery.dark": skirting["finish"]}):
+                baseboard(s, dict(width=p["width"], y=r["floor_y"], z=sign * out, height=skirting["height"], depth=0.015))
 
 
 def flatten(unit, shell):
@@ -227,6 +232,7 @@ def assemble(s, unit):
     for r in rects:
         room_slab(s, r, h, hang)
     finish_of = shell.get("baseboard", {})
+    skirting = dict(height=finish_of.get("height", 0.084), finish=finish_of.get("finish", "joinery.dark"))
     boundaries(
         s,
         rects,
@@ -234,10 +240,7 @@ def assemble(s, unit):
         h,
         dict(
             wall_thickness=shell.get("wall_thickness", 0.12),
-            baseboard=dict(
-                height=finish_of.get("height", 0.084),
-                finish=finish_of.get("finish", "joinery.dark"),
-            ),
+            baseboard=skirting,
         ),
     )
     trim = shell.get("cornice")
@@ -257,7 +260,7 @@ def assemble(s, unit):
         by_room.setdefault(r["id"], []).append(r)
     detail = folds(unit.get("openings", []))
     for op in unit.get("openings", []):
-        opening(s, op, by_room, h, shell.get("wall_thickness", 0.12), detail)
+        opening(s, op, by_room, h, shell.get("wall_thickness", 0.12), detail, skirting)
     for room in unit["rooms"]:
         for strip in room.get("lighting", {}).get("strips", []):
             q = get("led_strip").fill(None, {k: strip[k] for k in ("reach", "power") if k in strip})

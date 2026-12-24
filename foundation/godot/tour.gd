@@ -35,6 +35,8 @@ var curtains := []
 var fixtures: StandardMaterial3D
 var period := 1
 var lit := true
+const DAYLIGHT := 2.8
+var waiting := false # Lamps that are off by day until somebody touches the switch
 var habitat = preload("res://habitat.gd").new()
 var feel = preload("res://feel_hooks.gd").new()
 var press_at := Vector2.ZERO
@@ -97,6 +99,7 @@ func _ready():
 		stride.reset())
 	lighting()
 	reflection()
+	waiting=spec.get("start",{}).get("lamps","")=="off"
 	set_time(1)
 	if web:
 		host=load("res://host_web.gd").new()
@@ -161,6 +164,7 @@ func web_action(args):
 		"period": set_time(int(args[1]))
 		"curtains": habitat.closed=not habitat.closed
 		"lights":
+			waiting=false
 			lit=not lit
 			set_time(period)
 
@@ -578,7 +582,8 @@ func lighting():
 	sun.directional_shadow_fade_start=1.
 	# No angular distance: PCSS over the 130 m tower depth range finds no blocker indoors and
 	# floods shaded walls with hatched sunlight. Filtered cascades stay closed.
-	sun.shadow_blur=2.0
+	# On the desktop a wider edge reaches past the ceiling slab and draws a bright band along the wall.
+	sun.shadow_blur=2. if RenderingServer.get_current_rendering_method()=="gl_compatibility" else 1.
 	sun.directional_shadow_blend_splits=true
 	add_child(sun)
 	for p in spec.spots:
@@ -652,6 +657,10 @@ func fill(at,c,e,r,day=false):
 
 func set_time(t):
 	period=t
+	if waiting: lit=t==3
+	# A home photographed by daylight alone. The camera opens up for it, as the photographer's did.
+	if spec.get("start",{}).get("lamps","")=="off":
+		env.tonemap_exposure=(1.12 if baked else .857)*(DAYLIGHT if t!=3 and not lit else 1.)
 	var sky_file=[0,1,2,0][t]
 	if sky_file!=sky_shown:
 		sky_shown=sky_file
@@ -958,6 +967,7 @@ func _input(e):
 			KEY_F:
 				if not splat.showing_splat: habitat.use(habitat.selected)
 			KEY_E:
+				waiting=false
 				lit=not lit
 				set_time(period)
 			KEY_L:set_time((period+1)%4)

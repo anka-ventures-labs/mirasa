@@ -57,10 +57,10 @@ A bath sunk into a stone surround, with its filler on the rim at one end.
 
 ### `shower`
 
-Rain shower behind glass, with a separate drain, handset and door side.
+Shower behind glass, or open to the room with a strip in the floor, with a separate drain, handset and door side.
 
 - Footprint: 1 × 0.785 m (width × depth)
-- Styles: `glass_corner`, `recessed`, `walk_in`
+- Styles: `glass_corner`, `recessed`, `walk_in`, `open`
 - Handed features (facing the front): `drain` (right by default), `handset` (right by default), `door` (left by default)
 - Finish slots: `metal` = metal.chrome, `head` = metal.graphite, `drain` = metal.steel, `slots` = metal.black, `kerb` = ceramic.white, `curtain` = textile.curtain
 
@@ -70,6 +70,7 @@ Rain shower behind glass, with a separate drain, handset and door side.
 | `handset_side` | right | `left` · `right` | Hand shower and its hose, from the riser. Facing the riser's wall: Facing the front. |
 | `door_side` | left | `left` · `right` | Edge with the pull handle, or the open end of a walk-in. Facing the front. |
 | `riser` | back | `back` · `left` · `right` | Wall with the riser. On an end wall the handset row names that end. |
+| `head` | rain | `rain` · `hand` | A rain head on a tall riser, or only a hand shower on a short bar. |
 | `kerb` | false | true or false | A raised stone kerb under the glass. |
 | `curtain` | 0 | 0 to 0.9 | Share of the front that a cloth curtain covers, from the end without the door. |
 
@@ -119,6 +120,8 @@ Wall-hung washstand: a stone top with one or two sunken bowls, drawers, an open 
 | `width` | 1.2 | 0.6 to 3 |  |
 | `depth` | 0.52 | 0.4 to 0.7 |  |
 | `basins` | 1 | 1 to 2 |  |
+| `bowl` | sunken | `sunken` · `vessel` | A bowl under the top, or a round one that stands on it. |
+| `lift` | 0 | -0.25 to 0.1 | Moves the top, its drawers and the mirror. The top stands at 0.85 m. |
 | `basin_offset` | 0 | -0.8 to 0.8 | A single bowl from the middle. Positive is right. |
 | `apron` | 0.24 | 0.1 to 0.5 | Height of the drawer fronts under the top. |
 | `shelf` | 0.32 | 0 to 0.6 | Height of an open shelf under the drawers. 0 for none. |
@@ -529,7 +532,9 @@ A straight run composed of base units, counter, sink, hob, hood and uppers.
 
 | Parameter | Default | Allowed | Meaning |
 |---|---|---|---|
-| `modules` | door, door, door, door, door, door | 2 to 12 of `door` · `drawers` · `oven` | Base units from left to right. |
+| `modules` | door, door, door, door, door, door | 2 to 12 of `door` · `drawers` · `drawers_2` · `oven` · `open` | Base units from left to right. `open` is a niche without a front, as for an oven that is not there yet. |
+| `widths` | none | 0 to 12 of 0.15 to 1.2 | Width of each base unit in metres, in the same order. What is left out is 0.534. |
+| `upper_widths` | none | 0 to 12 of 0.15 to 1.8 | Width of each wall unit, when they do not stand over the joints below. They are fitted to the run's length. |
 | `hob_at` | 1.5 | 0 to 12 | Hob centre, in modules from the left end. |
 | `sink_at` | 4.333 | 0 to 12 | Sink centre, in modules from the left end. |
 | `sink` | double | `double` · `single` · `none` |  |
@@ -955,13 +960,13 @@ Bent-wood rocker with one long pad. The sitter faces local +Z.
 
 ### `sofa`
 
-Timber daybed, boxed sofa or sofa with a chaise. One sit point per seat.
+Timber daybed, boxed sofa, sofa with a chaise, or a slim shell on splayed feet. One sit point per seat.
 
 - Footprint: 2.18 × 0.88 m (width × depth)
-- Styles: `daybed_timber`, `box_3seat`, `l_chaise`
+- Styles: `daybed_timber`, `box_3seat`, `l_chaise`, `slim`
 - Handed features (facing the front): `chaise` (with other parameters)
 - Supports: `seat` at 0.5 m
-- Finish slots: `cover` = textile.seat, `frame` = timber.frame, `legs` = metal.black
+- Finish slots: `cover` = textile.seat, `shell` = textile.light, `frame` = timber.frame, `legs` = metal.black
 - Loose furniture
 
 | Parameter | Default | Allowed | Meaning |

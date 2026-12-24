@@ -276,7 +276,7 @@ def toilet(s, p):
     "shower",
     "Bath",
     "fixture",
-    styles=dict(glass_corner={}, recessed={}, walk_in={}),
+    styles=dict(glass_corner={}, recessed={}, walk_in={}, open={}),
     params=dict(
         drain_side=side("right", "Floor drain."),
         handset_side=side(
@@ -290,6 +290,7 @@ def toilet(s, p):
             "right",
             note="Wall with the riser. On an end wall the handset row names that end.",
         ),
+        head=pick("rain", "rain", "hand", note="A rain head on a tall riser, or only a hand shower on a short bar."),
         kerb=flag(False, "A raised stone kerb under the glass."),
         curtain=num(0, 0, 0.9, "Share of the front that a cloth curtain covers, from the end without the door."),
     ),
@@ -309,7 +310,7 @@ def toilet(s, p):
     ),
 )
 def shower(s, p):
-    """Rain shower behind glass, with a separate drain, handset and door side."""
+    """Shower behind glass, or open to the room with a strip in the floor, with a separate drain, handset and door side."""
     m = "metal.chrome"
     kx, kz = stretch(s)
     # Half the width and the whole depth in metres. Nothing below is stretched.
@@ -320,7 +321,12 @@ def shower(s, p):
             s.box("glass", e - 0.005, 1.116, deep / 2, 0.01, 2.214, deep)
         if p["kerb"]:
             s.box("ceramic.white", 0, 0.025, deep, 2 * e, 0.05, 0.05, 0.004)
-        if p["style"] == "walk_in":
+        if p["style"] == "open":
+            # Nothing but a dark line of stone across the floor.
+            with s.feature("door"):
+                s.box("metal.black", d * e / 2, 0.003, deep, e, 0.006, 0.05, 0.001)
+            s.box("metal.black", -d * e / 2, 0.003, deep, e, 0.006, 0.05, 0.001)
+        elif p["style"] == "walk_in":
             # One fixed pane, open on the door side.
             edge, wall = d * e * 0.2, -d * e
             s.box("glass", (edge + wall) / 2, 1.05, deep, abs(edge - wall), 2.1, 0.01)
@@ -358,7 +364,7 @@ def shower(s, p):
         # The riser stands on the back wall or half way along an end wall.
         turn = {"back": 0, "left": 1, "right": -1}[p["riser"]]
         with s.frame(-turn * e, 0, deep / 2 if turn else 0, yaw=turn * pi / 2):
-            riser(s, sign(p["handset_side"]))
+            (hand_shower if p["head"] == "hand" else riser)(s, sign(p["handset_side"]))
         with s.feature("drain"):
             x = sign(p["drain_side"]) * (e - 0.201)
             s.box("metal.steel", x, 0.006, 0.218, 0.141, 0.011, 0.14)
@@ -366,6 +372,26 @@ def shower(s, p):
                 s.box(
                     "metal.black", x - 0.049 + i * 0.016, 0.012, 0.218, 0.006, 0.002, 0.091
                 )
+
+
+def hand_shower(s, e):
+    """A short bar with a hand shower, and the mixer below it."""
+    m = "metal.chrome"
+    s.interaction("shower", (0, 1.25, 0.2), start=s.world_point(0, 1.9, 0.24), end=s.world_point(0, 0.015, 0.34))
+    s.rod(m, [0, 1.12, 0.055], [0, 1.86, 0.055], 0.011)
+    for y in (1.15, 1.83):
+        s.rod(m, [0, y, 0.004], [0, y, 0.062], 0.014)
+    s.rod(m, [-0.096, 0.967, 0.07], [0.096, 0.967, 0.07], 0.028)
+    for x in (-0.075, 0.075):
+        s.rod(m, [x, 0.967, 0.004], [x, 0.967, 0.07], 0.018)
+    with s.feature("handset"):
+        s.box(m, e * 0.012, 1.74, 0.07, 0.035, 0.05, 0.045, 0.006)
+        s.rod(m, [e * 0.02, 1.66, 0.085], [e * 0.045, 1.85, 0.15], 0.013)
+        s.ball(m, e * 0.047, 1.862, 0.163, 0.05, 0.035, 0.045)
+        # The hose hangs in a bow from the hand shower to the mixer.
+        hang = [[e * (0.02 + 0.13 * sin(pi * t)), 1.66 - 0.69 * t - 0.26 * sin(pi * t), 0.085 + 0.012 * sin(2 * pi * t)]
+                for t in np.linspace(0, 1, 40)]  # fmt: skip
+        s.tube(m, hang, 0.007)
 
 
 def riser(s, e):
@@ -419,6 +445,8 @@ def riser(s, e):
         width=num(1.2, 0.6, 3),
         depth=num(0.52, 0.4, 0.7),
         basins=whole(1, 1, 2),
+        bowl=pick("sunken", "sunken", "vessel", note="A bowl under the top, or a round one that stands on it."),
+        lift=num(0, -0.25, 0.1, "Moves the top, its drawers and the mirror. The top stands at 0.85 m."),
         basin_offset=num(0, -0.8, 0.8, "A single bowl from the middle. Positive is right."),
         apron=num(0.24, 0.1, 0.5, "Height of the drawer fronts under the top."),
         shelf=num(0.32, 0, 0.6, "Height of an open shelf under the drawers. 0 for none."),
@@ -434,21 +462,27 @@ def riser(s, e):
         body="joinery.dark", recess="joinery.deep", light="light",
     ),
     nominal=lambda p: (p["width"], p["depth"], 0, p["depth"] / 2),
-    supports=lambda p: {"top": (0, 0.85, p["depth"] / 2), "shelf": (0, 0.85 - 0.04 - p["apron"] - p["shelf"] + 0.02, p["depth"] / 2)},
+    supports=lambda p: {"top": (0, 0.85 + p["lift"], p["depth"] / 2), "shelf": (0, 0.85 + p["lift"] - 0.04 - p["apron"] - p["shelf"] + 0.02, p["depth"] / 2)},
     handed=dict(basin=lambda p: int(np.sign(p["basin_offset"])) if p["basins"] == 1 else 0),
     inventory=lambda p: {"basin": p["basins"]},
 )
 def wash_counter(s, p):
     """Wall-hung washstand: a stone top with one or two sunken bowls, drawers, an open shelf and a wide mirror cupboard."""
-    w, d, top, t = p["width"], p["depth"], 0.85, 0.04
+    w, d, top, t = p["width"], p["depth"], 0.85 + p["lift"], 0.04
     at = [p["basin_offset"]] if p["basins"] == 1 else [-w / 4, w / 4]
     wide, deep = min(0.5, w / p["basins"] - 0.14), min(0.34, d - 0.17)
     z = d / 2 + 0.035
-    counter_round(s, "stone.counter", w, d, top, t, [(x, z, wide, deep) for x in at])
+    if p["bowl"] == "vessel":
+        s.box("stone.counter", 0, top - t / 2, d / 2, w, t, d, 0.003)
+    else:
+        counter_round(s, "stone.counter", w, d, top, t, [(x, z, wide, deep) for x in at])
     if p["backsplash"]:
         s.box("stone.counter", 0, top + p["backsplash"] / 2, 0.01, w, p["backsplash"], 0.02, 0.002)
     with s.feature("basin"):
         for x in at:
+            if p["bowl"] == "vessel":
+                standing_bowl(s, x, top, d, min(0.21, wide / 2, d / 2 - 0.05))
+                continue
             bowl(s, "basin", x, top - t + 0.004, z, wide, deep, "ceramic.white", 0.13)
             with s.frame(x, top, z - deep / 2 - 0.05):
                 tap(s, dict(height=0.2))
@@ -478,6 +512,17 @@ def wash_counter(s, p):
         for v, reach, up in ((y0 - 0.008, 1.0, -1), (y0 + h + 0.008, 1.3, 1), (foot - 0.01, 0.9, -1)):
             s.box("light", 0, v, 0.05, w - 0.06, 0.008, 0.012)
             s.glow((-w / 2 + 0.03, v + up * 0.006, 0.08), (w / 2 - 0.03, v + up * 0.006, 0.08), reach, p["glow"] * w, up)
+
+
+def standing_bowl(s, x, top, d, r):
+    """A round bowl on the washstand's top, with a tall tap behind it. It stays round however the stand is stretched."""
+    kx, kz = stretch(s)
+    middle = max(d * kz / 2 + 0.02, r + 0.09)
+    with s.frame(x, top, middle / kz, scale=(1 / kx, 1, 1 / kz)):
+        s.vessel("basin", "ceramic.white", 0, 0, 0, [(0.55 * r, 0), (0.86 * r, 0.03), (0.98 * r, 0.085), (r, 0.14)], wall=0.009, k=56, detail=3)
+        s.disc("metal.chrome", 0, 0.0145, 0, 0.022, 0.003)
+    with s.frame(x, top, (middle - r - 0.035) / kz):
+        tap(s, dict(height=0.32, fall=-0.02))
 
 
 @archetype(

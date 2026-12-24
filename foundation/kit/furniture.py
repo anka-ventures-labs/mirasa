@@ -549,7 +549,7 @@ def _seats(p):
     if p["style"] == "daybed_timber":
         return 2.18, 0.88
     width = p["seats"] * p["seat_width"] + 2 * p["arm"]
-    return width, 0.92 if p["style"] == "box_3seat" else p["chaise_depth"]
+    return width, {"box_3seat": 0.92, "slim": 0.86}.get(p["style"], p["chaise_depth"])
 
 
 @archetype(
@@ -557,7 +557,7 @@ def _seats(p):
     "Seating",
     "fixture",
     styles=dict(
-        daybed_timber=dict(seats=2), box_3seat={}, l_chaise=dict(seats=3)
+        daybed_timber=dict(seats=2), box_3seat={}, l_chaise=dict(seats=3), slim=dict(arm=0.08, seat_width=0.72)
     ),
     params=dict(
         seats=whole(3, 1, 5),
@@ -567,20 +567,22 @@ def _seats(p):
         chaise_depth=num(1.56, 1.2, 2),
         feet=pick("rod", "rod", "block", note="Thin steel legs, or low blocks under the arms."),
     ),
-    slots=dict(cover="textile.seat", frame="timber.frame", legs="metal.black"),
+    slots=dict(cover="textile.seat", shell="textile.light", frame="timber.frame", legs="metal.black"),
     nominal=lambda p: (*_seats(p), 0, 0),
     handed=dict(
         chaise=lambda p: sign(p["chaise_side"]) if p["style"] == "l_chaise" else 0
     ),
     supports=lambda p: {"seat": (0, 0.5, 0.1)}
     if p["style"] == "daybed_timber"
-    else {"seat": (0, 0.455, 0.08 - (_seats(p)[1] - 0.92) / 2)},
+    else {"seat": (0, 0.455, 0.1 if p["style"] == "slim" else 0.08 - (_seats(p)[1] - 0.92) / 2)},
     loose=True,
 )
 def sofa(s, p):
-    """Timber daybed, boxed sofa or sofa with a chaise. One sit point per seat."""
+    """Timber daybed, boxed sofa, sofa with a chaise, or a slim shell on splayed feet. One sit point per seat."""
     if p["style"] == "daybed_timber":
         return daybed(s, p)
+    if p["style"] == "slim":
+        return slim_sofa(s, p)
     n, pitch, arm = p["seats"], p["seat_width"], p["arm"]
     w, depth = _seats(p)
     back = -depth / 2
@@ -627,6 +629,30 @@ def sofa(s, p):
         at = middle + 0.1
         with s.frame(0, 0, at):
             seat(s, x + shift, 0.5, (x + shift, 1.16, 0), (x + shift, 1.2, 2))
+
+
+def slim_sofa(s, p):
+    """Loose cushions in a thin shell with narrow arms, often in two colours."""
+    n, pitch, arm = p["seats"], p["seat_width"], p["arm"]
+    w, d = _seats(p)
+    m = "textile.light"
+    s.box(m, 0, 0.215, 0.01, w - 0.02, 0.11, d - 0.06, 0.03, 3)
+    with s.frame(0, 0.47, -d / 2 + 0.085, pitch=-0.12):
+        s.box(m, 0, 0, 0, w - 0.01, 0.6, 0.075, 0.034, 3)
+    for e in (-1, 1):
+        with s.frame(e * (w / 2 - arm / 2), 0.37, 0.02, roll=-e * 0.05):
+            s.box(m, 0, 0, 0, arm, 0.38, d - 0.1, min(0.034, arm * 0.45), 3)
+        for z in (-1, 1):
+            x = e * (w / 2 - 0.13)
+            s.rod("metal.black", [x + e * 0.045, 0.004, z * (d / 2 - 0.07)], [x, 0.17, z * (d / 2 - 0.12)], 0.009, 0.014)
+    for i in range(n):
+        x = (i - (n - 1) / 2) * pitch
+        with s.frame(x, 0.345, 0.055):
+            s.cushion("textile.seat", pitch - 0.012, 0.16, d - 0.2, 0.05, 0.016, i)
+        with s.frame(x, 0.575, -d / 2 + 0.215, pitch=-0.2):
+            s.cushion("textile.seat", pitch - 0.02, 0.36, 0.14, 0.05, 0.024, 10 + i)
+        with s.frame(0, 0, 0.1):
+            seat(s, x, 0.5, (x, 1.14, 0), (x, 1.18, 2))
 
 
 def daybed(s, p):

@@ -147,7 +147,7 @@ def tap(s, p):
     """Swan-neck tap with running water."""
     h = p["height"]
     m = "metal.chrome"
-    s.interaction("tap", (0, h - 0.038, 0.16), end=s.world_point(0, -0.06, 0.16))
+    s.interaction("tap", (0, h - 0.038, 0.16), end=s.world_point(0, -p.get("fall", 0.06), 0.16))
     s.rod(m, [0, 0, 0], [0, h - 0.065, 0], 0.024, 0.017)
     s.tube(
         m,
@@ -249,13 +249,34 @@ def splashback(s, p):
     s.box("accent.splash", length / 2, 0.852 + high / 2, 0.021, length, high, 0.029, 0.006)
 
 
+def _edges(p):
+    """Where the base units meet, from the left end. A unit without a width of its own is a standard one."""
+    given = p.get("widths") or []
+    wide = [given[i] if i < len(given) else MODULE for i in range(len(p["modules"]))]
+    return np.concatenate([[0.0], np.cumsum(wide)])
+
+
 def _length(p):
-    return 0.002 + MODULE * len(p["modules"])
+    return 0.002 + float(_edges(p)[-1])
+
+
+def _along(p, at):
+    """A place given in units, which may straddle a joint, as metres."""
+    return float(np.interp(at, range(len(p["modules"]) + 1), _edges(p)))
 
 
 def _sink(p):
-    # The bowls may straddle a joint, so the centre is given in modules.
-    return p["sink_at"] * MODULE + 0.004
+    return _along(p, p["sink_at"]) + 0.004
+
+
+def niche(s, a, b):
+    """The lining of a base unit without a front: floor, back and two cheeks."""
+    mid, wide = (a + b) / 2, b - a
+    s.box("joinery.deep", mid, 0.099, 0.31, wide, 0.02, 0.6, 0.002)
+    s.box("joinery.deep", mid, 0.42, 0.02, wide - 0.036, 0.62, 0.02, 0.002)
+    for x in (a + 0.009, b - 0.009):
+        s.box("joinery.mid", x, 0.42, 0.31, 0.018, 0.62, 0.6, 0.002)
+    s.box("joinery.mid", mid, 0.047, 0.3, wide, 0.084, 0.56, 0.002)
 
 
 @archetype(
@@ -266,11 +287,19 @@ def _sink(p):
     params=dict(
         modules=dict(
             type="array",
-            items=dict(enum=["door", "drawers", "oven"]),
+            items=dict(enum=["door", "drawers", "drawers_2", "oven", "open"]),
             minItems=2,
             maxItems=12,
             default=["door", "door", "door", "door", "door", "door"],
-            description="Base units from left to right.",
+            description="Base units from left to right. `open` is a niche without a front, as for an oven that is not there yet.",
+        ),
+        widths=dict(
+            type="array", items=dict(type="number", minimum=0.15, maximum=1.2), maxItems=12, default=[],
+            description="Width of each base unit in metres, in the same order. What is left out is 0.534.",
+        ),
+        upper_widths=dict(
+            type="array", items=dict(type="number", minimum=0.15, maximum=1.8), maxItems=12, default=[],
+            description="Width of each wall unit, when they do not stand over the joints below. They are fitted to the run's length.",
         ),
         hob_at=num(1.5, 0, 12, "Hob centre, in modules from the left end."),
         sink_at=num(13 / 3, 0, 12, "Sink centre, in modules from the left end."),
@@ -303,7 +332,7 @@ def _sink(p):
         else int(np.sign(round(_sink(p) - _length(p) / 2, 3))),
         hob=lambda p: 0
         if p["cooktop"] == "none"
-        else int(np.sign(round(p["hob_at"] * MODULE - _length(p) / 2, 3))),
+        else int(np.sign(round(_along(p, p["hob_at"]) - _length(p) / 2, 3))),
     ),
     supports=lambda p: {"counter": (0, TOP, 0), "splash": (0, 0.853 + p["splash"] / 2, 0.036)},
     inventory=lambda p: {"sink": {"double": 2, "single": 1, "none": 0}[p["sink"]]},
@@ -314,7 +343,19 @@ def kitchen_run(s, p):
     middle = length / 2
     c = _sink(p)
     half = BOWLS[p["sink"]][2] if p["sink"] != "none" else 0
-    s.box("joinery.mid", middle, 0.349, 0.31, length, 0.68, 0.601, 0.01)
+    edges = _edges(p)
+    # The carcass behind closed fronts, from one open niche to the next.
+    shut = []
+    for i, kind in enumerate(p["modules"]):
+        a, b = edges[i] if i else 0.0, edges[i + 1] if i + 1 < len(p["modules"]) else length
+        if kind == "open":
+            niche(s, a, b)
+        elif shut and shut[-1][1] == a:
+            shut[-1][1] = b
+        else:
+            shut.append([a, b])
+    for a, b in shut:
+        s.box("joinery.mid", (a + b) / 2, 0.349, 0.31, b - a, 0.68, 0.601, 0.01)
     # A shadow gap under the counter, open where the bowls hang.
     gaps = [(0, c - 0.5), (c + 0.5045, length)] if half else [(0, length)]
     for a, b in gaps:
@@ -322,16 +363,20 @@ def kitchen_run(s, p):
             s.box("joinery.deep", (a + b) / 2, 0.738, 0.296, b - a, 0.162, 0.57)
     splashback(s, dict(length=length, height=p["splash"]))
     for i, kind in enumerate(p["modules"]):
-        with s.frame((i + 0.5) * MODULE):
+        wide = float(edges[i + 1] - edges[i])
+        with s.frame(float(edges[i] + edges[i + 1]) / 2):
             if kind == "oven":
-                oven(s, {})
-            else:
-                base_unit(
-                    s, dict(width=MODULE, fronts=3 if kind == "drawers" else 1)
-                )
-            if p["uppers"]:
-                upper_unit(s, dict(width=MODULE, _top=p.get("_top", 2.8)))
-    hob = p["hob_at"] * MODULE
+                with s.frame(scale=(wide / MODULE, 1, 1)):
+                    oven(s, {})
+            elif kind != "open":
+                base_unit(s, dict(width=wide, fronts={"drawers": 3, "drawers_2": 2}.get(kind, 1)))
+    if p["uppers"]:
+        above = np.array(p.get("upper_widths") or np.diff(edges), float)
+        above = np.concatenate([[0.0], np.cumsum(above * (edges[-1] / above.sum()))])
+        for a, b in zip(above, above[1:]):
+            with s.frame(float(a + b) / 2):
+                upper_unit(s, dict(width=float(b - a), _top=p.get("_top", 2.8)))
+    hob = _along(p, p["hob_at"])
     if p["hood"] != "none":
         with s.frame(hob):
             hood(s, dict(style=p["hood"], _top=p.get("_top", 2.8)))

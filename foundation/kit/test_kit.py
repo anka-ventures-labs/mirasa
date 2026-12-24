@@ -572,6 +572,71 @@ class Kit(unittest.TestCase):
         foot = pieces(half + 0.0125, -0.01, 0.07)
         np.testing.assert_allclose(foot.min(0), [2 - half - 0.0125, 0, 2 - half - 0.0125], atol=1e-3)
 
+    def test_a_kitchen_takes_the_widths_of_its_own_units(self):
+        plain = ARCHETYPES["kitchen_run"].fill(None, None)
+        self.assertAlmostEqual(blueprint.nominal_size(dict(type="kitchen_run", yaw_deg=0))[0], 0.002 + 6 * 0.534, 3)
+        self.assertEqual(plain["widths"], [])
+        widths = [0.63, 0.46, 0.6, 0.45]
+        s = self.draw_one(type="kitchen_run", params=dict(modules=["drawers_2", "door", "open", "door"], widths=widths, sink_at=0.5,
+                                                          hob_at=2.5, upper_widths=[1, 1.14], sink="single"))
+        left = 13.6 - (sum(widths) + 0.002) / 2
+        front = [(q[0].min(0), q[0].max(0)) for _, m, q, _ in s.walk() if m == "joinery.mid" and q[0][:, 2].min() > 22.4 + 0.25]
+        spans = {(round(float(a[0]) - left, 1), round(float(b[0]) - left, 1)) for a, b in front if b[0] - a[0] > 0.3}
+        self.assertLessEqual({(0.0, 0.6), (0.6, 1.1), (1.7, 2.1)}, spans)
+        self.assertFalse(any(a > 1.1 and b < 1.7 for a, b in spans), "nothing closes the niche")
+        bowl = next(r for r in s.receptacles)
+        self.assertAlmostEqual(bowl["mouth"][0] - left, 0.315 + 0.004, 2)
+
+    def test_a_shower_can_do_without_glass_and_rain(self):
+        glass = lambda s: [q for _, m, q, _ in s.walk() if q.owner == "it" and m == "glass"]  # noqa: E731
+        self.assertTrue(glass(self.draw_one(type="shower")))
+        bare = self.draw_one(type="shower", style="open", params=dict(head="hand"))
+        self.assertEqual(glass(bare), [])
+        self.assertLess(self.heights(bare, "it")[1], 1.95)
+        self.assertGreater(self.heights(self.draw_one(type="shower"), "it")[1], 2.2)
+        self.assertEqual(len([i for i in bare.spec["interactions"] if i["kind"] == "shower"]), 1)
+
+    def test_a_bowl_stands_on_the_washstand(self):
+        for basins in (1, 2):
+            s = self.draw_one(type="wash_counter", params=dict(bowl="vessel", basins=basins, width=1.5, lift=-0.1))
+            bowls = {}
+            for _, _, q, _ in s.walk():
+                if (body := getattr(q, "body", None)) and body.get("label") == "basin":
+                    bowls.setdefault(id(body), (body, []))[1].append(q)
+            self.assertEqual(len(bowls), basins)
+            for body, pieces in bowls.values():
+                self.assertEqual(solid_check(body, pieces)[0], [])
+                self.assertAlmostEqual(min(q[0][:, 1].min() for q in pieces), 0.75, 2)
+
+    def test_a_slim_sofa_stays_inside_its_footprint(self):
+        for seats in (1, 2, 3, 4):
+            s = self.draw_one(type="sofa", style="slim", params=dict(seats=seats))
+            drawn = np.concatenate([q[0] for _, _, q, _ in s.walk() if q.owner == "it"])
+            size = blueprint.nominal_size(dict(type="sofa", style="slim", params=dict(seats=seats), yaw_deg=0))
+            self.assertLess(np.ptp(drawn[:, 0]), size[0] + 0.04)
+            self.assertLess(np.ptp(drawn[:, 2]), size[1] + 0.02)
+            self.assertEqual(sum(i["kind"] == "sit" for i in s.spec["interactions"]), seats)
+
+    def test_the_wall_under_a_window_lies_flush_and_is_skirted(self):
+        unit = smoke()
+        pane = next(o for o in unit["openings"] if o["kind"] == "window")
+        named(unit["rooms"], pane["from_room"])["finishes"].pop("wall_tile", None)
+        across = 0 if pane["wall_axis"] == "x" else 2
+        s, _, _ = compiler.draw(unit, None)
+        own = [(m, q[0]) for _, m, q, _ in s.walk() if q.owner == pane["id"] and q[0][:, 1].max() < pane["sill"] + 1e-3]
+        half = unit["shell"]["wall_thickness"] / 2
+        wall = np.concatenate([p for m, p in own if m == "wall.paint"])
+        self.assertAlmostEqual(abs(wall[:, across] - pane["wall_coord"]).max(), half, 3)
+        high = unit["shell"]["baseboard"]["height"]
+        low = pane["center"] - pane["width"] / 2 - 1e-3
+        foot = [q[0] for _, m, q, _ in s.walk() if m == unit["shell"]["baseboard"]["finish"] and not q.owner
+                and abs(q[0][:, across] - pane["wall_coord"]).max() < 0.1 and q[0][:, 2 - across].min() > low
+                and q[0][:, 2 - across].max() < low + pane["width"] + 2e-3]
+        self.assertTrue(foot, "the skirting stops at the window")
+        foot = np.concatenate(foot)
+        self.assertAlmostEqual(foot[:, 1].max(), high, 2)
+        self.assertAlmostEqual(np.ptp(foot[:, 2 - across]), pane["width"], 2)
+
     def test_soffits_are_checked(self):
         for wrong, text in ((dict(min=[0, 0], max=[1, 1], height=2.3), "outside its room"),
                             (dict(min=[1, 1], max=[0, 0], height=2.3), "from min to max"),

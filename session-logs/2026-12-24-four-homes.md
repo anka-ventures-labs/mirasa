@@ -33,12 +33,23 @@ by and a city. The owner saw it at once. The engine could draw buildings, the sk
 Home 4's tower comes out at 35.6 m from three marks that agree within half a metre. Its left end was read off another photo, its right end and its
 height are guesses. That the distance is right cannot be proved without a map.
 
+## Then the open items
+
+| Fault | Cause | Now |
+|---|---|---|
+| L4, dark floor patches in homes 4 and 7 | The notch at outward corners, closed above | Gone in home 7, baked again. Home 4 still to be read |
+| L4 beside an air conditioner | A wedge of air behind its rounded back | A square back. Gone in home 7 |
+| Dark strips beside a window, and no skirting under it | The wall under every window was 19 cm thick in a wall of 12 | Flush and skirted. Not baked yet |
+| Bright band under the ceiling, desktop only | The sun's shadow was blurred so widely that it reached past the ceiling slab | Half the blur on the desktop. Measured on home 7's entrance, on a software driver and not on Metal |
+| Lamps always on by day | Nothing to say otherwise | `start.lamps: off`: they come on at night, and the exposure opens by day. Seen on a draft only |
+| Shapes | | `widths`, `upper_widths`, `open` and `drawers_2` in a kitchen, sofa `slim`, `bowl: vessel` and `lift` of a washstand, shower `open` and `head: hand` |
+
+ZR3-1615 has two windows with a sill, so its bedrooms change by 3.5 cm there. It has not been baked again.
+
 ## Not fixed
 
-- L4 at shallow wall steps, narrow strips of tile and beside an air conditioner. L5 behind louvres.
-- A pale band under the ceiling in the desktop pictures of homes 4 and 7. It may be this machine's renderer.
-- Shapes the kit lacks: a shower without glass or without a rain head, slim sofas in two colours, beds on feet, kitchens with modules of different
-  widths, round bowls on a counter, tied-back curtains, lamps that are off by day.
+- L5 behind louvres in home 5, 3.8 % against 3.
+- Tied-back curtains, beds on feet, star-shaped lamps.
 - Sun that a close tower should block. Which way a home faces is unknown.
 - All homes so far are flats of one developer, from small photos, without a plan to measure against.
 
