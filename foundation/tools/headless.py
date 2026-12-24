@@ -37,9 +37,9 @@ def plan(unit, out, media=None, poster=None, draft=False, template=TEMPLATE):
 
 
 def verdict(text):
-    """Gates by how they stand: passed, failed, and not judged here."""
-    found = dict(re.findall(r"^([BHSLGPWC]\d+) (pass|FAIL|not run)", text, re.M))
-    return {how: [g for g, h in found.items() if h == how] for how in ("pass", "FAIL", "not run")}
+    """Gates by how they stand: passed, failed, not judged here, and those that do not concern this home."""
+    found = dict(re.findall(r"^([BHSLGPWC]\d+) (pass|FAIL|not run|not applicable)", text, re.M))
+    return {how: [g for g, h in found.items() if h == how] for how in ("pass", "FAIL", "not run", "not applicable")}
 
 
 def main():
@@ -69,7 +69,8 @@ def main():
             return 1
     stands = verdict(said)
     print(f"HEADLESS {len(stands['pass'])} pass, {len(stands['FAIL'])} fail ({' '.join(stands['FAIL'])}), "
-          f"{len(stands['not run'])} not judged on this machine ({' '.join(stands['not run'])})")  # fmt: skip
+          f"{len(stands['not run'])} not judged on this machine ({' '.join(stands['not run'])}), "
+          f"{len(stands['not applicable'])} not applicable ({' '.join(stands['not applicable'])})")  # fmt: skip
     return 1 if stands["FAIL"] else 0
 
 

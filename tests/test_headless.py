@@ -36,8 +36,8 @@ class Headless(unittest.TestCase):
             self.assertLessEqual(set(listed.split(",")), steps)
 
     def test_what_was_not_judged_is_said(self):
-        found = headless.verdict("FAIL L4 a gap\nB1 pass\nL4 FAIL (1)\nW6 not run: live\nL7 not run: needs both")
-        self.assertEqual(found, {"pass": ["B1"], "FAIL": ["L4"], "not run": ["W6", "L7"]})
+        found = headless.verdict("FAIL L4 a gap\nB1 pass\nL4 FAIL (1)\nW6 not run: live\nL7 not run: needs both\nP1 not applicable: no photos")
+        self.assertEqual(found, {"pass": ["B1"], "FAIL": ["L4"], "not run": ["W6", "L7"], "not applicable": ["P1"]})
 
     def test_a_piece_can_be_looked_at(self):
         with tempfile.TemporaryDirectory() as folder:
