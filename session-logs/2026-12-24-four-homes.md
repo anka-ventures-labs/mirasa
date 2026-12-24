@@ -39,16 +39,17 @@ height are guesses. That the distance is right cannot be proved without a map.
 |---|---|---|
 | L4, dark floor patches in homes 4 and 7 | The notch at outward corners, closed above | Gone in homes 4 and 7, baked again. Home 4 now fails none of the gates that can be judged here |
 | L4 beside an air conditioner | A wedge of air behind its rounded back | A flat back with the outline of the case. A first try with square corners cleared home 7 and put a new mark into home 5 |
-| Dark strips beside a window, and no skirting under it | The wall under every window was 19 cm thick in a wall of 12 | Flush and skirted. Not baked yet |
+| Dark strips beside a window, and no skirting under it | The wall under every window was 19 cm thick in a wall of 12 | Flush and skirted. Both strips are gone in home 7, baked again. Its last two marks are a 5 mm slit in its own data |
 | Bright band under the ceiling, desktop only | The sun's shadow was blurred so widely that it reached past the ceiling slab | Half the blur on the desktop. Measured on home 7's entrance, on a software driver and not on Metal |
-| Lamps always on by day | Nothing to say otherwise | `start.lamps: off`: they come on at night, and the exposure opens by day. Seen on a draft only |
+| Lamps always on by day | Nothing to say otherwise | `start.lamps: off`: they come on at night, and the exposure opens by day. Baked for home 6: close to the photos in rooms with a window, **too dark and blotchy in its kitchen, which has none**. So it is off unless a home asks |
 | Shapes | | `widths`, `upper_widths`, `open` and `drawers_2` in a kitchen, sofa `slim`, `bowl: vessel` and `lift` of a washstand, shower `open` and `head: hand` |
 
 ZR3-1615 has two windows with a sill, so its bedrooms change by 3.5 cm there. It has not been baked again.
 
 ## Not fixed
 
-- L5 behind louvres in home 5, 3.8 % against 3.
+- L5 behind louvres in home 5, 3.4 % against 3.
+- Daylight alone in rooms without a window. The exposure is one for the whole home, and a camera adapts to each room.
 - Tied-back curtains, beds on feet, star-shaped lamps.
 - Sun that a close tower should block. Which way a home faces is unknown.
 - All homes so far are flats of one developer, from small photos, without a plan to measure against.
