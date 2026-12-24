@@ -34,6 +34,7 @@ Optional: `props`, `tour`.
 | `scale` | `method` (`area_fit`, `measured`, `sheet`, `assumed`), `dimensions` (`measured` or `estimated`), `area_m2`, `metres_per_pixel` |
 | `handedness` | One row for each handed feature of each fixture, hinge and sliding panel |
 | `assumptions` | Sentences. What was not seen |
+| `measured` | What `foundation/tools/camera.py` or your own fit read out of the photos since the plan was traced: `items` (ids of rooms, openings and fixtures), their `sources`, `doubt_m` in metres and a `note`. A new run of the trace then leaves their places and sizes alone |
 
 A handedness row names one `fixture` or one `opening`, the `feature`, the `side`, an optional `anchor` (landmark id),
 its `sources` and a `confidence` (`high`, `medium`, `assumed`). A source is a `photo`, a `video` with `t` in seconds, a
@@ -68,7 +69,8 @@ its `sources` and a `confidence` (`high`, `medium`, `assumed`). A source is a `p
 room, `wall.paint` when it is left out: set it wherever the walls are not white, because ceilings mostly are.
 `cornice` with `height`, `depth` and `finish` is a crown moulding round every painted indoor room, under its own ceiling
 height. A room with `"cornice": false` has none. `lamp_color` is the colour of every lamp as six hex digits, `fff0dc` (warm white) when
-left out. Photos of a home with neutral lamps want about `fff8f0`: set it before you match any finish. Ceiling heights mostly differ between rooms: see `soffits`.
+left out. Photos of a home with neutral lamps want about `fff8f0`: set it before you match any finish. `downlight` is `deep`, a small
+lamp behind a dark baffle, or `flush`, a white panel that glows from rim to rim, as most new flats have. Ceiling heights mostly differ between rooms: see `soffits`.
 
 ### rooms
 
@@ -107,7 +109,8 @@ Shared fields: `id`, `kind`, `style`, `wall_axis`, `wall_coord`, `center`, `widt
 `wall_axis: "x"` is a wall of constant x, so `wall_coord` is its x and `center` a z. `"z"` is the other way round.
 `to_room` is another room or `exterior`. `swing_dir: 1` opens a door toward larger x or z, `-1` toward smaller. The catalog lists each kind's own parameters: `hinge` and `swing_dir` for
 doors, `active` for the sliding panel, `sill` for windows. A window or slider can have a `curtain` with `style`,
-`params` and `finishes` of its own (`curtain`: the role of its cloth), an entrance a `landing`.
+`params` and `finishes` of its own (`curtain`: the role of its cloth), an entrance a `landing`. The style `zebra` is the roller blind of
+cloth and sheer stripes under a slim `cassette`: `drop` says how far it is down, `overlap` how far the stripes close, `panels` how many hang side by side.
 
 `hinge` and `active` are -1 for the low end of the wall and 1 for the high end. The evidence row says `low` or `high`.
 
@@ -203,7 +206,7 @@ draws its sheers only, and `"parted": 0.3` leaves that share of the opening free
 `look` holds the `exposure` (0.7 to 1.8) and the `warmth` (0.6 to 1.4) of the photos beside the ones the player starts from, both 1.
 Do not guess them: `python foundation/tools/look.py` measures both. `sun` says how daylight falls: `north_deg` is where north lies
 on the plan, clockwise from its top (-Z), and then the sun enters only the windows it really reaches. `"sky": "hazy"` keeps its patches
-faint, for photos without any hard sunlight.
+faint, and `"overcast"` draws none by day, for photos of a grey or rainy day.
 
 ```json tour
 {
@@ -276,9 +279,10 @@ photographed artwork itself. One role is one picture: put it in the `image` slot
 ```
 
 Straight-grained veneer without arches comes from the recipe `combed` (`base`, `strength`): most doors and wardrobes in new flats.
-In a class map a figured veneer is easily too bold. `picture` also knows the motif `houndstooth` for a checked cloth.
+In a class map a figured veneer is easily too bold.
+Walnut laminate floors with long pale and dark bands take `stripe` (0.2, bold at 0.3) on the recipe `plank`. `picture` also knows the motif `houndstooth` for a checked cloth.
 
-Stone and tile come from the recipe `stone`: `base`, `figure` (`band`, `vein`, `sweep` for white marble with long veins, `breccia` for broken brown or beige marble, `cloud` for plaster, `trowel` for concrete paper with hairlines), `tiles` across the map (0 for a slab),
+Stone and tile come from the recipe `stone`: `base`, `figure` (`band`, `vein`, `sweep` for white marble with long veins, `breccia` for broken brown or beige marble, `pietra` for the grey or brown bathroom tile with torn pale layers and hair cracks, `cloud` for plaster, `trowel` for concrete paper with hairlines), `tiles` across the map (0 for a slab),
 `strength` of the figure, `rows` of tiles above each other when they are not square, and `relief`. A class draws one such map for every colour, three pictures each. In a home with
 several honed tiles, name one pale map for all of them and let `base_rgb` tint it. Its mean is about the `base`, so divide
 the wanted colour by it in linear light. A role that names a map already in its final colour has a white `base_rgb`: the two

@@ -300,6 +300,7 @@ def unit_schema():
     )
     evidence = obj(
         ["plan", "handedness"],
+        measured=arr(obj(["items", "sources"], items=arr(ID, 1, 64), sources=arr(SOURCE, 1, 12), doubt_m=num(0, 1), note=NOTE), 1, 24),
         plan=obj(
             ["status"],
             status=dict(enum=["verified", "estimated"]),
@@ -364,6 +365,7 @@ def unit_schema():
                 wall_thickness=num(0.06, 0.4),
                 baseboard=obj(height=num(0, 0.3), finish=ROLE),
                 lamp_color=dict(type="string", pattern=r"^[0-9a-f]{6}$"),
+                downlight=dict(enum=["deep", "flush"]),
                 cornice=obj(["height"], height=num(0, 0.3), depth=num(0.02, 0.3), finish=ROLE),
             ),
             rooms=arr(room, 1, 64),
@@ -379,7 +381,7 @@ def unit_schema():
                 splat=dict(type="string", pattern=r"^[\w-]{1,64}$"),
                 start=obj(curtains=dict(enum=["open", "drawn"]), television=dict(enum=["on", "off"]), lamps=dict(enum=["on", "off"])),
                 look=obj(exposure=num(0.7, 1.8), warmth=num(0.6, 1.4)),
-                sun=obj(north_deg=num(-180, 180), sky=dict(enum=["clear", "hazy"])),
+                sun=obj(north_deg=num(-180, 180), sky=dict(enum=["clear", "hazy", "overcast"])),
             ),
         ),
     }

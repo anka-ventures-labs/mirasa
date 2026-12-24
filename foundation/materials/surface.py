@@ -104,8 +104,10 @@ def pack(folder, name, a, h, rough, ao=255, n=None):
 
 
 @recipe
-def plank(c, source, tone, gain, boards=8, drift=(0.86, 1.1)):
-    """Scanned timber figure pulled to a sampled tone, one drift per board."""
+def plank(c, source, tone, gain, boards=8, drift=(0.86, 1.1), stripe=0):
+    """Scanned timber figure pulled to a sampled tone, one drift per board.
+
+    ``stripe`` adds long pale and dark bands along each board, as walnut laminate shows them: 0.3 is bold."""
     a = c.scan(source + "_diff") * gain
     # Keep the scanned figure and pull its colour toward the sampled tone.
     grey = (a @ [0.3, 0.59, 0.11])[:, :, None]
@@ -113,6 +115,12 @@ def plank(c, source, tone, gain, boards=8, drift=(0.86, 1.1)):
         a - a.mean((0, 1))
     )
     width = N // boards
+    if stripe:
+        # Every board cuts its own piece out of a field that is long and narrow.
+        bands = c.source("stripe_stream", c.name + ".stripe")
+        field = c.noise(3 * boards, 2, bands) + 0.5 * c.noise(7 * boards, 3, bands) + 0.2 * c.noise(20 * boards, 5, bands)
+        field = np.tanh(0.9 * field)
+        a = a * (1 + stripe * (field - field.mean()))[:, :, None]
     for i in range(boards):
         a[i * width : (i + 1) * width] *= c.rand.uniform(*drift)
         a[i * width : i * width + 1] *= 0.65
@@ -363,7 +371,8 @@ def stone(c, base, figure="band", tiles=3, strength=1, relief=True, rows=0):
     """Honed stone. ``vein`` closes into marble figure, ``band`` drifts along a slab, ``cloud`` is concrete.
     ``trowel`` is mottled concrete with short dark drag marks, as printed papers show it. ``breccia``
     is broken stone: fragments of uneven tone in a net of pale veins. ``sweep`` is white marble with
-    long veins that cross the slab at a slant and fade, bold at a high ``strength``.
+    long veins that cross the slab at a slant and fade, bold at a high ``strength``. ``pietra`` is grey or
+    brown marble: soft level drifts with a pale upper edge, crossed by thin, broken, nearly white cracks.
 
     ``tiles`` stand side by side in one map. ``rows`` sets how many lie above each other, for tiles
     that are not square. ``strength`` pales the figure, for a stone that is nearly plain. A polished slab has no
@@ -389,6 +398,17 @@ def stone(c, base, figure="band", tiles=3, strength=1, relief=True, rows=0):
         nick = np.exp(-abs(drag) * 13) * np.clip(c.noise(24, 9, field) - 0.55, 0, 0.8)
         pit = np.clip(c.noise(70, source=field) + 0.5 * c.noise(16, source=field) - 2.4, 0, 1)
         marks = c.noise(4, source=field) * 3 + blot + grit - nick * 62 - pit * 45
+    elif figure == "pietra":
+        # Level layers, each with a pale torn upper edge, and hair cracks at a slant through them.
+        layer = c.noise(4, 2, field) + 0.5 * c.noise(12, 5, field) + 0.2 * c.noise(40, 14, field) + 0.1 * c.noise(110, 50, field)
+        within = (layer * 1.1) % 1
+        torn = np.exp(-within * 11) * np.clip(0.1 + 0.7 * c.noise(7, 4, field), 0, 1)
+        marks = (0.5 - within) * 9 + torn * 26 + c.noise(48, 24, field) * 2 + c.noise(180, source=field) * 2.5
+        slant = (np.arange(N)[None] + np.arange(N)[:, None]) % N
+        for cells in (4, 7):
+            hair = c.noise(cells, 2 * cells, field) + 0.18 * c.noise(4 * cells, 6 * cells, field)
+            hair = np.exp(-abs(hair) * 60) * np.clip(c.noise(3 * cells, source=field) * 0.9 - 0.25, 0, 1)
+            marks = marks + np.take_along_axis(hair, slant, 1) * 60
     elif figure == "cloud":
         # Trowelled concrete or a paper that shows it: soft patches, and no direction.
         marks = c.noise(3, source=field) * 7 + c.noise(9, source=field) * 5 + c.noise(40, source=field) * 3
@@ -495,7 +515,7 @@ def panorama(c, source, longitude=0.5):
     )
 
 
-CONTROL = ("recipe", "stream", "wear_stream", "field_stream")
+CONTROL = ("recipe", "stream", "wear_stream", "field_stream", "stripe_stream")
 
 
 def assets_of(spec):

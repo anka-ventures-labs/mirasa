@@ -213,6 +213,7 @@ def cupboard_wall(s, p):
         height=num(0.5, 0.2, 1.3),
         columns=whole(1, 1, 6),
         rows=whole(2, 1, 5),
+        open_rows=whole(0, 0, 4, "Rows from the top that are open bays without a front. A box with square corners only."),
         lift=num(0.05, 0, 0.3, "Recess under the box."),
         **ROUNDED,
     ),
@@ -231,6 +232,8 @@ def low_cabinet(s, p):
         s.box("joinery.dark", 0, h - 0.01, 0, w, 0.02, d, 0.002)
         flutes(s, "joinery.light", 0, (lift + h - 0.02) / 2, d / 2 - 0.0165, w - 0.004, h - lift - 0.022)
         return
+    if p["open_rows"]:
+        return open_cabinet(s, p)
     left, right = (corners(p, w, d) if p["rounded"] != "none" else (0, 0))[:2]
     if left or right:
         s.prism("joinery.dark", 0, (lift + h) / 2, -0.006, w, h - lift, d - 0.012, (left, right, 0, 0), 14)
@@ -242,6 +245,28 @@ def low_cabinet(s, p):
         for j in range(p["rows"]):
             s.box("joinery.light", (i + 0.5) * a - w / 2 + left + 0.018, lift + 0.018 + (j + 0.5) * b, d / 2 - 0.008,
                   a - 0.005, b - (0.018 if p["rows"] > 1 else 0.005), 0.016, 0.002)  # fmt: skip
+
+
+def open_cabinet(s, p):
+    """A box of boards: open bays above, closed rows below."""
+    w, d, h, lift, t = p["width"], p["depth"], p["height"], p["lift"], 0.018
+    rows, free = p["rows"], min(p["open_rows"], p["rows"])
+    a, b = (w - 2 * t) / p["columns"], (h - lift - 2 * t) / rows
+    bay = lift + t + (rows - free) * b  # upper face of what is closed
+    s.box("joinery.dark", 0, h - t / 2, 0, w, t, d, 0.002)
+    if free < rows:
+        s.box("joinery.dark", 0, (lift + bay) / 2, -0.006, w, bay - lift, d - 0.012, 0.002)
+    else:
+        s.box("joinery.dark", 0, lift + t / 2, 0, w, t, d, 0.002)
+    s.box("joinery.deep", 0, (bay + h - t) / 2, -d / 2 + 0.005, w - 2 * t, h - t - bay, 0.01)
+    for i in range(p["columns"] + 1):
+        x = (t - w) / 2 + i * (w - t) / p["columns"]
+        s.box("joinery.dark", x, (bay + h - t) / 2, 0, t, h - t - bay, d, 0.001)
+    for j in range(1, free):
+        s.box("joinery.dark", 0, bay + j * b, -0.004, w - 2 * t, t, d - 0.012, 0.001)
+    for i in range(p["columns"]):
+        for j in range(rows - free):
+            s.box("joinery.light", (i + 0.5) * a - w / 2 + t, lift + t + (j + 0.5) * b - 0.004, d / 2 - 0.008, a - 0.005, b - 0.014, 0.016, 0.002)
 
 
 @archetype(

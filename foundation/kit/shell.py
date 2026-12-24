@@ -177,13 +177,18 @@ def pelmet(s, p):
     "downlight",
     "Lighting",
     "shell",
-    params=dict(radius=num(0.066, 0.03, 0.15)),
+    params=dict(radius=num(0.066, 0.03, 0.15),
+                face=pick("deep", "deep", "flush", note="Deep: a small lamp behind a dark baffle. Flush: a panel that glows from rim to rim. A unit sets it for all under `shell`.")),
     slots=dict(trim="joinery.white", baffle="metal.black"),
 )
 def downlight(s, p):
     """Recessed spot: a realtime light, its bake pool and a visible fitting."""
     x, h, z, r = p["x"], p["y"], p["z"], p["radius"]
     s.spec["spots"].append([x, h - 0.056, z])
+    if p["face"] == "flush":
+        s.disc("joinery.white", x, h - 0.016, z, r, 0.017)
+        s.disc("light", x, h - 0.0185, z, r * 0.84, 0.017)
+        return
     for m, radius, dh in [
         ("joinery.white", r, 0.018),
         ("metal.black", r * 0.055 / 0.066, 0.022),
@@ -238,6 +243,37 @@ def ac_cassette(s, p):
     s.box("joinery.white", 0, -0.02, 0, 1.26, 0.03, 0.185)
     for i in range(6):
         s.box("metal.graphite", 0, -0.038, -0.065 + i * 0.026, 1.18, 0.007, 0.013)
+
+
+@archetype(
+    "ceiling_fitting",
+    "Lighting",
+    "fixture",
+    styles=dict(detector={}, sprinkler=dict(width=0.07), vent=dict(width=0.25)),
+    params=dict(width=num(0.11, 0.04, 0.6, "Diameter, or the side of a vent.")),
+    nominal=lambda p: (p["width"], p["width"], 0, 0),
+    slots=dict(body="joinery.white", dark="metal.graphite", metal="metal.chrome"),
+    ceiling=True,
+    collides=False,
+)
+def ceiling_fitting(s, p):
+    """What flats have on their ceilings beside lamps: a smoke detector, a sprinkler head, or the square grille of a bathroom's extractor."""
+    w = p["width"]
+    if p["style"] == "vent":
+        for e in (-1, 1):
+            s.box("joinery.white", e * (w / 2 - 0.0275), -0.006, 0, 0.055, 0.012, w, 0.003)
+            s.box("joinery.white", 0, -0.006, e * (w / 2 - 0.0275), w - 0.11, 0.012, 0.055, 0.003)
+        s.box("metal.graphite", 0, -0.001, 0, w - 0.11, 0.002, w - 0.11)
+        for i in range(5):
+            s.box("joinery.white", 0, -0.005, (w - 0.11) * ((i + 0.5) / 5 - 0.5), w - 0.11, 0.004, 0.006)
+    elif p["style"] == "sprinkler":
+        s.disc("metal.chrome", 0, -0.005, 0, w / 2, 0.005, 28)
+        s.rod("metal.chrome", [0, -0.034, 0], [0, -0.004, 0], w * 0.09, w * 0.16, 12)
+        s.disc("metal.chrome", 0, -0.038, 0, w * 0.21, 0.003, 16)
+    else:
+        s.disc("joinery.white", 0, -0.018, 0, w / 2, 0.018, 36)
+        s.disc("metal.graphite", 0, -0.026, 0, w * 0.36, 0.009, 28)
+        s.disc("joinery.white", 0, -0.036, 0, w * 0.39, 0.012, 28)
 
 
 @archetype(
@@ -433,7 +469,7 @@ def room_slab(s, r, h, hang):
         hang(r)
         return
     s.spec["probes"].append(dict(pos=[x, h / 2, z], size=[w, h - y + 0.08, length]))
-    fitting = get("downlight").fill()
+    fitting = get("downlight").fill(None, dict(face=r.get("downlight", "deep")))
     for at in lamps(r, r["downlights"]):
         downlight(s, dict(fitting, x=at[0], y=headroom(r, *at, h), z=at[1]))
     hang(r)

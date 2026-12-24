@@ -1,20 +1,20 @@
 {
  "schema": "mirasa.palette/1",
- "note": "Migrated from the reviewed v10 finishes. No role has been sampled from a photo region yet, so none claims a sample. The stream positions keep every map identical to v10.",
+ "note": "Colours compared with the listing's 12 photos on 2026-12-24: read against a white in the same light, then set beside pictures from the photos' own cameras. Roles marked migrated come from the reviewed v10 finishes.",
  "maps": {
   "oak": {
    "recipe": "plank",
    "source": "oak_wood_planks",
-   "tone": [116, 92, 73],
+   "tone": [106, 85, 66],
    "gain": [0.95, 0.99, 1.08],
    "stream": "pcg64:1bc1fc55d606f08bbb390768686f6574:1e37857ae6fddbfa4c0fbf31c802466f",
-   "wear_stream": "pcg64:4312faa537f3adf2e3ed6fb98320ee52:79631d71c948bcd95494b49cfe77736d"
+   "wear_stream": "pcg64:4312faa537f3adf2e3ed6fb98320ee52:79631d71c948bcd95494b49cfe77736d",
+   "stripe": 0.25
   },
   "wood": {
-   "recipe": "scan",
-   "source": "natural_walnut_veneer",
-   "gain": [0.61, 0.46, 0.38],
-   "stream": "pcg64:a74783271e00d73490b33b07354018ad:1e37857ae6fddbfa4c0fbf31c802466f"
+   "recipe": "combed",
+   "base": [66, 41, 30],
+   "strength": 0.6
   },
   "cloth": {
    "recipe": "scan",
@@ -40,15 +40,18 @@
   },
   "stone": {
    "recipe": "stone",
-   "base": [163, 146, 128],
-   "stream": "pcg64:a19d7853509ab96b12ccfacfcd19baf4:1e37857ae6fddbfa4c0fbf31c802466f",
-   "field_stream": "pcg64:a114a718d1437c0f4e5c879354bd7d8f:1e37857ae6fddbfa4c0fbf31c802466f"
+   "base": [152, 138, 125],
+   "figure": "pietra",
+   "tiles": 2,
+   "rows": 4
   },
   "slate": {
    "recipe": "stone",
-   "base": [160, 162, 164],
-   "stream": "pcg64:8bb5686e538381a63be53e79f6d50a75:1e37857ae6fddbfa4c0fbf31c802466f",
-   "field_stream": "pcg64:a114a718d1437c0f4e5c879354bd7d8f:1e37857ae6fddbfa4c0fbf31c802466f"
+   "base": [152, 149, 144],
+   "figure": "pietra",
+   "tiles": 2,
+   "rows": 4,
+   "strength": 0.4
   },
   "porcelain": {
    "recipe": "stone",
@@ -72,6 +75,33 @@
    "recipe": "panorama",
    "source": "illovo_beach_balcony",
    "longitude": 0.769
+  },
+  "wood_warm": {
+   "recipe": "combed",
+   "base": [62, 40, 33],
+   "strength": 1.4
+  },
+  "ensuite_floor": {
+   "recipe": "stone",
+   "base": [174, 169, 166],
+   "figure": "band",
+   "tiles": 2,
+   "strength": 0.6
+  },
+  "bath_floor": {
+   "recipe": "stone",
+   "base": [96, 103, 98],
+   "figure": "pietra",
+   "tiles": 2,
+   "strength": 0.6
+  },
+  "suede": {
+   "recipe": "stone",
+   "base": [166, 156, 148],
+   "figure": "cloud",
+   "tiles": 0,
+   "relief": false,
+   "strength": 0.8
   }
  },
  "roles": {
@@ -85,11 +115,16 @@
   },
   "joinery.light": {
    "class": "laminate",
-   "base_rgb": [226, 214, 196],
-   "roughness": 0.16,
+   "base_rgb": [237, 235, 223],
+   "roughness": 0.3,
    "metallic": 0,
-   "sample": null,
-   "confidence": "migrated"
+   "sample": {
+    "photo": "Tủ QA phòng ngủ 2.jpg",
+    "polygon": [[0.1146, 0.2578], [0.2188, 0.2656], [0.2344, 0.625], [0.1354, 0.6484]],
+    "neutral": [[0.7292, 0.1953], [0.9375, 0.1953], [0.9375, 0.3516], [0.7292, 0.3516]],
+    "reviewed": true
+   },
+   "confidence": "high"
   },
   "joinery.trim": {
    "class": "laminate",
@@ -101,19 +136,29 @@
   },
   "joinery.mid": {
    "class": "laminate",
-   "base_rgb": [143, 131, 119],
-   "roughness": 0.3,
+   "base_rgb": [150, 139, 131],
+   "roughness": 0.2,
    "metallic": 0,
-   "sample": null,
-   "confidence": "migrated"
+   "sample": {
+    "photo": "Khu bếp (view từ trong ra).jpg",
+    "polygon": [[0.582, 0.6771], [0.6172, 0.651], [0.625, 0.7708], [0.582, 0.8333]],
+    "neutral": [[0.5625, 0.0625], [0.625, 0.1042], [0.6406, 0.1875], [0.5781, 0.1354]],
+    "reviewed": true
+   },
+   "confidence": "high"
   },
   "accent.splash": {
    "class": "lacquer",
-   "base_rgb": [159, 183, 178],
+   "base_rgb": [146, 158, 157],
    "roughness": 0.155,
-   "metallic": 0.22,
-   "sample": null,
-   "confidence": "migrated"
+   "metallic": 0.12,
+   "sample": {
+    "photo": "Khu bếp (view từ trong ra).jpg",
+    "polygon": [[0.0234, 0.5], [0.2578, 0.5], [0.2578, 0.625], [0.0234, 0.625]],
+    "neutral": [[0.5625, 0.0625], [0.625, 0.1042], [0.6406, 0.1875], [0.5781, 0.1354]],
+    "reviewed": true
+   },
+   "confidence": "high"
   },
   "metal.black": {
    "class": "coated_metal",
@@ -189,11 +234,16 @@
   },
   "appliance.steel": {
    "class": "brushed_metal",
-   "base_rgb": [77, 85, 98],
-   "roughness": 0.38,
+   "base_rgb": [46, 52, 63],
+   "roughness": 0.42,
    "metallic": 0.2,
-   "sample": null,
-   "confidence": "migrated"
+   "sample": {
+    "photo": "Khu bếp.jpg",
+    "polygon": [[0.7708, 0.4688], [0.8958, 0.4688], [0.8958, 0.7031], [0.7708, 0.7031]],
+    "neutral": [[0.9531, 0.3906], [0.9948, 0.3906], [0.9948, 0.625], [0.9531, 0.625]],
+    "reviewed": true
+   },
+   "confidence": "high"
   },
   "mirror": {
    "class": "mirror",
@@ -203,23 +253,28 @@
   },
   "wall.paint": {
    "class": "emulsion",
-   "base_rgb": [238, 236, 230],
+   "base_rgb": [237, 233, 226],
    "map": "paint",
    "scale_m": 0.9,
    "roughness": 0.86,
    "metallic": 0,
    "sample": null,
-   "confidence": "migrated"
+   "confidence": "medium"
   },
   "floor.main": {
    "class": "plank",
    "base_rgb": [255, 255, 255],
    "map": "oak",
-   "scale_m": 1.09,
+   "scale_m": 1.4,
    "roughness": 0.4,
    "metallic": 0,
-   "sample": null,
-   "confidence": "migrated"
+   "sample": {
+    "photo": "Phòng khách.jpg",
+    "polygon": [[0.3125, 0.75], [0.5469, 0.75], [0.5469, 0.9375], [0.3125, 0.9375]],
+    "neutral": [[0.4375, 0.4375], [0.5781, 0.4375], [0.5781, 0.5208], [0.4375, 0.5208]],
+    "reviewed": true
+   },
+   "confidence": "high"
   },
   "timber.frame": {
    "class": "timber",
@@ -238,78 +293,103 @@
    "scale_m": 1.45,
    "roughness": 0.36,
    "metallic": 0,
-   "sample": null,
-   "confidence": "migrated"
+   "sample": {
+    "photo": "Tủ console.jpg",
+    "polygon": [[0.7292, 0.3359], [0.8333, 0.3359], [0.8333, 0.6406], [0.7292, 0.6406]],
+    "neutral": [[0.4167, 0.1953], [0.5625, 0.1953], [0.5625, 0.375], [0.4167, 0.375]],
+    "reviewed": true
+   },
+   "confidence": "high"
   },
   "joinery.deep": {
    "class": "veneer",
-   "base_rgb": [172, 154, 146],
+   "base_rgb": [238, 218, 204],
    "map": "wood",
    "scale_m": 1.2,
    "roughness": 0.34,
    "metallic": 0,
    "sample": null,
-   "confidence": "migrated"
+   "confidence": "medium"
   },
   "textile.seat": {
    "class": "canvas",
-   "base_rgb": [98, 106, 76],
+   "base_rgb": [100, 108, 86],
    "map": "canvas",
    "scale_m": 0.55,
    "roughness": 0.96,
    "metallic": 0,
    "sample": null,
-   "confidence": "migrated"
+   "confidence": "medium"
   },
   "textile.light": {
    "class": "fabric",
-   "base_rgb": [199, 199, 200],
+   "base_rgb": [196, 190, 184],
    "map": "cloth",
    "scale_m": 0.55,
    "roughness": 0.87,
    "metallic": 0,
    "sample": null,
-   "confidence": "migrated"
+   "confidence": "medium"
   },
   "textile.curtain": {
    "class": "fabric",
-   "base_rgb": [119, 122, 125],
+   "base_rgb": [102, 101, 101],
    "map": "cloth",
    "scale_m": 0.5,
    "roughness": 0.9,
    "metallic": 0,
-   "sample": null,
-   "confidence": "migrated"
+   "sample": {
+    "photo": "Phòng khách.jpg",
+    "polygon": [[0.3281, 0.1562], [0.3594, 0.1562], [0.3594, 0.3333], [0.3281, 0.3333]],
+    "neutral": [[0.4375, 0.4375], [0.5781, 0.4375], [0.5781, 0.5208], [0.4375, 0.5208]],
+    "reviewed": true
+   },
+   "confidence": "high"
   },
   "textile.throw": {
    "class": "fabric",
-   "base_rgb": [134, 112, 95],
+   "base_rgb": [110, 96, 87],
    "map": "cloth",
    "scale_m": 0.35,
    "roughness": 0.93,
    "metallic": 0,
-   "sample": null,
-   "confidence": "migrated"
+   "sample": {
+    "photo": "Ngủ Master.jpg",
+    "polygon": [[0.1771, 0.5742], [0.3438, 0.5742], [0.3438, 0.6016], [0.1771, 0.6016]],
+    "neutral": [[0.0625, 0.2344], [0.3125, 0.2344], [0.3125, 0.375], [0.0625, 0.375]],
+    "reviewed": true
+   },
+   "confidence": "high"
   },
   "textile.sheet": {
    "class": "quilt",
-   "base_rgb": [230, 229, 226],
+   "base_rgb": [240, 241, 243],
    "map": "quilt",
    "scale_m": 0.64,
    "roughness": 0.87,
    "metallic": 0,
-   "sample": null,
-   "confidence": "migrated"
+   "sample": {
+    "photo": "Ngủ 2.jpg",
+    "polygon": [[0.3125, 0.6016], [0.625, 0.6016], [0.625, 0.6875], [0.3125, 0.6875]],
+    "neutral": [[0.1042, 0.1562], [0.3125, 0.1562], [0.3125, 0.3125], [0.1042, 0.3125]],
+    "reviewed": true
+   },
+   "confidence": "high"
   },
   "textile.mattress": {
    "class": "quilt",
-   "base_rgb": [85, 82, 79],
+   "base_rgb": [84, 87, 93],
    "map": "quilt",
    "scale_m": 1.35,
    "roughness": 0.87,
    "metallic": 0,
-   "sample": null,
-   "confidence": "migrated"
+   "sample": {
+    "photo": "Đệm PN Master.jpg",
+    "polygon": [[0.3014, 0.5425], [0.6028, 0.5425], [0.6028, 0.6329], [0.3014, 0.6329]],
+    "neutral": [[0.5425, 0.113], [0.8439, 0.113], [0.8439, 0.2712], [0.5425, 0.2712]],
+    "reviewed": true
+   },
+   "confidence": "high"
   },
   "stone.counter": {
    "class": "polished_stone",
@@ -323,23 +403,33 @@
   },
   "tile.warm": {
    "class": "honed_tile",
-   "base_rgb": [222, 223, 228],
+   "base_rgb": [255, 255, 255],
    "map": "stone",
-   "scale_m": 1.8,
-   "roughness": 0.43,
+   "scale_m": 1.2,
+   "roughness": 0.4,
    "metallic": 0,
-   "sample": null,
-   "confidence": "migrated"
+   "sample": {
+    "photo": "Master WC_.jpg",
+    "polygon": [[0.5833, 0.1953], [0.7292, 0.1953], [0.7292, 0.4609], [0.5833, 0.4609]],
+    "neutral": [[0.3125, 0.0391], [0.5, 0.0391], [0.5, 0.0859], [0.3125, 0.0859]],
+    "reviewed": true
+   },
+   "confidence": "high"
   },
   "tile.cool": {
    "class": "honed_tile",
    "base_rgb": [255, 255, 255],
    "map": "slate",
-   "scale_m": 1.8,
+   "scale_m": 1.2,
    "roughness": 0.47,
    "metallic": 0,
-   "sample": null,
-   "confidence": "migrated"
+   "sample": {
+    "photo": "Tủ console.jpg",
+    "polygon": [[0.6375, 0.3438], [0.6646, 0.3438], [0.6646, 0.4688], [0.6375, 0.4688]],
+    "neutral": [[0.4167, 0.1953], [0.5625, 0.1953], [0.5625, 0.375], [0.4167, 0.375]],
+    "reviewed": true
+   },
+   "confidence": "medium"
   },
   "accent.kerb": {
    "class": "honed_tile",
@@ -353,13 +443,13 @@
   },
   "tile.floor": {
    "class": "honed_tile",
-   "base_rgb": [255, 255, 255],
+   "base_rgb": [204, 201, 199],
    "map": "porcelain",
    "scale_m": 1.8,
    "roughness": 0.51,
    "metallic": 0,
    "sample": null,
-   "confidence": "migrated"
+   "confidence": "medium"
   },
   "glass": {
    "class": "glass",
@@ -397,6 +487,192 @@
    "roughness": 0.19,
    "metallic": 0.18,
    "emission": 0.8
+  },
+  "accent.cabinet": {
+   "class": "laminate",
+   "base_rgb": [226, 217, 209],
+   "roughness": 0.09,
+   "metallic": 0,
+   "sample": {
+    "photo": "Khu bếp (view từ trong ra).jpg",
+    "polygon": [[0.0703, 0.0625], [0.1641, 0.0625], [0.1641, 0.3125], [0.0703, 0.3125]],
+    "neutral": [[0.5625, 0.0625], [0.625, 0.1042], [0.6406, 0.1875], [0.5781, 0.1354]],
+    "reviewed": true
+   },
+   "confidence": "high"
+  },
+  "accent.ceiling": {
+   "class": "emulsion",
+   "base_rgb": [240, 240, 238],
+   "map": "paint",
+   "scale_m": 0.9,
+   "roughness": 0.86,
+   "sample": null,
+   "confidence": "medium"
+  },
+  "accent.glaze_blue": {
+   "class": "ceramic",
+   "base_rgb": [38, 58, 92],
+   "roughness": 0.15,
+   "sample": null,
+   "confidence": "medium"
+  },
+  "accent.glaze_brown": {
+   "class": "ceramic",
+   "base_rgb": [126, 100, 74],
+   "roughness": 0.2,
+   "sample": null,
+   "confidence": "medium"
+  },
+  "accent.coffee": {
+   "class": "veneer",
+   "base_rgb": [255, 255, 255],
+   "map": "wood_warm",
+   "scale_m": 1.0,
+   "roughness": 0.45,
+   "sample": {
+    "photo": "Phòng khách.jpg",
+    "polygon": [[0.2656, 0.5833], [0.3438, 0.5833], [0.3438, 0.6146], [0.2656, 0.6146]],
+    "neutral": [[0.4375, 0.4375], [0.5781, 0.4375], [0.5781, 0.5208], [0.4375, 0.5208]],
+    "reviewed": true
+   },
+   "confidence": "medium"
+  },
+  "accent.skirting": {
+   "class": "laminate",
+   "base_rgb": [100, 79, 66],
+   "roughness": 0.4,
+   "sample": {
+    "photo": "Tủ console.jpg",
+    "polygon": [[0.0, 0.7875], [0.0938, 0.7875], [0.0938, 0.8047], [0.0, 0.8047]],
+    "neutral": [[0.4167, 0.1953], [0.5625, 0.1953], [0.5625, 0.375], [0.4167, 0.375]],
+    "reviewed": true
+   },
+   "confidence": "high"
+  },
+  "accent.ensuite_floor": {
+   "class": "honed_tile",
+   "base_rgb": [255, 255, 255],
+   "map": "ensuite_floor",
+   "scale_m": 1.2,
+   "roughness": 0.45,
+   "sample": {
+    "photo": "Master WC_.jpg",
+    "polygon": [[0.3125, 0.7812], [0.6771, 0.7812], [0.6771, 0.9375], [0.3125, 0.9375]],
+    "neutral": [[0.3125, 0.0391], [0.5, 0.0391], [0.5, 0.0859], [0.3125, 0.0859]],
+    "reviewed": true
+   },
+   "confidence": "high"
+  },
+  "accent.bath_floor": {
+   "class": "honed_tile",
+   "base_rgb": [255, 255, 255],
+   "map": "bath_floor",
+   "scale_m": 1.2,
+   "roughness": 0.35,
+   "sample": {
+    "photo": "Tủ console.jpg",
+    "polygon": [[0.6302, 0.6797], [0.6667, 0.6953], [0.7292, 0.75], [0.6302, 0.7578]],
+    "neutral": [[0.4167, 0.1953], [0.5625, 0.1953], [0.5625, 0.375], [0.4167, 0.375]],
+    "reviewed": true
+   },
+   "confidence": "medium"
+  },
+  "accent.threshold": {
+   "class": "ceramic",
+   "base_rgb": [34, 34, 36],
+   "roughness": 0.15,
+   "sample": null,
+   "confidence": "medium"
+  },
+  "textile.suede": {
+   "class": "fabric",
+   "base_rgb": [255, 255, 255],
+   "map": "suede",
+   "scale_m": 0.24,
+   "roughness": 0.85,
+   "sample": {
+    "photo": "Đệm PN2.jpg",
+    "polygon": [[0.0797, 0.3906], [0.2941, 0.3906], [0.2941, 0.5055], [0.0797, 0.5055]],
+    "neutral": [[0.0613, 0.1379], [0.3064, 0.1379], [0.3064, 0.2757], [0.0613, 0.2757]],
+    "reviewed": true
+   },
+   "confidence": "high"
+  },
+  "textile.mattress_slate": {
+   "class": "quilt",
+   "base_rgb": [66, 69, 77],
+   "map": "quilt",
+   "scale_m": 1.35,
+   "roughness": 0.87,
+   "sample": {
+    "photo": "Đệm PN2.jpg",
+    "polygon": [[0.3064, 0.5744], [0.674, 0.5744], [0.674, 0.6434], [0.3064, 0.6434]],
+    "neutral": [[0.0613, 0.1379], [0.3064, 0.1379], [0.3064, 0.2757], [0.0613, 0.2757]],
+    "reviewed": true
+   },
+   "confidence": "high"
+  },
+  "textile.blind": {
+   "class": "fabric",
+   "base_rgb": [128, 119, 105],
+   "map": "cloth",
+   "scale_m": 0.4,
+   "roughness": 0.8,
+   "sample": {
+    "photo": "Đệm PN2.jpg",
+    "polygon": [[0.4779, 0.1471], [0.7353, 0.1149], [0.7353, 0.1333], [0.4779, 0.1654]],
+    "neutral": [[0.0613, 0.1379], [0.3064, 0.1379], [0.3064, 0.2757], [0.0613, 0.2757]],
+    "reviewed": true
+   },
+   "confidence": "high"
+  },
+  "textile.navy": {
+   "class": "fabric",
+   "base_rgb": [36, 44, 72],
+   "map": "cloth",
+   "scale_m": 0.5,
+   "roughness": 0.9,
+   "sample": null,
+   "confidence": "medium"
+  },
+  "accent.cassette": {
+   "class": "laminate",
+   "base_rgb": [151, 139, 124],
+   "roughness": 0.4,
+   "sample": {
+    "photo": "Đệm PN2.jpg",
+    "polygon": [[0.4657, 0.0919], [0.7353, 0.0551], [0.7353, 0.0643], [0.4657, 0.0988]],
+    "neutral": [[0.0613, 0.1379], [0.3064, 0.1379], [0.3064, 0.2757], [0.0613, 0.2757]],
+    "reviewed": true
+   },
+   "confidence": "high"
+  },
+  "accent.vase": {
+   "class": "ceramic",
+   "base_rgb": [60, 47, 45],
+   "roughness": 0.3,
+   "sample": {
+    "photo": "Tủ console.jpg",
+    "polygon": [[0.3073, 0.5156], [0.3385, 0.5156], [0.3385, 0.5781], [0.3073, 0.5781]],
+    "neutral": [[0.4167, 0.1953], [0.5625, 0.1953], [0.5625, 0.375], [0.4167, 0.375]],
+    "reviewed": true
+   },
+   "confidence": "high"
+  },
+  "accent.bronze": {
+   "class": "brushed_metal",
+   "base_rgb": [104, 84, 70],
+   "roughness": 0.4,
+   "metallic": 0.6,
+   "sample": null,
+   "confidence": "medium"
+  },
+  "accent.canister": {
+   "class": "lacquer",
+   "base_rgb": [150, 186, 200],
+   "sample": null,
+   "confidence": "medium"
   }
  }
 }

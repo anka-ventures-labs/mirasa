@@ -153,6 +153,18 @@
         "confidence": "high"
       },
       {
+        "fixture": "common_wc_toilet",
+        "feature": "spray",
+        "side": "left",
+        "sources": [
+          {"video": "Video ZR3-1615.mp4", "t": [171, 174]},
+          {"video": "Video ZR3-1615.mp4", "t": [166, 170]},
+          {"note": "It hangs between the cistern and the shower pane."}
+        ],
+        "confidence": "medium",
+        "anchor": "common_wc_shower"
+      },
+      {
         "fixture": "common_wc_shower",
         "feature": "drain",
         "side": "right",
@@ -197,7 +209,7 @@
         "side": "low",
         "sources": [
           {"video": "Video ZR3-1615.mp4", "t": [45, 49]},
-          {"note": "The real sash is hung at the top of this half. The model slides it."}
+          {"note": "The sash is hung at the top of this column, over a fixed pane."}
         ],
         "confidence": "medium"
       },
@@ -207,8 +219,9 @@
         "side": "high",
         "sources": [
           {"photo": "Ngủ 2.jpg"},
+          {"photo": "Đệm PN2.jpg"},
           {"video": "Video ZR3-1615.mp4", "t": [145, 149]},
-          {"note": "The real sash is hung at the top of this half. The model slides it."}
+          {"note": "The sash is hung at the top of this column, over a fixed pane."}
         ],
         "confidence": "high"
       },
@@ -278,16 +291,85 @@
       }
     ],
     "assumptions": [
-      "Individual dimensions follow from fitting the plan to 74.6 m². Wall thickness is approximated.",
-      "The ceiling height, the heights of fixtures and all hidden hardware are estimates.",
+      "Rooms and walls follow from fitting the plan to 74.6 m². Wall thickness is approximated.",
+      "Ceilings, counter, fridge, beds and doors were measured in the photos within about 3 cm. The shared bathroom has no lowered ceiling: a photo through its door shows the wall up to 2.8 m. Its washstand is taken to be the one of the ensuite.",
+      "Lamps outside the photos continue the grid of those in them. The front pair of the living room, one lamp in each bedroom and the one at the wardrobe are such.",
+      "The depth of both bedside tables and all hidden hardware are estimates.",
+      "The main bedroom shows no air conditioner in any picture. The one drawn on its ceiling before was wrong, and none is drawn.",
+      "Both zebra blinds are drawn raised, as in the walkthrough. Two photos show them down.",
       "Vases, bottles and other small decoration are illustrative.",
       "The view corridor and the exterior are estimated from photos."
+    ],
+    "measured": [
+      {
+        "items": [
+          "balcony_slider",
+          "living_sofa",
+          "living_coffee_table",
+          "living_tv",
+          "living_dining_set"
+        ],
+        "sources": [{"photo": "Phòng khách.jpg"}],
+        "doubt_m": 0.1,
+        "note": "Depth into the room is less sure than width."
+      },
+      {
+        "items": ["kitchen_run", "kitchen_fridge"],
+        "sources": [{"photo": "Khu bếp.jpg"}, {"photo": "Khu bếp (view từ trong ra).jpg"}],
+        "doubt_m": 0.05
+      },
+      {
+        "items": ["foyer_console"],
+        "sources": [{"photo": "Tủ console.jpg"}, {"photo": "Khu bếp (view từ trong ra).jpg"}],
+        "doubt_m": 0.05
+      },
+      {
+        "items": ["master_bed_bed", "master_bed_wardrobe", "master_bed_vanity", "master_bed_nightstand"],
+        "sources": [{"photo": "Ngủ Master.jpg"}, {"photo": "Đệm PN Master.jpg"}],
+        "doubt_m": 0.06
+      },
+      {
+        "items": ["bed2_bed", "bed2_wardrobe", "bed2_vanity", "bed2_nightstand"],
+        "sources": [{"photo": "Ngủ 2.jpg"}, {"photo": "Tủ QA phòng ngủ 2.jpg"}, {"photo": "Đệm PN2.jpg"}],
+        "doubt_m": 0.06
+      },
+      {
+        "items": ["master_wc_basin_mirror", "master_wc_toilet", "master_wc_vent"],
+        "sources": [{"photo": "Master WC_.jpg"}],
+        "doubt_m": 0.04
+      },
+      {
+        "items": ["living_ac"],
+        "sources": [{"video": "Video ZR3-1615.mp4", "t": [134, 137]}],
+        "doubt_m": 0.15,
+        "note": "Over the door of the second bedroom, never photographed. Its height is estimated."
+      },
+      {
+        "items": [
+          "master_bed_detector",
+          "master_bed_sprinkler",
+          "bed2_sprinkler",
+          "kitchen_sprinkler",
+          "kitchen_sprinkler_entry",
+          "foyer_detector"
+        ],
+        "sources": [
+          {"photo": "Ngủ Master.jpg"},
+          {"photo": "Tủ QA phòng ngủ 2.jpg"},
+          {"photo": "Khu bếp.jpg"},
+          {"photo": "Khu bếp (view từ trong ra).jpg"}
+        ],
+        "doubt_m": 0.1
+      }
     ]
   },
   "shell": {
-    "ceiling_height": 2.78,
+    "ceiling_height": 2.73,
     "wall_thickness": 0.12,
-    "baseboard": {"height": 0.084, "finish": "joinery.dark"}
+    "baseboard": {"height": 0.084, "finish": "accent.skirting"},
+    "lamp_color": "fff8f0",
+    "downlight": "flush",
+    "ceiling_finish": "accent.ceiling"
   },
   "rooms": [
     {
@@ -311,7 +393,17 @@
       "indoors": true,
       "label_pos": [-0.10367, -1.01369],
       "finishes": {"floor": "floor.main", "walls": "wall.paint", "wall_tile": null},
-      "audio": {"floor": "wood"}
+      "audio": {"floor": "wood"},
+      "lighting": {
+        "downlights": [
+          [-1.04, -3.16],
+          [0.76, -3.16],
+          [-1.04, -1.6],
+          [0.76, -1.6],
+          [-1.04, -0.04],
+          [0.76, -0.04]
+        ]
+      }
     },
     {
       "id": "common_wc",
@@ -322,8 +414,9 @@
       "floor_y": -0.015,
       "indoors": true,
       "label_pos": [-3.27147, 1.52054],
-      "finishes": {"floor": "tile.cool", "walls": "wall.paint", "wall_tile": "tile.cool"},
-      "audio": {"floor": "tile"}
+      "finishes": {"floor": "accent.bath_floor", "walls": "wall.paint", "wall_tile": "tile.cool"},
+      "audio": {"floor": "tile"},
+      "lighting": {"downlights": [[-3.95, 0.7], [-3.6, 2.3]]}
     },
     {
       "id": "foyer",
@@ -347,7 +440,9 @@
       "indoors": true,
       "label_pos": [0.86394, 1.92371],
       "finishes": {"floor": "floor.main", "walls": "wall.paint", "wall_tile": null},
-      "audio": {"floor": "wood"}
+      "audio": {"floor": "wood"},
+      "soffits": [{"min": [-0.31, 3.04], "max": [3.68616, 3.45577], "height": 2.3}],
+      "lighting": {"downlights": [[2.8, 2.06], [1.59, 2.08], [0.48, 2.1], [-1.42, 2.12]]}
     },
     {
       "id": "loggia",
@@ -373,7 +468,8 @@
       "indoors": true,
       "label_pos": [2.28081, -2.64943],
       "finishes": {"floor": "floor.main", "walls": "wall.paint", "wall_tile": null},
-      "audio": {"floor": "wood"}
+      "audio": {"floor": "wood"},
+      "lighting": {"downlights": [[2.31, -3.93], [4.1, -3.93], [2.31, -2.12], [4.04, -2.2], [2.3, -0.25]]}
     },
     {
       "id": "master_wc",
@@ -387,8 +483,14 @@
       "floor_y": -0.015,
       "indoors": true,
       "label_pos": [3.74375, 0.21887],
-      "finishes": {"floor": "tile.floor", "walls": "wall.paint", "wall_tile": "tile.warm"},
-      "audio": {"floor": "tile"}
+      "finishes": {"floor": "accent.ensuite_floor", "walls": "wall.paint", "wall_tile": "tile.warm"},
+      "audio": {"floor": "tile"},
+      "lighting": {"downlights": [[4.07, -0.19], [2.4, 0.87]]},
+      "soffits": [
+        {"min": [3.1102, -0.80635], "max": [5.06847, 0.51837], "height": 2.34},
+        {"min": [3.1102, 0.51837], "max": [4.6077, 1.38231], "height": 2.34},
+        {"min": [1.4975, 0.34558], "max": [3.1102, 1.38231], "height": 2.34}
+      ]
     },
     {
       "id": "bed2",
@@ -400,7 +502,8 @@
       "indoors": true,
       "label_pos": [-2.16562, -1.31319],
       "finishes": {"floor": "floor.main", "walls": "wall.paint", "wall_tile": null},
-      "audio": {"floor": "wood"}
+      "audio": {"floor": "wood"},
+      "lighting": {"downlights": [[-3.84, -4.05], [-2.07, -4.05], [-3.81, -1.15], [-2.07, -1.15]]}
     }
   ],
   "openings": [
@@ -415,19 +518,21 @@
       "to_room": "exterior",
       "top_gap": 0.12,
       "foot_gap": 0.09,
-      "baluster_pitch": 0.105
+      "baluster_pitch": 0.105,
+      "height": 1.34
     },
     {
       "id": "balcony_slider",
       "kind": "slider",
       "wall_axis": "z",
       "wall_coord": -3.51337,
-      "center": -0.028799999999999937,
-      "width": 2.66094,
+      "center": 0.03,
+      "width": 2.05,
       "from_room": "living",
       "to_room": "balcony",
       "active": 1,
-      "curtain": {"style": "pleat_sheer"}
+      "curtain": {"style": "pleat_sheer", "params": {"beyond": 0.42, "tied": true}},
+      "height": 2.335
     },
     {
       "id": "master_window",
@@ -438,7 +543,17 @@
       "width": 2.1886499999999995,
       "from_room": "master_bed",
       "to_room": "exterior",
-      "active": -1
+      "active": -1,
+      "style": "sash_over_fixed",
+      "height": 2.31,
+      "sill": 0.63,
+      "split": 0.38,
+      "transom": 0.45,
+      "curtain": {
+        "style": "zebra",
+        "params": {"drop": 0.02, "panels": 2, "overlap": 0.13},
+        "finishes": {"curtain": "textile.blind", "cassette": "accent.cassette"}
+      }
     },
     {
       "id": "bed2_window",
@@ -449,7 +564,17 @@
       "width": 2.1195400000000006,
       "from_room": "bed2",
       "to_room": "exterior",
-      "active": 1
+      "active": 1,
+      "style": "sash_over_fixed",
+      "height": 2.31,
+      "sill": 0.63,
+      "split": 0.38,
+      "transom": 0.45,
+      "curtain": {
+        "style": "zebra",
+        "params": {"drop": 0.02, "panels": 2, "overlap": 0.13},
+        "finishes": {"curtain": "textile.blind", "cassette": "accent.cassette"}
+      }
     },
     {
       "id": "loggia_louvers",
@@ -475,7 +600,8 @@
       "style": "entry_smart",
       "hinge": -1,
       "swing_dir": -1,
-      "landing": {}
+      "landing": {},
+      "lines": false
     },
     {
       "id": "foyer_common_wc",
@@ -488,7 +614,11 @@
       "to_room": "common_wc",
       "style": "flush",
       "hinge": -1,
-      "swing_dir": -1
+      "swing_dir": -1,
+      "height": 2.175,
+      "lines": false,
+      "threshold": 0.012,
+      "finishes": {"threshold": "accent.threshold"}
     },
     {
       "id": "foyer_living",
@@ -531,7 +661,8 @@
       "to_room": "loggia",
       "style": "glazed",
       "hinge": -1,
-      "swing_dir": 1
+      "swing_dir": 1,
+      "height": 2.175
     },
     {
       "id": "living_master",
@@ -544,7 +675,9 @@
       "to_room": "master_bed",
       "style": "flush",
       "hinge": 1,
-      "swing_dir": 1
+      "swing_dir": 1,
+      "height": 2.175,
+      "lines": false
     },
     {
       "id": "master_to_wc",
@@ -557,7 +690,11 @@
       "to_room": "master_wc",
       "style": "flush",
       "hinge": -1,
-      "swing_dir": 1
+      "swing_dir": 1,
+      "height": 2.175,
+      "lines": false,
+      "threshold": 0.012,
+      "finishes": {"threshold": "accent.threshold"}
     },
     {
       "id": "living_bed2",
@@ -570,7 +707,9 @@
       "to_room": "bed2",
       "style": "flush",
       "hinge": 1,
-      "swing_dir": -1
+      "swing_dir": -1,
+      "height": 2.175,
+      "lines": false
     }
   ],
   "fixtures": [
@@ -580,8 +719,8 @@
       "style": "daybed_timber",
       "room": "living",
       "label": "Sofa",
-      "pos": [-1.08281, -2.11378],
-      "size": [0.80635, 2.06194],
+      "pos": [-1.07, -2.09],
+      "size": [0.85, 1.93],
       "yaw_deg": 90,
       "mirror_x": false,
       "loose": true,
@@ -593,10 +732,12 @@
       "style": "box_hairpin",
       "room": "living",
       "label": "Tea",
-      "pos": [-0.22463, -2.08498],
-      "size": [0.5414, 1.12889],
+      "pos": [0.036, -1.976],
+      "size": [0.583, 1.06],
       "yaw_deg": 90,
-      "loose": true
+      "loose": true,
+      "params": {"through": true},
+      "finishes": {"top": "accent.coffee"}
     },
     {
       "id": "living_tv",
@@ -604,9 +745,10 @@
       "style": "wall",
       "room": "living",
       "label": "TV",
-      "pos": [1.38807, -2.09074],
-      "size": [0.10367, 1.43991],
-      "yaw_deg": -90
+      "pos": [1.388, -2.162],
+      "size": [0.10367, 1.46],
+      "yaw_deg": -90,
+      "params": {"centre": 1.493}
     },
     {
       "id": "living_dining_set",
@@ -614,10 +756,11 @@
       "style": "rect_4",
       "room": "living",
       "label": "Dining",
-      "pos": [0.81787, 0.77755],
-      "size": [1.198, 0.97914],
+      "pos": [0.8, 0.829],
+      "size": [1.18, 1.0976],
       "yaw_deg": 0,
-      "loose": true
+      "loose": true,
+      "params": {"height": 0.732, "thickness": 0.022, "tuck": 0.21}
     },
     {
       "id": "foyer_console",
@@ -625,38 +768,60 @@
       "style": "moulded_doors",
       "room": "foyer",
       "label": "Console",
-      "pos": [-2.50544, 1.89492],
-      "size": [0.40317, 1.02521],
+      "pos": [-2.5246, 1.875],
+      "size": [0.36, 0.933],
       "yaw_deg": 90,
-      "loose": true
+      "loose": true,
+      "params": {"frames": 2, "legs": "sabre"},
+      "finishes": {"pulls": "accent.bronze"}
     },
     {
       "id": "kitchen_fridge",
       "type": "fridge",
       "style": "side_by_side",
-      "params": {"control_side": "right"},
+      "params": {"control_side": "right", "height": 1.782, "cabinet_depth": 0.42, "fascia": 0.045},
       "room": "kitchen",
       "label": "Fridge",
-      "pos": [-0.2995, 3.04108],
-      "size": [0.82939, 0.73723],
+      "pos": [0.175, 3.0758],
+      "size": [0.93, 0.64],
       "yaw_deg": 180,
       "mirror_x": false,
-      "anchors": [{"feature": "controls", "side": "right"}]
+      "anchors": [{"feature": "controls", "side": "right"}],
+      "finishes": {"cabinet": "accent.cabinet"}
     },
     {
       "id": "kitchen_run",
       "type": "kitchen_run",
-      "params": {"modules": ["door", "oven", "door", "door", "door", "door"]},
+      "params": {
+        "modules": ["door", "microwave", "door", "door", "door", "door"],
+        "widths": [0.52, 0.68, 0.38, 0.46, 0.463, 0.465],
+        "upper_widths": [0.524, 0.3225, 0.3225, 0.417, 0.914, 0.481],
+        "hob_at": 1.48,
+        "hob_width": 0.63,
+        "sink_at": 4.02,
+        "sink_width": 0.7,
+        "lift": -0.048,
+        "splash": 0.625,
+        "splash_end": "left",
+        "upper_bottom": 1.429,
+        "flaps": [5],
+        "upper_split": 1.82,
+        "fascia": 0.045,
+        "hood_width": 0.645,
+        "under_light": false,
+        "upper_depth": 0.392
+      },
       "room": "kitchen",
       "label": "Sink -> Hob",
-      "pos": [1.86612, 3.08716],
-      "size": [3.38666, 0.64508],
+      "pos": [2.13175, 3.0933],
+      "size": [2.9885, 0.605],
       "yaw_deg": 180,
       "mirror_x": false,
       "anchors": [
         {"feature": "sink", "near": "kitchen_fridge"},
         {"feature": "hob", "near": "kitchen_loggia"}
-      ]
+      ],
+      "finishes": {"uppers": "accent.cabinet"}
     },
     {
       "id": "loggia_washer",
@@ -672,23 +837,24 @@
       "id": "master_bed_bed",
       "type": "bed",
       "style": "platform_dimple",
-      "params": {"drawers": 1},
+      "params": {"drawers": 2, "headboard_top": 1.18},
       "room": "master_bed",
       "label": "Master Bed",
-      "pos": [3.98566, -2.96045],
-      "size": [2.05043, 1.82004],
-      "yaw_deg": -90
+      "pos": [3.929, -3.174],
+      "size": [2.159, 1.867],
+      "yaw_deg": -90,
+      "finishes": {"headboard": "textile.suede"}
     },
     {
       "id": "master_bed_wardrobe",
       "type": "wardrobe",
       "style": "sliding",
-      "params": {"doors": 2, "uppers": 4, "shelf_top": "cupboard"},
+      "params": {"doors": 2, "uppers": 4, "shelf_top": "cupboard", "shelves": [0.9, 1.36, 1.81]},
       "finishes": {"pull": "metal.steel"},
       "room": "master_bed",
       "label": "Wardrobe",
-      "pos": [4.0375, -1.15192],
-      "size": [1.78548, 0.57596],
+      "pos": [4.044, -1.1335],
+      "size": [1.929, 0.535],
       "yaw_deg": 180,
       "mirror_x": false,
       "anchors": [{"feature": "shelf", "near": "living_master"}]
@@ -697,12 +863,12 @@
       "id": "master_bed_vanity",
       "type": "vanity",
       "style": "desk_round_led",
-      "params": {"pedestal_side": "right"},
+      "params": {"pedestal_side": "right", "lift": -0.085, "mirror": 0.42},
       "finishes": {"ring": "metal.chrome"},
       "room": "master_bed",
       "label": "Desk",
-      "pos": [4.71713, -1.69909],
-      "size": [0.58748, 0.49533],
+      "pos": [4.729, -1.8008],
+      "size": [0.558, 0.7986],
       "yaw_deg": -90,
       "mirror_x": false,
       "anchors": [{"feature": "pedestal", "side": "right"}]
@@ -713,21 +879,22 @@
       "style": "slab",
       "room": "master_wc",
       "label": "Sink",
-      "pos": [4.76897, -0.13823],
-      "size": [0.48381, 1.22104],
+      "pos": [4.778, -0.139],
+      "size": [0.44, 1.194],
       "yaw_deg": -90,
       "mirror_x": false,
-      "anchors": []
+      "anchors": [],
+      "params": {"lift": -0.1, "overhang": 0.09, "mirror_bottom": 0.937, "mirror_height": 0.97}
     },
     {
       "id": "master_wc_toilet",
       "type": "toilet",
-      "style": "close_coupled",
+      "style": "skirted",
       "params": {"controls": "left"},
       "room": "master_wc",
       "label": "WC",
-      "pos": [4.21604, 0.93882],
-      "size": [0.66812, 0.47229],
+      "pos": [4.174, 0.84],
+      "size": [0.728, 0.46],
       "yaw_deg": -90,
       "mirror_x": false,
       "anchors": [{"feature": "controls", "side": "left"}]
@@ -736,7 +903,13 @@
       "id": "master_wc_shower",
       "type": "shower",
       "style": "recessed",
-      "params": {"drain_side": "left", "handset_side": "right", "door_side": "left"},
+      "params": {
+        "drain_side": "left",
+        "handset_side": "right",
+        "door_side": "left",
+        "riser_offset": -0.15,
+        "towel_bar": true
+      },
       "room": "master_wc",
       "label": "Shower",
       "pos": [2.33841, 0.8697],
@@ -753,12 +926,13 @@
       "id": "bed2_bed",
       "type": "bed",
       "style": "upholstered_channel",
-      "params": {"drawers": 1},
+      "params": {"drawers": 2, "headboard_top": 1.162, "channels": 9},
       "room": "bed2",
       "label": "Bed 2",
-      "pos": [-3.43273, -3.01228],
-      "size": [2.00435, 1.76244],
-      "yaw_deg": 90
+      "pos": [-3.367, -3.127],
+      "size": [2.131, 1.699],
+      "yaw_deg": 90,
+      "finishes": {"headboard": "textile.suede", "mattress": "textile.mattress_slate"}
     },
     {
       "id": "bed2_wardrobe",
@@ -766,22 +940,23 @@
       "style": "hinged",
       "room": "bed2",
       "label": "Wardrobe",
-      "pos": [-3.54793, -0.18431],
-      "size": [1.72789, 0.599],
+      "pos": [-3.4825, -0.1867],
+      "size": [1.9, 0.599],
       "yaw_deg": 180,
       "mirror_x": true,
-      "anchors": [{"feature": "shelf", "near": "living_bed2"}]
+      "anchors": [{"feature": "shelf", "near": "living_bed2"}],
+      "params": {"shelves": [0.91, 1.34, 1.78]}
     },
     {
       "id": "bed2_vanity",
       "type": "vanity",
       "style": "desk_round_led",
-      "params": {"pedestal_side": "left", "drawers": 2},
+      "params": {"pedestal_side": "left", "drawers": 2, "lift": -0.095, "mirror": 0.52, "corner": 0.14},
       "finishes": {"ring": "metal.chrome"},
       "room": "bed2",
       "label": "Desk",
-      "pos": [-4.16997, -1.34775],
-      "size": [0.52989, 1.10585],
+      "pos": [-4.1025, -1.6775],
+      "size": [0.66, 1.2],
       "yaw_deg": 90,
       "mirror_x": false,
       "anchors": [{"feature": "pedestal", "side": "left"}]
@@ -796,20 +971,21 @@
       "size": [0.47229, 0.73723],
       "yaw_deg": 90,
       "mirror_x": false,
-      "anchors": []
+      "anchors": [],
+      "params": {"lift": -0.1, "overhang": 0.09, "mirror_bottom": 0.98, "mirror_height": 1.25}
     },
     {
       "id": "common_wc_toilet",
       "type": "toilet",
       "style": "close_coupled",
-      "params": {"controls": "none"},
+      "params": {"controls": "none", "lid": "open", "spray": "left"},
       "room": "common_wc",
       "label": "WC",
       "pos": [-4.10085, 1.42263],
       "size": [0.66812, 0.47229],
       "yaw_deg": 90,
       "mirror_x": false,
-      "anchors": []
+      "anchors": [{"feature": "spray", "near": "common_wc_shower"}]
     },
     {
       "id": "common_wc_shower",
@@ -836,15 +1012,83 @@
     },
     {
       "id": "living_ac",
-      "type": "ac_cassette",
+      "type": "split_ac",
       "room": "living",
-      "pos": [-0.028799999999999937, -1.06553]
+      "pos": [-1.3851, -0.37],
+      "size": [0.22, 0.86],
+      "yaw_deg": 90,
+      "params": {"bottom": 2.38}
     },
     {
-      "id": "master_bed_ac",
-      "type": "ac_cassette",
+      "id": "master_bed_nightstand",
+      "type": "low_cabinet",
+      "style": "drawers",
       "room": "master_bed",
-      "pos": [3.282985, -2.64943]
+      "label": "Bedside",
+      "pos": [4.7585, -4.27],
+      "size": [0.5, 0.325],
+      "yaw_deg": -90,
+      "params": {"width": 0.325, "depth": 0.5, "height": 0.5, "open_rows": 1}
+    },
+    {
+      "id": "bed2_nightstand",
+      "type": "low_cabinet",
+      "style": "drawers",
+      "room": "bed2",
+      "label": "Bedside",
+      "pos": [-4.1825, -4.2045],
+      "size": [0.5, 0.456],
+      "yaw_deg": 90,
+      "params": {"width": 0.456, "depth": 0.5, "height": 0.5, "open_rows": 1}
+    },
+    {
+      "id": "master_wc_vent",
+      "type": "ceiling_fitting",
+      "style": "vent",
+      "room": "master_wc",
+      "pos": [4.23, 0.91]
+    },
+    {
+      "id": "master_bed_detector",
+      "type": "ceiling_fitting",
+      "style": "detector",
+      "room": "master_bed",
+      "pos": [3.15, -2.17]
+    },
+    {
+      "id": "master_bed_sprinkler",
+      "type": "ceiling_fitting",
+      "style": "sprinkler",
+      "room": "master_bed",
+      "pos": [3.15, -3.09]
+    },
+    {
+      "id": "bed2_sprinkler",
+      "type": "ceiling_fitting",
+      "style": "sprinkler",
+      "room": "bed2",
+      "pos": [-2.89, -1.21]
+    },
+    {
+      "id": "kitchen_sprinkler",
+      "type": "ceiling_fitting",
+      "style": "sprinkler",
+      "room": "kitchen",
+      "pos": [2.23, 2.07]
+    },
+    {
+      "id": "kitchen_sprinkler_entry",
+      "type": "ceiling_fitting",
+      "style": "sprinkler",
+      "room": "kitchen",
+      "pos": [-1.5, 1.5]
+    },
+    {
+      "id": "foyer_detector",
+      "type": "ceiling_fitting",
+      "style": "detector",
+      "room": "foyer",
+      "pos": [-2.44, 2.17]
     }
   ],
   "props": [
@@ -886,7 +1130,12 @@
       "movable": true,
       "grip": 0.107,
       "params": {"scale": 0.89, "facets": 42, "detail": 3},
-      "fit": "support"
+      "fit": "support",
+      "finishes": {
+        "body": "accent.glaze_blue",
+        "neck": "accent.glaze_brown",
+        "ornament": "accent.glaze_blue"
+      }
     },
     {
       "id": "living_dining_set_holder",
@@ -915,7 +1164,7 @@
       "label": "console vase",
       "movable": true,
       "grip": 0.133,
-      "finishes": {"body": "accent.warm", "ornament": "metal.brass"},
+      "finishes": {"body": "accent.vase", "ornament": "textile.light"},
       "fit": "support"
     },
     {
@@ -923,44 +1172,34 @@
       "type": "assembly",
       "on": "foyer_console.top",
       "params": {
-        "footprint": [0.231, 0.03],
+        "footprint": [0.3, 0.03],
         "parts": [
           {
             "shape": "box",
             "role": "panel.black",
-            "at": [0.131, 0.558, -0.15],
-            "size": [0.231, 0.144, 0.033],
-            "radius": 0.009
+            "at": [0.187, 0.431, -0.187],
+            "size": [0.193, 0.131, 0.026],
+            "radius": 0.004
           },
           {
             "shape": "box",
-            "role": "accent.cool",
-            "at": [0.131, 0.558, -0.131],
-            "size": [0.181, 0.114, 0.004]
+            "role": "metal.steel",
+            "at": [0.187, 0.37, -0.1735],
+            "size": [0.185, 0.008, 0.003]
           },
           {
             "shape": "box",
-            "role": "display",
-            "at": [0.132, 0.583, -0.128],
-            "size": [0.065, 0.002, 0.001]
+            "role": "joinery.white",
+            "at": [0.348, 0.405, -0.1955],
+            "size": [0.088, 0.086, 0.009],
+            "radius": 0.002
           },
           {
             "shape": "box",
-            "role": "display",
-            "at": [0.132, 0.57, -0.128],
-            "size": [0.065, 0.002, 0.001]
-          },
-          {
-            "shape": "box",
-            "role": "display",
-            "at": [0.132, 0.557, -0.128],
-            "size": [0.065, 0.002, 0.001]
-          },
-          {
-            "shape": "box",
-            "role": "display",
-            "at": [0.132, 0.544, -0.128],
-            "size": [0.065, 0.002, 0.001]
+            "role": "joinery.white",
+            "at": [0.441, 0.405, -0.1955],
+            "size": [0.088, 0.086, 0.009],
+            "radius": 0.002
           }
         ]
       },
@@ -973,7 +1212,7 @@
       "on": "kitchen_run.counter",
       "label": "kitchen bottle",
       "params": {"wall": 0.0025},
-      "offset": [1.733, 0, 0.131],
+      "offset": [1.8, 0, 0.1],
       "fit": "support"
     },
     {
@@ -983,15 +1222,15 @@
       "on": "kitchen_run.counter",
       "label": "kitchen bottle",
       "params": {"wall": 0.0025},
-      "offset": [2.944, 0, 0.131],
-      "finishes": {"body": "accent.cool"},
+      "offset": [2.72, 0, 0.12],
+      "finishes": {"body": "accent.canister", "pump": "joinery.white"},
       "fit": "support"
     },
     {
       "id": "kitchen_run_kettle",
       "type": "assembly",
       "on": "kitchen_run.counter",
-      "offset": [1.446, 0.001, 0.187],
+      "offset": [1.4, 0.001, 0.17],
       "params": {
         "footprint": [0.3, 0.2],
         "parts": [
@@ -1047,7 +1286,7 @@
       "id": "kitchen_run_socket",
       "type": "assembly",
       "on": "kitchen_run.splash",
-      "offset": [1.38, 0.151, 0.021],
+      "offset": [1.353, 0.19, 0.021],
       "params": {
         "footprint": [0.094, 0.03],
         "parts": [
@@ -1120,22 +1359,26 @@
       "label": "shelf vase",
       "offset": [0, 0.0005, 0],
       "params": {"scale": 0.86},
-      "finishes": {"body": "accent.cool"},
+      "finishes": {
+        "body": "accent.glaze_blue",
+        "neck": "accent.glaze_brown",
+        "ornament": "accent.glaze_blue"
+      },
       "fit": "support"
     },
     {
       "id": "master_bed_vanity_tissue",
       "type": "assembly",
       "on": "master_bed_vanity.top",
-      "offset": [0.29, 0.0245, -0.016],
+      "offset": [0.2, 0.031, -0.03],
       "params": {
-        "footprint": [0.227, 0.133],
+        "footprint": [0.36, 0.32],
         "parts": [
           {
-            "shape": "box",
-            "role": "accent.cool",
+            "shape": "cushion",
+            "role": "textile.navy",
             "at": [0, 0, 0],
-            "size": [0.227, 0.061, 0.133],
+            "size": [0.42, 0.06, 0.36],
             "radius": 0.025
           }
         ]
@@ -1201,20 +1444,114 @@
       "id": "bed2_vanity_tissue",
       "type": "assembly",
       "on": "bed2_vanity.top",
-      "offset": [-0.29, 0.0245, -0.016],
+      "offset": [-0.36, 0.036, -0.05],
       "params": {
-        "footprint": [0.227, 0.133],
+        "footprint": [0.28, 0.12],
         "parts": [
           {
             "shape": "box",
-            "role": "accent.cool",
+            "role": "joinery.white",
             "at": [0, 0, 0],
-            "size": [0.227, 0.061, 0.133],
-            "radius": 0.025
+            "size": [0.26, 0.07, 0.12],
+            "radius": 0.03,
+            "rounds": 3
           }
         ]
       },
       "fit": "support"
+    },
+    {
+      "id": "master_wc_paper",
+      "type": "assembly",
+      "room": "master_wc",
+      "pos": [4.29, 1.311],
+      "yaw_deg": 180,
+      "params": {
+        "footprint": [0.14, 0.07],
+        "parts": [
+          {
+            "shape": "box",
+            "role": "metal.chrome",
+            "at": [0, 0.735, 0.006],
+            "size": [0.05, 0.05, 0.012],
+            "radius": 0.003
+          },
+          {
+            "shape": "box",
+            "role": "metal.chrome",
+            "at": [0, 0.722, 0.035],
+            "size": [0.135, 0.012, 0.062],
+            "radius": 0.003
+          },
+          {
+            "shape": "box",
+            "role": "metal.chrome",
+            "at": [0, 0.69, 0.066],
+            "size": [0.135, 0.075, 0.004],
+            "radius": 0.001
+          }
+        ]
+      }
+    },
+    {
+      "id": "common_wc_paper",
+      "type": "assembly",
+      "room": "common_wc",
+      "pos": [-4.4215, 1.06],
+      "yaw_deg": 90,
+      "params": {
+        "footprint": [0.14, 0.07],
+        "parts": [
+          {
+            "shape": "box",
+            "role": "metal.chrome",
+            "at": [0, 0.735, 0.006],
+            "size": [0.05, 0.05, 0.012],
+            "radius": 0.003
+          },
+          {
+            "shape": "box",
+            "role": "metal.chrome",
+            "at": [0, 0.722, 0.035],
+            "size": [0.135, 0.012, 0.062],
+            "radius": 0.003
+          },
+          {
+            "shape": "box",
+            "role": "metal.chrome",
+            "at": [0, 0.69, 0.066],
+            "size": [0.135, 0.075, 0.004],
+            "radius": 0.001
+          }
+        ]
+      }
+    },
+    {
+      "id": "master_wc_soap",
+      "type": "assembly",
+      "room": "master_wc",
+      "pos": [4.82, -0.735],
+      "yaw_deg": 0,
+      "params": {
+        "footprint": [0.11, 0.1],
+        "parts": [
+          {
+            "shape": "box",
+            "role": "joinery.white",
+            "at": [0, 1.32, 0.05],
+            "size": [0.105, 0.2, 0.1],
+            "radius": 0.02,
+            "rounds": 3
+          },
+          {
+            "shape": "box",
+            "role": "metal.graphite",
+            "at": [0, 1.215, 0.055],
+            "size": [0.03, 0.016, 0.03],
+            "radius": 0.004
+          }
+        ]
+      }
     }
   ],
   "tour": {
@@ -1367,6 +1704,8 @@
       [[-2.01587, 2.995], [-2.01587, 1.01369], [-0.74875, 1.01369], [-0.74875, -0.57596]],
       [[-1.08281, 2.00435], [4.35427, 2.00435]]
     ],
+    "sun": {"sky": "overcast"},
+    "look": {"exposure": 1.05, "warmth": 0.95},
     "splat": "home-c7df42ec5af94f26"
   }
 }

@@ -48,6 +48,8 @@ def traced(unit, scale=0.02, origin=(40, 30)):
         room["boxes"] = [[*point(r["min"]), *point(r["max"])] for r in rects]
         if "label_pos" in room:
             room["label_pos"] = point(room["label_pos"])
+        for part in room.get("soffits", []):
+            part.update(min=point(part["min"]), max=point(part["max"]))
         light = room.get("lighting", {})
         if isinstance(light.get("downlights"), list):
             light["downlights"] = [point(p) for p in light["downlights"]]

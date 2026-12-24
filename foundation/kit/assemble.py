@@ -169,7 +169,9 @@ def opening(s, op, rooms, h, wall, detail=1.0):
         if op.get("curtain") is not None:
             soft = get("curtain")
             q = soft.fill(op["curtain"].get("style"), dict(detail=detail) | (op["curtain"].get("params") or {}))
-            q.update(p | q, sill=p.get("sill", 0), height=p["height"])
+            q.update(p | q, sill=p.get("sill", 0), height=p["height"], pane=p["style"])
+            # The cassette of a zebra blind takes the place of a boxed head trim.
+            p["pelmet"] = p.get("pelmet") and q["style"] != "zebra"
             # A curtain hangs from the ceiling just inside, which may be a lower box over the window.
             step = inward * 0.2 * (-1 if cross else 1)
             q["ceiling"] = min(headroom(rect, x + step * cross, z + step * (not cross), h), q["rail"] or h)
@@ -240,6 +242,7 @@ def flatten(unit, shell):
                     soffits=room.get("soffits", []),
                     cornice=room.get("cornice", True),
                     baseboard=skirting(shell, room),
+                    downlight=shell.get("downlight", "deep"),
                 )
             )
     return flat

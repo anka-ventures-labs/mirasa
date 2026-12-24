@@ -45,6 +45,15 @@ class Recipes(unittest.TestCase):
             self.assertEqual(len(runs), 7 + int(row[0]))
         self.assertAlmostEqual(float(np.median(grey)) / 110, 1, delta=0.12)
 
+    def test_stripes_run_along_the_boards_and_keep_the_tone(self):
+        spec = dict(recipe="plank", source="oak_wood_planks", tone=[110, 90, 72], gain=[1, 1, 1])
+        plain, striped = self.draw(**spec)["a"].mean(2), self.draw(**spec, stripe=0.25)["a"].mean(2)
+        change = striped / plain
+        self.assertAlmostEqual(striped.mean() / plain.mean(), 1, delta=0.05)
+        self.assertGreater(change.std(), 0.08)
+        near = surface.N // 64
+        self.assertLess(abs(np.diff(change[:, ::near], axis=1)).mean() * 3, abs(np.diff(change[::near], axis=0)).mean())
+
     def test_a_polished_stone_can_do_without_relief(self):
         spec = dict(recipe="stone", base=[220, 220, 220], figure="vein", tiles=0)
         full, plain = self.draw(**spec), self.draw(**spec, relief=False)
@@ -52,7 +61,7 @@ class Recipes(unittest.TestCase):
         self.assertTrue((full["a"] == plain["a"]).all())
 
     def test_every_stone_figure_repeats_and_strength_pales_it(self):
-        for figure in ("vein", "band", "cloud", "trowel", "breccia", "sweep"):
+        for figure in ("vein", "band", "cloud", "trowel", "breccia", "sweep", "pietra"):
             with self.subTest(figure):
                 spec = dict(recipe="stone", base=[140, 140, 140], figure=figure, tiles=0, relief=False)
                 a, pale = self.draw(**spec)["a"].mean(2), self.draw(**spec, strength=0.2)["a"].mean(2)

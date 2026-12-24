@@ -477,3 +477,7 @@ def handedness(unit):
             landmark(unit, row["anchor"])
     if rows:
         raise UnitError(f"H3: evidence for unknown features {sorted(rows)}")
+    known = {i["id"] for part in ("rooms", "openings", "fixtures") for i in unit[part]}
+    lost = {i for row in unit["evidence"].get("measured", []) for i in row["items"]} - known
+    if lost:
+        raise UnitError(f"H3: evidence.measured names unknown items {sorted(lost)}")

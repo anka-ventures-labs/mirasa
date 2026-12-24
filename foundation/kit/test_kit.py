@@ -44,6 +44,15 @@ def row(unit, owner, feature):
     )
 
 
+def solids(s, owner):
+    """(finish, points) of each solid that one thing is made of. A box comes as six faces of one body."""
+    found = {}
+    for _, m, q, _ in s.walk():
+        if q.owner == owner:
+            found.setdefault((m, id(getattr(q, "body", None) or q)), []).append(q[0])
+    return [(m, np.concatenate(p)) for (m, _), p in found.items()]
+
+
 def lay_out(unit):
     """A dry layout of a unit that may be broken: the frame and the feature lookup."""
     s, rects, _ = compiler.draw(unit, None)
@@ -123,6 +132,13 @@ class Data(unittest.TestCase):
 
 
 class Emitter(unittest.TestCase):
+    def test_a_measured_place_outlives_its_trace(self):
+        kept = [dict(id="a", pos=[1, 1], size=[2, 2]), dict(id="b", pos=[3, 3]), dict(id="new", pos=[5, 5])]
+        fresh = [dict(id="a", pos=[0, 0], size=[1, 1]), dict(id="b", pos=[4, 4])]
+        self.assertEqual(trace_plan._merge(fresh, kept, ("pos", "size"), {"a", "new"}), [kept[0], dict(id="b", pos=[4, 4]), kept[2]])
+        with self.assertRaisesRegex(ValueError, "new"):
+            trace_plan._merge(fresh, kept, ("pos", "size"), {"a"})
+
     def test_verified_needs_evidence(self):
         unit = smoke()
         unit["evidence"]["plan"]["status"] = "verified"
@@ -155,6 +171,11 @@ class Handedness(unittest.TestCase):
     def refuse(self, unit, text):
         with self.assertRaisesRegex(blueprint.UnitError, text):
             blueprint.validate(unit)
+
+    def test_measured_items_exist(self):
+        unit = smoke()
+        unit["evidence"]["measured"] = [dict(items=["nothing"], sources=[dict(photo="a.jpg")], doubt_m=0.05)]
+        self.refuse(unit, "unknown items .'nothing'.")
 
     def test_mirror_must_be_explicit(self):
         for id in ("wardrobe", "kitchen", "shower"):
@@ -506,6 +527,55 @@ class Kit(unittest.TestCase):
         self.assertTrue(s.passes(pane) and s.passes("glass") and not s.passes("wall.paint"))
         self.assertFalse(s.shaded(pane))
 
+    def blind(self, **params):
+        """The pieces of a zebra blind on the smoke unit's window, by finish, in the window's own axes: along it, up, into the room."""
+        unit = smoke()
+        pane = next(o for o in unit["openings"] if o["kind"] == "window")
+        pane.update(style="sash_over_fixed", split=0.4)
+        pane["curtain"] = dict(style="zebra", params=params, finishes=dict(curtain="textile.throw", cassette="metal.brass"))
+        s, _, _ = compiler.draw(unit, None)
+        cross = pane["wall_axis"] == "x"
+        found = {}
+        for m, p in solids(s, pane["id"]):
+            at = p[:, [2, 1, 0] if cross else [0, 1, 2]] - [pane["center"], 0, pane["wall_coord"]]
+            found.setdefault(m, []).append((at.min(0), at.max(0)))
+        return pane, found, s
+
+    def test_a_zebra_blind_covers_its_share_in_stripes(self):
+        cover = {}
+        for overlap in (0, 0.5, 1):
+            pane, found, s = self.blind(drop=1, overlap=overlap)
+            cloth = found["textile.throw"]
+            low, high = min(a[1] for a, _ in cloth), max(b[1] for _, b in cloth)
+            cover[overlap] = sum(b[1] - a[1] for a, b in cloth) / (high - low)
+            self.assertGreater(low, pane.get("sill", 0.64), "it ends over the sill")
+            self.assertLess(low, pane.get("sill", 0.64) + 0.09)
+            self.assertEqual(len(found["metal.brass"]), 2, "a cassette and the bar at the foot")
+            self.assertFalse(found.get("joinery.trim"), "the cassette takes the place of the boxed head trim")
+            self.assertFalse(s.spec["curtains"], "it does not draw along a rail")
+            self.assertTrue(s.passes("textile.voile") and not s.shaded("textile.voile"), "daylight comes through the sheer, and lights it")
+            self.assertEqual(len(found["textile.voile"]), 1)
+        self.assertAlmostEqual(cover[0], 0.55, delta=0.05)
+        self.assertTrue(cover[0] < cover[0.5] < cover[1] - 0.1)
+        self.assertAlmostEqual(cover[1], 1, 2)
+        half = {d: min(a[1] for a, _ in self.blind(drop=d)[1]["textile.throw"]) for d in (0.5, 1)}
+        self.assertAlmostEqual(half[0.5] - half[1], (2.4 - half[1]) / 2, delta=0.1)
+        # Raised, it hides nothing but the head of the frame.
+        pane, found, _ = self.blind(drop=0.02)
+        self.assertGreater(min(a[1] for m in ("textile.throw", "metal.brass") for a, _ in found.get(m, [])), pane.get("height", 2.42) - 0.14)
+
+    def test_two_blinds_meet_at_the_upright_and_stand_clear_of_the_wall(self):
+        pane, found, s = self.blind(drop=1, panels=2)
+        cases = sorted((c for c in found["metal.brass"] if c[1][1] - c[0][1] > 0.06), key=lambda c: c[0][0])
+        self.assertEqual(len(cases), 2)
+        joint = pane["active"] * pane["width"] * (0.5 - pane["split"])
+        for x in (cases[0][1][0], cases[1][0][0]):
+            self.assertAlmostEqual(x, joint, delta=0.005)
+        face = smoke()["shell"]["wall_thickness"] / 2
+        for m in ("textile.throw", "metal.brass"):
+            for a, b in found[m]:
+                self.assertGreater(min(abs(a[2]), abs(b[2])), face)
+
     def test_a_curtain_hangs_from_the_box_over_its_window(self):
         unit = smoke()
         pane = next(o for o in unit["openings"] if o["kind"] == "window")
@@ -681,6 +751,112 @@ class Kit(unittest.TestCase):
         self.assertFalse(any(a > 1.1 and b < 1.7 for a, b in spans), "nothing closes the niche")
         bowl = next(r for r in s.receptacles)
         self.assertAlmostEqual(bowl["mouth"][0] - left, 0.315 + 0.004, 2)
+
+    def test_a_kitchen_may_hang_and_stand_lower(self):
+        """Worktop and wall units take their measured heights, and the end of the splashback turns the corner."""
+        want = dict(lift=-0.05, upper_bottom=1.43, fascia=0.05, splash=0.62, hood_width=0.64, hood="slim", under_light=False)
+        s = self.draw_one(type="kitchen_run", params=dict(want, splash_end="left"))
+        mine = [(m, q[0]) for _, m, q, _ in s.walk() if q.owner == "it"]
+        self.assertAlmostEqual(max(p[:, 1].max() for m, p in mine if m == "stone.counter"), 0.826, 3)
+        self.assertAlmostEqual(min(p[:, 1].min() for m, p in mine if m == "joinery.light"), 1.43, 3)
+        steel = [p for m, p in mine if m == "metal.steel" and p[:, 1].min() > 1.2]
+        self.assertAlmostEqual(np.ptp(np.concatenate(steel)[:, 0]), 0.636, 2)
+        left = 13.6 - blueprint.nominal_size(dict(type="kitchen_run", yaw_deg=0))[0] / 2
+        turned = [p for m, p in mine if m == "accent.splash" and np.ptp(p[:, 0]) < 1e-4]
+        self.assertEqual({round(float(p[:, 0].mean()) - left, 3) for p in turned}, {0.003})
+        self.assertAlmostEqual(max(p[:, 1].max() for p in turned), 1.422, 3)
+
+    def test_flaps_split_only_their_own_wall_unit(self):
+        def joints(**params):
+            s = self.draw_one(type="kitchen_run", params=dict(hood="none", under_light=False, upper_split=1.9, **params))
+            fronts = [p for m, p in solids(s, "it") if m == "joinery.light"]
+            return sum(abs(p[:, 1].min() - 1.9015) < 0.002 for p in fronts)
+
+        self.assertEqual(joints(), 6)
+        self.assertEqual(joints(flaps=[2, 5]), 2)
+
+    def test_a_bay_is_open_and_holds_its_microwave(self):
+        for kind, machine in (("bay", False), ("microwave", True)):
+            s = self.draw_one(type="kitchen_run", params=dict(modules=["door", kind, "door", "door"], widths=[0.5, 0.7], cooktop="none", sink="none"))
+            left = 13.6 - (0.5 + 0.7 + 2 * 0.534 + 0.002) / 2
+            inside = [m for m, p in solids(s, "it") if np.all(p.min(0) > [left + 0.52, 0.27, 22.4 - 0.2]) and np.all(p.max(0) < [left + 1.18, 0.73, 22.4 + 0.335])]
+            with self.subTest(kind):
+                self.assertEqual("panel.black" in inside, machine)
+                self.assertNotIn("joinery.mid", inside, "no front closes it")
+
+    def test_a_narrow_sink_and_hob(self):
+        s = self.draw_one(type="kitchen_run", params=dict(sink_width=0.7, hob_width=0.6))
+        for feature, want in (("sink", 0.7), ("hob", 0.6)):
+            found = np.concatenate([q[0] for _, _, q, _ in s.walk() if (q.owner, q.part) == ("it", feature)])
+            self.assertAlmostEqual(np.ptp(found[:, 0]), want, delta=0.03)
+
+    def test_a_riser_may_stand_off_the_middle(self):
+        """Its hand shower goes with it, and is judged from the riser, in a mirrored shower too."""
+        for mirrored in (False, True):
+            for side in ("left", "right"):
+                unit = smoke()
+                fx = named(unit["fixtures"], "shower")
+                fx.update(mirror_x=mirrored)
+                fx["params"] = dict(fx.get("params") or {}, riser="back", riser_offset=-0.15, handset_side=side)
+                fx["style"] = "recessed"
+                item, p = blueprint.model(fx)
+                fx["anchors"] = [dict(feature=n, side=blueprint.side_name("fixture", blueprint.seen_side(fx, at))) for n, at in item.features(p).items()]
+                frame, points = lay_out(unit)
+                with self.subTest(side, mirrored=mirrored):
+                    self.assertFalse([w for w in gates.sides(unit, frame, points) if w.startswith("shower")])
+
+    def test_a_low_shelf_keeps_its_leg_on_the_floor(self):
+        for lift in (-0.1, 0.05):
+            s = self.draw_one(type="vanity", params=dict(lift=lift))
+            low, high = self.heights(s, "it")
+            self.assertAlmostEqual(low, 0.007, 3)
+            top = max(q[0][:, 1].max() for _, m, q, _ in s.walk() if q.owner == "it" and m == "joinery.dark")
+            self.assertAlmostEqual(top, 0.8455 + lift, 3)
+
+    def test_an_open_bedside_bay(self):
+        s = self.draw_one(type="low_cabinet", params=dict(open_rows=1, rows=2))
+        fronts = [p for m, p in solids(s, "it") if m == "joinery.light"]
+        self.assertEqual(len(fronts), 1)
+        self.assertLess(fronts[0][:, 1].max(), 0.3)
+        middle = [p for _, p in solids(s, "it") if p[:, 1].min() < 0.4 < p[:, 1].max()]
+        self.assertTrue(all(np.ptp(p[:, 0]) < 0.02 or np.ptp(p[:, 2]) < 0.02 for p in middle), "only its sides and its back")
+
+    def test_boards_of_a_bay_take_their_heights(self):
+        unit = smoke()
+        s = self.draw_one(type="wardrobe", params=dict(shelves=[0.9, 1.3, 1.8]))
+        scale = unit["shell"]["ceiling_height"] / 2.8
+        boards = {round(float(q[0][:, 1].mean() / scale), 2) for _, _, q, _ in s.walk() if q.owner == "it" and q.part == "shelf"}
+        self.assertLessEqual({1.3, 1.8}, boards)
+
+    def test_chairs_may_be_pushed_in(self):
+        def deep(**params):
+            s = self.draw_one(type="dining_set", params=dict(height=0.73, thickness=0.022, **params))
+            p = np.concatenate([q[0] for _, _, q, _ in s.walk() if q.owner == "it"])
+            return np.ptp(p[:, 2]), p[:, 1].max()
+
+        self.assertAlmostEqual(deep()[0] - deep(tuck=0.2)[0], 0.4, 2)
+
+    def test_what_hangs_on_a_ceiling_touches_it(self):
+        for style in ARCHETYPES["ceiling_fitting"].styles:
+            s = self.draw_one(type="ceiling_fitting", style=style)
+            with self.subTest(style):
+                low, high = self.heights(s, "it")
+                self.assertAlmostEqual(high, smoke()["shell"]["ceiling_height"], delta=0.0015)
+                self.assertGreater(low, high - 0.06)
+
+    def test_a_home_may_have_flush_lamps_and_stone_sills(self):
+        unit = smoke()
+        door = next(o for o in unit["openings"] if o["kind"] == "door" and o.get("to_room", "exterior") != "exterior")
+        door.update(threshold=0.012, finishes=dict(door.get("finishes", {}), threshold="metal.brass"))
+        dark = lambda s: sum(m == "metal.black" and q[0][:, 1].min() > 2 and np.ptp(q[0][:, 0]) < 0.2 and np.ptp(q[0][:, 2]) < 0.2 and q.owner is None  # noqa: E731
+                             for _, m, q, _ in s.walk())
+        deep, _, _ = compiler.draw(unit, None)
+        unit["shell"]["downlight"] = "flush"
+        flush, _, _ = compiler.draw(unit, None)
+        self.assertEqual(deep.spec["spots"], flush.spec["spots"], "the light itself stays")
+        self.assertGreater(dark(deep), dark(flush))
+        sill = [q[0] for _, m, q, _ in flush.walk() if m == "metal.brass" and q.owner == door["id"]]
+        self.assertAlmostEqual(max(p[:, 1].max() for p in sill), 0.012, 4)
 
     def test_a_shower_can_do_without_glass_and_rain(self):
         glass = lambda s: [q for _, m, q, _ in s.walk() if q.owner == "it" and m == "glass"]  # noqa: E731
@@ -926,7 +1102,9 @@ class Kit(unittest.TestCase):
         for fixed in (dict(type="chair", style="tub"), dict(type="chair", style="wing"), dict(type="chair", style="lounge"), dict(type="chair", style="bucket"),
                       dict(type="chandelier"), dict(type="bar_pendant", style="globes"),
                       dict(type="bathtub"), dict(type="wash_counter"), dict(type="wall_fan"), dict(type="wall_panel", style="ribbed"),
-                      dict(type="toilet", style="wall_hung", params=dict(lid="open")), dict(type="coffee_table", style="oval_glass")):
+                      dict(type="toilet", style="wall_hung", params=dict(lid="open")), dict(type="coffee_table", style="oval_glass"),
+                      dict(type="toilet", style="skirted", params=dict(spray="left")), dict(type="console", params=dict(frames=2, legs="sabre")),
+                      dict(type="kitchen_run", params=dict(splash_end="left")), dict(type="kitchen_run", params=dict(splash_end="right"))):
             s = self.draw_one(**fixed)
             for _, m, q, _ in s.walk():
                 if q.owner != "it":

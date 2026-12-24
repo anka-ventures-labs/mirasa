@@ -61,6 +61,7 @@ def head(s, p):
         lines=flag(True, "Two fine lines across a flush leaf."),
         shut=flag(False, "An inner door that a visit finds shut, such as one to a private lift lobby. The door to the outside always is."),
         side_leaf=num(0, 0, 0.7, "Width of a narrow fixed leaf with one tall pane, at the end away from the hinge. 0 for none."),
+        threshold=num(0, 0, 0.04, "Height of a stone sill across the foot of the opening, as at bathrooms. 0 for none."),
     ),
     slots=dict(
         film="sheer",
@@ -72,12 +73,15 @@ def head(s, p):
         lever="metal.chrome",
         wall="wall.paint",
         side_glass="glass",
+        threshold="stone.counter",
     ),
     handed=dict(hinge=lambda p: p["hinge"]),
 )
 def door(s, p):
     """Swing door with frame, leaf, lever and a leaf collider that follows it."""
     head(s, p)
+    if p["threshold"]:
+        s.box("stone.counter", 0, p["threshold"] / 2 - 0.01, 0, p["width"] - 0.052, p["threshold"] + 0.02, p["wall"] + 0.03, 0.002)
     if p["side_leaf"]:
         # The moving leaf keeps its own frame in the rest of the opening.
         side, narrow = p["hinge"], min(p["side_leaf"], p["width"] - 0.6)
@@ -551,6 +555,42 @@ def landing(s, p):
     s.glow((-0.75, h - 0.1, 1.2), (0.75, h - 0.1, 1.2), 4.5, 0.9)
 
 
+# The cassette of a zebra blind hangs on the wall and hides the head of the frame.
+CASSETTE = 0.09, 0.075
+
+
+def zebra(s, p):
+    """Blinds of two layers, each cloth and sheer in turn, that hang from one cassette for each panel."""
+    high, deep = CASSETTE
+    inward, top = p["inward"], p["height"] + high / 2
+    low, foot = top - high, p["sill"] + 0.03
+    a, b = (e * min(p["width"] / 2 + 0.03, reach) for e, reach in zip((-1, 1), p["reach"]))
+    n = p["panels"]
+    joints = [a + (b - a) * i / n for i in range(1, n)]
+    if n == 2 and p.get("pane") == "sash_over_fixed" and p["active"]:
+        joints = [p["active"] * p["width"] * (0.5 - p["split"])]
+    ends = [a, *joints, b]
+    z = inward * (p["wall"] / 2 + 0.001 + deep / 2)
+    end = low - (low - foot) * p["drop"]
+    cloth = p["pitch"] * (0.53 + 0.47 * p["overlap"])
+    for i, (left, right) in enumerate(zip(ends, ends[1:])):
+        x, wide = (left + right) / 2, right - left
+        s.box("joinery.trim", x, top - high / 2, z, wide - 0.002, high, deep, 0.012, 2)
+        s.box("joinery.trim", x, end + 0.014, z, wide - 0.03, 0.028, 0.014, 0.004)
+        if low - end > 0.05:
+            # The sheer hangs behind the stripes all the way down. No lamp lights it, so it glows with the day behind it.
+            s.box("textile.voile", x, (low + end + 0.028) / 2, z - inward * 0.004, wide - 0.036, low - end - 0.028, 0.0012)
+        y, closed = end + 0.028, p["overlap"] >= 1
+        while y < low - 0.02:
+            stripe = low - y if closed else min(cloth, low - y)
+            s.box("textile.curtain", x, y + stripe / 2, z, wide - 0.036, stripe, 0.0024)
+            y += max(stripe, p["pitch"])
+        # Each blind has its chain at the end away from its neighbour.
+        out = left + 0.012 if i < n / 2 else right - 0.012
+        s.rod("joinery.white", [out, foot + 0.12, z], [out, low, z], 0.0018, k=5)
+        s.box("joinery.white", out, foot + 0.1, z, 0.014, 0.05, 0.012, 0.003)
+
+
 def held(v):
     """How wide a tied drape is at a height from 0 to 1, as in habitat/tied.gdshader."""
     above = 0.46 + 0.54 * np.clip((v - 0.42) / 0.58, 0, 1) ** 0.65
@@ -562,7 +602,7 @@ def held(v):
     "curtain",
     "Soft",
     "part",
-    styles=dict(pleat_sheer={}, blackout={}, roller={}),
+    styles=dict(pleat_sheer={}, blackout={}, roller={}, zebra=dict(drop=1)),
     params=dict(
         stack=pick(
             "split",
@@ -571,7 +611,10 @@ def held(v):
             "high",
             note="Where the panels gather, along the wall axis.",
         ),
-        drop=num(0.35, 0.02, 1, "Roller only: share of the opening that is covered."),
+        drop=num(0.35, 0.02, 1, "Roller and zebra: share of the opening that is covered. At 0.02 only the foot of a raised blind shows."),
+        overlap=num(0, 0, 1, "Zebra only: how far the two layers of stripes are shifted against each other. At 0 they leave clear bands, at 1 the cloth is closed."),
+        pitch=num(0.145, 0.06, 0.3, "Zebra only: height from one stripe to the next."),
+        panels=whole(1, 1, 4, "Zebra only: blinds side by side. Two in front of a sash_over_fixed window meet at its upright, others are equally wide."),
         drapes=flag(True, "Off: only the sheers draw, and the drapes stay gathered at the sides."),
         rail=num(0, 0, 6, "Height of the rail on the wall. At 0 the curtain hangs from the ceiling."),
         beyond=num(0.16, 0, 1.2, "How far the rail runs past the opening on each side. A gathered panel is 0.42 m wide, so from "
@@ -580,12 +623,14 @@ def held(v):
         parted=num(0, 0, 0.8, "Share of the opening that the sheers leave free when they are drawn, where the panels would meet."),
         detail=num(1, 0.4, 1, "Fineness of the folds. Unless given, a home with more than two curtained openings takes coarser ones."),
     ),
-    slots=dict(curtain="textile.curtain"),
+    slots=dict(curtain="textile.curtain", voile="textile.voile", cassette="joinery.trim", chain="joinery.white"),
     handed=dict(stack=lambda p: {"split": 0, "low": -1, "high": 1}[p["stack"]]),
 )
 def curtain(s, p):
-    """Pleated panels that draw along a rail, or a fixed roller blind."""
+    """Pleated panels that draw along a rail, a fixed roller blind, or a zebra blind of cloth and sheer stripes under a slim cassette."""
     w, h, inward = p["width"], p["ceiling"], p["inward"]
+    if p["style"] == "zebra":
+        return zebra(s, p)
     if p["style"] == "roller":
         length = (p["height"] - p["sill"]) * p["drop"]
         z = inward * 0.11

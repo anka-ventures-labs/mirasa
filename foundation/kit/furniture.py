@@ -92,15 +92,9 @@ def bed(s, p):
             dz = 0.027 * np.cos(u * 3.7) * np.cos(v * 5.39)
             for t in (-0.174, 0.174):
                 dz -= 0.042 * np.exp(-((u - t) ** 2 + v**2) * 484)
-                s.ball(
-                    "textile.light",
-                    e * 0.453 + t,
-                    0.875 + lift,
-                    0.184,
-                    0.012,
-                    0.012,
-                    0.011,
-                )
+                # A button that lies flat in its dimple. Of a ball half would be buried, and its light dark.
+                with s.frame(e * 0.453 + t, 0.875 + lift, 0.181, pitch=pi / 2):
+                    s.disc("textile.light", 0, 0, 0, 0.0125, 0.012, 16)
             s.patch(
                 "textile.light",
                 np.stack([u + e * 0.453, v + 0.875 + lift, 0.199 + dz], axis=-1),
@@ -255,7 +249,9 @@ BAY = (0.944, 0.3005), (0.3985, 0.595)
 def bay_shelves(p):
     if p["shelf_return"] == "none":
         return ()
-    return SHELVES[:3] if p["shelf_top"] == "cupboard" else SHELVES
+    given = tuple(sorted(p["shelves"]))
+    levels = given + SHELVES[len(given):]
+    return levels[:3] if p["shelf_top"] == "cupboard" else levels
 
 
 @archetype(
@@ -284,6 +280,10 @@ def bay_shelves(p):
             "open",
             "cupboard",
             note="What the bay has above its fourth level.",
+        ),
+        shelves=dict(
+            type="array", items=dict(type="number", minimum=0.4, maximum=2.1), maxItems=3, default=[],
+            description="Heights of the bay's first three boards, as drawn for a 2.8 m room. Left out, they are at 0.80, 1.24 and 1.69 m.",
         ),
         top=num(0, 0, 3, "How high it stands when it stops short of the ceiling. 0 fills the room's height."),
         shelf_base=pick(
@@ -368,7 +368,7 @@ def shelf_bay(s, p):
         s.prism("joinery.dark", x, 0.03, z, w, 0.056, d, (0, r, 0, 0))
         for y in (0.4, *shelves[:1]):
             s.prism("joinery.light", x, y, z, w, 0.029, d, (0, r, 0, 0))
-    closed = [] if p["shelf_base"] == "open" else [(0.002, 0.8105)]
+    closed = [] if p["shelf_base"] == "open" else [(0.002, shelves[0] + 0.0145)]
     if len(shelves) < len(SHELVES):
         closed.append((SHELVES[3] - 0.0145, 2.7525))
     for a, b in closed:
@@ -385,7 +385,11 @@ def shelf_bay(s, p):
     "Storage",
     "fixture",
     styles=dict(moulded_doors={}, slat_arch={}),
-    params=dict(doors=whole(2, 1, 4)),
+    params=dict(
+        doors=whole(2, 1, 4),
+        frames=whole(4, 1, 4, "moulded_doors: mouldings one inside the other on each door. Four make steps, fewer lie apart on a flat front."),
+        legs=pick("splayed", "splayed", "sabre", note="moulded_doors: four round legs, or an apron on legs that curve outward."),
+    ),
     slots=dict(body="joinery.white", legs="metal.black", pulls="metal.brass"),
     nominal=(0.94, 0.4, 0, 0),
     supports=dict(top=(0, 0.887, 0)),
@@ -407,9 +411,17 @@ def console(s, p):
     s.box("joinery.white", 0, 0.87, 0, 0.94, 0.034, 0.392, 0.007)
     n = p["doors"]
     pitch = 0.442 * 2 / n
+    stepped = p["frames"] == 4
     for j in range(n):
         x = (j - (n - 1) / 2) * pitch
-        for i in range(4):
+        if not stepped:
+            s.box("joinery.white", x, 0.55, 0.186, pitch - 0.004, 0.6, 0.016, 0.002)
+            for inset in np.linspace(0.05, 0.12, p["frames"]) if p["frames"] > 1 else (0.06,):
+                a, b = pitch / 2 - inset * 2 / n, 0.3 - 1.35 * inset
+                for e in (-1, 1):
+                    s.box("joinery.white", x + e * a, 0.55, 0.197, 0.017, 2 * b + 0.017, 0.012, 0.004, 2)
+                    s.box("joinery.white", x, 0.55 + e * b, 0.197, 2 * a - 0.017, 0.017, 0.012, 0.004, 2)
+        for i in range(4 if stepped else 0):
             for e in [-1, 1]:
                 s.box(
                     "joinery.white",
@@ -431,9 +443,18 @@ def console(s, p):
                     0.017,
                     0.006,
                 )
+        out = 0.249 if stepped else 0.212
         for e in (-1, 1):
-            s.ring("metal.brass", x + e * 0.026, 0.54, 0.249, 0.035, 0.006, 2)
-            s.ball("metal.brass", x + e * 0.026, 0.573, 0.239, 0.009, 0.009, 0.017)
+            s.ring("metal.brass", x + e * 0.026, 0.54, out, 0.035, 0.006, 2)
+            s.ball("metal.brass", x + e * 0.026, 0.573, out - 0.01, 0.009, 0.009, 0.017)
+    if p["legs"] == "sabre":
+        s.box("metal.black", 0, 0.215, 0, 0.8, 0.056, 0.335, 0.004)
+        for j in (-1, 1):
+            for e in (-1, 1):
+                t = np.linspace(0, 1, 9)
+                path = np.stack([j * (0.385 + 0.045 * t**2.2), 0.242 * (1 - t), e * (0.138 + 0.02 * t**2.2)], -1)
+                s.beam("metal.black", path, 0.034, 0.042, (1, 0, 0), k=8)
+        return
     for j in (-1, 1):
         for e in (-1, 1):
             s.rod(
@@ -870,12 +891,9 @@ def spindle_chair(s):
             0.012,
             0.014,
         )
-    for y in (0.49, 0.866, 0.89):
-        s.tube(
-            m,
-            [[a * 0.227, y, 0.243 - 0.093 * a * a] for a in np.linspace(-1, 1, 18)],
-            0.016,
-        )
+    s.tube(m, [[a * 0.227, 0.49, 0.243 - 0.093 * a * a] for a in np.linspace(-1, 1, 18)], 0.016)
+    # The rail on top is one bent board.
+    s.beam(m, [[a * 0.232, 0.876, 0.243 - 0.093 * a * a] for a in np.linspace(-1, 1, 18)], 0.024, 0.062)
 
 
 def padded_chair(s):
@@ -1022,15 +1040,24 @@ SETS = {
 }
 
 
+def set_height(p):
+    return 0.781 if p["style"] == "round_4" else p["height"]
+
+
 @archetype(
     "dining_set",
     "Tables",
     "fixture",
     styles=dict(rect_4={}, rect_6={}, round_4={}),
+    params=dict(
+        height=num(0.781, 0.68, 0.8, "Upper face of a rectangular table."),
+        thickness=num(0.051, 0.015, 0.06, "Of its top."),
+        tuck=num(0, 0, 0.22, "How far the chairs of a rectangular table are pushed in under it."),
+    ),
     slots=dict(body="joinery.white"),
-    nominal=lambda p: (*SETS[p["style"]][1], 0, 0),
-    supports=dict(top=(0, 0.781, 0)),
-    landing=(0.781,),
+    nominal=lambda p: (SETS[p["style"]][1][0], SETS[p["style"]][1][1] - (2 * p["tuck"] if p["style"] != "round_4" else 0), 0, 0),
+    supports=lambda p: {"top": (0, set_height(p), 0)},
+    landing=lambda p: (set_height(p),),
     loose=True,
 )
 def dining_set(s, p):
@@ -1042,8 +1069,10 @@ def dining_set(s, p):
         s.rod(m, [0, 0.03, 0], [0, 0.735, 0], 0.07, 0.045, 24)
         s.disc(m, 0, 0, 0, 0.29, 0.03, 48)
     else:
-        s.box(m, 0, 0.754, 0, w, 0.051, 0.79, 0.025, 3)
-        s.box(m, 0, 0.695, 0, w - 0.16, 0.068, 0.67, 0.012)
+        # Two millimetres are left of the drawn rise over the frame.
+        h, t = p["height"], p["thickness"]
+        s.box(m, 0, h - 0.0015 - t / 2, 0, w, t, 0.79, min(0.025, 0.49 * t), 3)
+        s.box(m, 0, h - t - 0.035, 0, w - 0.16, 0.068, 0.67, 0.012)
     for x, z, yaw in chairs:
         # A leg is drawn before the chair next to it.
         if style != "round_4" and x:
@@ -1051,11 +1080,11 @@ def dining_set(s, p):
             s.rod(
                 m,
                 [j * (w / 2 - 0.028), 0.001, e * 0.365],
-                [j * (w / 2 - 0.105), 0.74, e * 0.31],
+                [j * (w / 2 - 0.105), p["height"] - 0.041, e * 0.31],
                 0.023,
                 0.039,
             )
-        with s.frame(x, 0, z, yaw):
+        with s.frame(x, 0, z - (np.sign(z) * p["tuck"] if style != "round_4" else 0), yaw):
             s.interaction(
                 "sit",
                 (0, 0.49, 0),
@@ -1129,6 +1158,7 @@ def low(p):
     params=dict(
         height=num(0, 0, 0.6, "Slab only: its top above the floor. 0 keeps the drawn 0.486 m."),
         thickness=num(0.056, 0.012, 0.2, "Slab only."),
+        through=flag(False, "box_hairpin only: two bays that are open from side to side, in place of a drawer."),
         legs=pick("trestles", "trestles", "corners", "plinth", note="Slab only: two upright boards, an angle under each corner, or one block."),
     ),
     slots=dict(
@@ -1181,11 +1211,17 @@ def coffee_table(s, p):
                 s_("joinery.deep", e * 0.45, under / 2, j * 0.24, 0.2, under, 0.024, 0.003)
                 s_("joinery.deep", e * 0.538, under / 2, j * 0.186, 0.024, under, 0.084, 0.003)
         return
-    s_("joinery.deep", 0, 0.356, 0, 1.2, 0.222, 0.6, 0.012)
-    s_("joinery.dark", 0, 0.469, 0, 1.22, 0.034, 0.611, 0.009)
-    s_("metal.black", 0, 0.353, 0.301, 1.163, 0.18, 0.004)
-    s_("joinery.deep", 0, 0.353, 0.305, 1.144, 0.162, 0.012, 0.004)
-    s_("metal.black", 0, 0.413, 0.312, 0.17, 0.009, 0.012, 0.004)
+    if p["through"]:
+        s_("joinery.dark", 0, 0.475, 0, 1.22, 0.022, 0.611, 0.003)
+        s_("joinery.dark", 0, 0.256, 0, 1.22, 0.022, 0.611, 0.003)
+        for x in (-0.599, 0, 0.599):
+            s_("joinery.dark", x, 0.3655, 0, 0.022, 0.197, 0.6 if x else 0.58, 0.002)
+    else:
+        s_("joinery.deep", 0, 0.356, 0, 1.2, 0.222, 0.6, 0.012)
+        s_("joinery.dark", 0, 0.469, 0, 1.22, 0.034, 0.611, 0.009)
+        s_("metal.black", 0, 0.353, 0.301, 1.163, 0.18, 0.004)
+        s_("joinery.deep", 0, 0.353, 0.305, 1.144, 0.162, 0.012, 0.004)
+        s_("metal.black", 0, 0.413, 0.312, 0.17, 0.009, 0.012, 0.004)
     for e in (-1, 1):
         for j in (-1, 1):
             s.tube(

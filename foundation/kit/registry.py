@@ -58,6 +58,8 @@ class Archetype:
     nominal: object = None
     # Feature to a function of p: +1 on the right, -1 on the left, 0 when absent.
     handed: dict = field(default_factory=dict)
+    # Feature to a function of p: metres from the middle, to the right, of what its side is measured from.
+    datum: dict = field(default_factory=dict)
     # Named places that carry props: slot to (x, y, z) in the model's axes.
     supports: object = None
     # Heights on which a carried prop may be set down.
