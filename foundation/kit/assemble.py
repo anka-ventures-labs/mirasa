@@ -11,6 +11,44 @@ from .shell import baseboard, boundaries, crown, headroom, led_strip, room_slab,
 NOMINAL_CEILING = 2.8
 
 
+# Closer than this and not touching, a thing leaves a slit that no photo shows and no light reaches.
+SLIT = 0.0005, 0.03
+
+
+def snug(fx, parts, wall, above):
+    """The fixture with a slit behind it, or between it and the ceiling, closed.
+
+    ``parts`` are the rectangles of its room. A gap of three centimetres or more is taken as meant."""
+    kind = get(fx["type"], "fixture", "part")
+    if kind.ceiling:
+        return fx
+    p = kind.fill(fx.get("style"), fx.get("params"))
+    turn = int(fx.get("yaw_deg", 0)) % 360
+    along, toward = {0: (1, -1), 90: (0, -1), 180: (1, 1), 270: (0, 1)}[turn]
+    mw, md = kind.size(p)[:2]
+    size = fx.get("size") or ((md, mw) if turn % 180 else (mw, md))
+    at = list(fx["pos"])
+    back = at[along] + toward * size[along] / 2
+    for r in parts:
+        edge = r["min" if toward < 0 else "max"][along]
+        beyond = list(at)
+        beyond[along] = edge + toward * 0.01
+        inside = all(r["min"][i] <= at[i] <= r["max"][i] for i in (0, 1))
+        if not inside or any(all(o["min"][i] <= beyond[i] <= o["max"][i] for i in (0, 1)) for o in parts):
+            continue
+        skin = 0.011 if r["wall_tile"] or r["walls"] != "wall.paint" else 0
+        gap = (edge - back) * toward - wall / 2 - skin
+        if SLIT[0] < gap < SLIT[1]:
+            at[along] += toward * gap
+            fx = dict(fx, pos=at)
+        break
+    if fx["type"] in ("wall_cabinet", "wall_panel"):
+        gap = above - p["bottom"] - p["height"]
+        if SLIT[0] < gap < SLIT[1]:
+            fx = dict(fx, params=dict(fx.get("params") or {}, height=p["height"] + gap))
+    return fx
+
+
 def fixture(s, fx, y, h):
     """Place one fixture: collider, scale, reflection, turn, model, extra reach."""
     # Models face +Z. Nominal width, depth and local origin are independent of the unit.
@@ -272,7 +310,8 @@ def assemble(s, unit):
     for fx in fixtures:
         if fx["id"] not in hung:
             above = min(headroom(r, *fx["pos"], h) for r in by_room[fx["room"]])
-            fixture(s, fx, rooms[fx["room"]].get("floor_y", 0), above)
+            closed = snug(fx, by_room[fx["room"]], shell.get("wall_thickness", 0.12), above)
+            fixture(s, closed, rooms[fx["room"]].get("floor_y", 0), above)
         for item in carried.get(fx["id"], []):
             prop(s, item)
     for item in carried.get(None, []):

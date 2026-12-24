@@ -649,6 +649,32 @@ class Kit(unittest.TestCase):
         x, y = abs(touching[:, 0] - 13.6), abs(touching[:, 1] - drawn[:, 1].mean())
         self.assertFalse(((x > 0.425) & (y > 0.135)).any())
 
+    def test_a_slit_behind_a_thing_is_closed(self):
+        """A few millimetres that nobody can read off a photo drew dark lines on the wall."""
+        unit = smoke()
+        room = named(unit["rooms"], "studio")
+        room["rects"] = [dict(min=[11, 20], max=[15, 25])]
+        half, tall = unit["shell"]["wall_thickness"] / 2, unit["shell"]["ceiling_height"]
+        for yaw, spot in ((0, lambda g: [13, 20 + half + 0.11 + g]), (180, lambda g: [13, 25 - half - 0.11 - g]),
+                          (90, lambda g: [11 + half + 0.11 + g, 22]), (270, lambda g: [15 - half - 0.11 - g, 22])):
+            along, wall = (0 if yaw % 180 else 1), {0: 20 + half, 180: 25 - half, 90: 11 + half, 270: 15 - half}[yaw]
+            for gap, want in ((0, 0), (0.005, 0), (0.029, 0), (0.04, 0.04)):
+                fx = dict(id="it", type="split_ac", room="studio", pos=spot(gap), yaw_deg=yaw, mirror_x=False)
+                fx["size"] = blueprint.nominal_size(fx)
+                unit.update(openings=[], fixtures=[fx], props=[])
+                unit["rooms"] = [room]
+                s, _, _ = compiler.draw(unit, None)
+                drawn = np.concatenate([q[0] for _, _, q, _ in s.walk() if q.owner == "it"])[:, along * 2]
+                with self.subTest(yaw=yaw, gap=gap):
+                    self.assertAlmostEqual(abs(drawn - wall).min(), want, 2)
+                    self.assertAlmostEqual(abs(drawn - wall).min(), want, 3) if gap < 0.03 else None
+        for short, want in ((0.005, 0), (0.05, 0.05)):
+            fx = dict(id="it", type="wall_cabinet", room="studio", pos=[13, 20.3], yaw_deg=0, params=dict(bottom=2.0, height=round(tall - 2.0 - short, 4)))
+            fx["size"] = blueprint.nominal_size(fx)
+            unit.update(fixtures=[fx])
+            s, _, _ = compiler.draw(unit, None)
+            self.assertAlmostEqual(tall - self.heights(s, "it")[1], want, 2)
+
     def test_soffits_are_checked(self):
         for wrong, text in ((dict(min=[0, 0], max=[1, 1], height=2.3), "outside its room"),
                             (dict(min=[1, 1], max=[0, 0], height=2.3), "from min to max"),
