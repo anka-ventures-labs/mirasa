@@ -952,6 +952,10 @@ class Kit(unittest.TestCase):
         self.assertGreater(leaves[:, 1].min(), 0.4, "no leaf in the pot")
         self.assertAlmostEqual(leaves[:, 1].max(), 1.2, delta=0.12)
         self.assertLess(sum(len(np.asarray(q[3]).reshape(-1, 3)) for _, _, q, _ in s.walk()), 10000)
+        for style in ("bushy", "broadleaf"):
+            for _, m, q, _ in drawn(type="plant_pot", style=style).walk():
+                a, b, c = (np.asarray(q[0], float)[np.asarray(q[3]).reshape(-1, 3)[:, k]] for k in range(3))
+                self.assertGreater(np.linalg.norm(np.cross(b - a, c - a), axis=1).min(), 1e-9, f"{style} {m}")
         s = drawn(type="flowers", params=dict(spread=0.13, height=0.2))
         heads = np.array([q[0].mean(0) for _, m, q, _ in s.walk() if m == "accent.warm"])
         far = np.hypot(heads[:, 0], heads[:, 2])

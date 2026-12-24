@@ -402,7 +402,8 @@ def bush(s, foot, tall, rng, r):
 
 def leaflet(s, long):
     """A pointed leaf folded along its middle, green on both sides."""
-    half, z = np.array([0, 0.2, 0.26, 0.16, 0]) * long, np.linspace(-0.4, 0.6, 5) * long
+    # Its two ends keep a millimetre of width: a grid that runs to a point has empty triangles.
+    half, z = np.array([0.012, 0.2, 0.26, 0.16, 0.012]) * long, np.linspace(-0.4, 0.6, 5) * long
     fall = -0.22 * (z / long + 0.4) ** 2 * long
     skin = np.stack([np.stack([e * half, fall + 0.3 * half * abs(e), z], -1) for e in (-1, 0, 1)])
     for one in (skin, skin[::-1]):
