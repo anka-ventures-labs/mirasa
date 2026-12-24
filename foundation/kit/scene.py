@@ -200,7 +200,7 @@ class Scene:
         self.props[name] = label
         return name
 
-    def glow(self, a, b, reach, power, up=-1):
+    def glow(self, a, b, reach, power, up=-1, color="#ffffff"):
         # A lit strip with no realtime light of its own: the bake stores its direct pool.
         self.spec.setdefault("strips", []).append(
             {
@@ -209,6 +209,7 @@ class Scene:
                 "facing": [0, up, 0],
                 "reach": reach,
                 "power": round(power, 4),
+                **({"color": color} if color.lower() != "#ffffff" else {}),
             }
         )
 
@@ -582,9 +583,13 @@ class Scene:
             if not self.passes(m):
                 take(group, m, piece, False)
         spec = self.spec
-        return bake.lightmap(
+        atlas, checks = bake.lightmap(
             patches, lit_, structure, self.tones(cache), spec["spots"], spec.get("strips", []), draft, **options
         )
+        bake.colour(atlas, checks[0], checks[1], patches, self.tones(cache), spec.get("strips", []))
+        for tier, (values, _, starts, _) in checks[0].items():
+            atlas.pages[tier] = pack.repaint(atlas.charts, values, starts, tier, atlas.tiers[tier], atlas.plan["pages"])
+        return atlas, checks
 
     # ---------- output ----------
 

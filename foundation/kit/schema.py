@@ -288,6 +288,8 @@ def unit_schema():
                     **{"from": EYE, "to": EYE},
                     reach=num(0.3, 6),
                     power=num(0.01, 3),
+                    aim=dict(enum=["down", "up"]),
+                    color=dict(type="string", pattern="^#[0-9a-fA-F]{6}$"),
                 ),
                 0,
                 16,
@@ -375,6 +377,8 @@ def unit_schema():
                 walks=arr(arr(POINT, 2, 64), 0, 32),
                 splat=dict(type="string", pattern=r"^[\w-]{1,64}$"),
                 start=obj(curtains=dict(enum=["open", "drawn"]), television=dict(enum=["on", "off"]), lamps=dict(enum=["on", "off"])),
+                look=obj(exposure=num(0.7, 1.8), warmth=num(0.6, 1.4)),
+                sun=obj(north_deg=num(-180, 180), sky=dict(enum=["clear", "hazy"])),
             ),
         ),
     }
@@ -617,7 +621,7 @@ def exterior_schema():
     seen = obj(["opening", "shows"], opening=TEXT, photo=TEXT, note=NOTE,
                shows=dict(enum=["buildings", "city", "open", "unseen"]),
                below=arr(dict(enum=list(KINDS)), 0, len(KINDS)))  # fmt: skip
-    ground = obj(["kind", "corners"], kind=dict(enum=list(KINDS)), corners=arr(POINT, 3, 12),
+    ground = obj(["kind", "corners"], kind=dict(enum=list(KINDS)), corners=arr(POINT, 3, 12), height=num(3, 25),
                  roofs=dict(enum=["mixed", "red", "blue", "grey"]), storeys=arr(dict(type="integer", minimum=1, maximum=8), 2, 2))  # fmt: skip
     drawn = dict(land=dict(enum=["country", "city"]), seen=arr(seen, 0, 32), ground=arr(ground, 1, 48))
     return {

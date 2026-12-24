@@ -312,6 +312,48 @@ class Baking(unittest.TestCase):
         self.assertGreaterEqual(light_.min(), 0)
         self.assertGreater(good.mean(), 0.6)
 
+    def test_a_glaring_texel_leaves_the_ceiling_its_codes(self):
+        """Fifty times white beside a strip, and an ordinary wall still has fine steps."""
+        values, _, starts, _ = self.made["web"]
+        glare = values.copy()
+        glare[starts[0], [pack.LAMP, pack.POOL]] = 50
+        spec = self.map.tiers["web"]
+        plain, bent = (paint(self.map.charts, glare, starts, "web", spec, self.map.plan["pages"])[0]
+                       for paint in (pack.paint, pack.repaint))  # fmt: skip
+        self.assertGreater(plain["scale"][1], 40)
+        self.assertLess(bent["scale"][1], 1.51)
+        # Ordinary light comes back as it was, on average and at each texel within one code.
+        i = max(range(len(self.map.charts)), key=lambda i: starts[i + 1] - starts[i])
+        c = self.map.charts[i]
+        (x, y), (w, h) = c.rect["web"], c.samples("web")
+        got = (bent["light"][y : y + h, x : x + w, 0] / 255.0) ** 2 * bent["scale"][0]
+        want = pack.brightest(values)[starts[i] : starts[i + 1], pack.SKY].reshape(h, w)
+        self.assertAlmostEqual(got.mean() / want.mean(), 1, 2)
+        code = abs(np.sqrt(got / bent["scale"][0]) - np.sqrt(want / bent["scale"][0])) * 255
+        self.assertLess(code.max(), 1.01)
+        self.assertLess(code[[0, -1]].max(), 0.51, "an edge must equal the one across its seam")
+
+    def test_a_coloured_strip_tints_what_it_shines_on(self):
+        s = scene("atlas")
+        for y in (-0.05, 2.85):
+            s.box("wall", 0, y, 0, 3, 0.1, 3)
+        s.box("wall", 0, 1.4, -1.55, 3, 2.8, 0.1)
+        s.glow((-1, 2.6, -1.3), (1, 2.6, -1.3), 1.0, 0.5, 1, "#ffb040")
+        made, (tiers, _, pairs) = s.lightmap(NOWHERE, True, say=lambda text: None)
+        i = next(i for i, c in enumerate(made.charts) if c.patch.flat and c.patch.n[0][1] < -0.9 and c.patch.p[0][1] > 2)
+        values, _, starts, _ = tiers["web"]
+        part = values[starts[i] : starts[i + 1]]
+        lit = part[part[:, pack.LAMP].argmax()]
+        self.assertGreater(lit[0], 2 * lit[2], "amber beside the strip")
+        far = part[part[:, pack.LAMP].argmin()]
+        self.assertLess(far[0], 1.3 * far[2] + 1e-6, "and white away from it")
+        self.assertLess(made.pages["web"][0]["scale"][1], 1.51, "amber keeps to the range too")
+        for a, side, _, b, other, _ in pairs:
+            _, _, _, shapes = tiers["web"]
+            one, two = (values[starts[k] + pack.side_index(shapes[k], e)] for k, e in ((a, side), (b, other)))
+            if len(one) == len(two):
+                np.testing.assert_allclose(one[:, :3], two[:, :3], atol=0.02)
+
     def test_same_input_same_pages(self):
         again, _ = self.s.lightmap(NOWHERE, True, say=lambda text: None)
         for one, two in zip(self.map.pages["web"], again.pages["web"]):

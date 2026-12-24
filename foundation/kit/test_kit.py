@@ -17,7 +17,7 @@ from foundation.assets import fetch
 from foundation.atum.roomlight.atlas import FLOOR, Chart, Patch
 from foundation.atum.solids.check import cast
 from foundation.atum.solids.check import check as solid_check
-from foundation.kit import ARCHETYPES, bath, blueprint, catalog, gates, schema, shell
+from foundation.kit import ARCHETYPES, batch, bath, blueprint, catalog, gates, schema, shell
 from foundation.kit.scene import Scene
 from foundation.materials import palette as colours
 from foundation.tools import new_unit
@@ -735,6 +735,40 @@ class Kit(unittest.TestCase):
         with self.assertRaisesRegex(blueprint.UnitError, "an accent lies on a wall"):
             blueprint.references(unit, roles)
 
+    def points_of(self, **fixed):
+        """All corners of one fixture, from its own place on the floor."""
+        s = self.draw_one(**fixed)
+        return np.concatenate([q[0] for _, _, q, _ in s.walk() if q.owner == "it"]) - [13.6, 0, 22.4]
+
+    def test_an_island_keeps_its_size_and_its_open_bay(self):
+        for given in ({}, dict(radius=0), dict(radius=0.6, bays=["open"]),
+                      dict(bays=["door", "open", "drawers"], widths=[1, 2, 1], back="inset")):  # fmt: skip
+            with self.subTest(given):
+                points = self.points_of(type="kitchen_island", params=given)
+                np.testing.assert_allclose(np.ptp(points, axis=0), [1.8, 0.9, 0.85], atol=0.012)
+        with self.assertRaisesRegex(ValueError, "one width for each bay"):
+            self.draw_one(type="kitchen_island", params=dict(widths=[1, 2]))
+
+    def test_a_slab_table_takes_its_height(self):
+        for legs in ("trestles", "corners", "plinth"):
+            given = dict(height=0.35, thickness=0.02, legs=legs)
+            tall = self.points_of(type="coffee_table", style="slab", params=given)[:, 1]
+            self.assertAlmostEqual(tall.max(), 0.35, 3)
+            self.assertAlmostEqual(tall.min(), 0, 3)
+        item = ARCHETYPES["coffee_table"]
+        self.assertEqual(item.places(item.fill("slab", given))["top"][1], 0.35)
+
+    def test_a_front_with_a_rounded_corner(self):
+        """Rounded on the side it names, square on the other, and as wide as before."""
+        for kind in ("wall_panel", "low_cabinet", "wall_cabinet"):
+            for at, away in (("left", 1), ("right", -1)):
+                points = self.points_of(type=kind, params=dict(width=1.0, depth=0.3, rounded=at, radius=0.2))
+                front = points[points[:, 2] > points[:, 2].max() - 0.021]
+                with self.subTest(kind=kind, at=at):
+                    self.assertAlmostEqual(np.ptp(points[:, 0]), 1.0, 2)
+                    self.assertGreater((front[:, 0] * away).max(), 0.47)
+                    self.assertLess((-front[:, 0] * away).max(), 0.42)
+
     def test_every_window_may_have_its_own_curtain(self):
         unit = smoke()
         pane = next(o for o in unit["openings"] if o.get("curtain"))
@@ -818,7 +852,8 @@ class Kit(unittest.TestCase):
 
     def test_new_shapes_have_no_faces_turned_inside_out(self):
         """The smooth normals of a swept skin agree with the winding of its triangles."""
-        for fixed in (dict(type="chair", style="tub"), dict(type="chandelier"), dict(type="bar_pendant", style="globes"),
+        for fixed in (dict(type="chair", style="tub"), dict(type="chair", style="wing"), dict(type="chair", style="lounge"),
+                      dict(type="chandelier"), dict(type="bar_pendant", style="globes"),
                       dict(type="bathtub"), dict(type="wash_counter"), dict(type="wall_fan"), dict(type="wall_panel", style="ribbed"),
                       dict(type="toilet", style="wall_hung", params=dict(lid="open")), dict(type="coffee_table", style="oval_glass")):
             s = self.draw_one(**fixed)
@@ -959,6 +994,24 @@ class Kit(unittest.TestCase):
             blueprint.outlook(unit, spec)
         side["foot_deg"] = 5
         blueprint.outlook(unit, spec)
+
+    def test_a_mirror_needs_a_view(self):
+        """The rule of the player's own mirrors, on the plan: turned away from, it sleeps."""
+        room = dict(id="bath", floor_y=0, min=[0, 0], max=[3, 3])
+        glass = dict(pos=[1.5, 1.5, 0.05], yaw=0, width=0.8, height=0.8, room="bath", owner="basin")
+        view = lambda *target: [["a", [1.5, 1.5, 2.5], list(target), 70]]  # noqa: E731
+        frame = dict(rooms=[room], mirrors=[glass], colliders=[], views=view(1.5, 1.4, 0))
+        self.assertEqual(gates.asleep(frame), [])
+        self.assertEqual(gates.asleep(dict(frame, views=view(1.5, 1.4, 5))), ["basin"])
+        wall = dict(at=[1.5, 1, 1.2], size=[3, 2, 0.1], kind="wall")
+        self.assertEqual(gates.asleep(dict(frame, colliders=[wall])), ["basin"])
+
+    def test_boxes_of_one_room_know_each_other(self):
+        """Their reflections mix at the joint. Another room's box behind a wall stays out."""
+        box = lambda x, z, w, d: dict(pos=[x, 1.4, z], size=[w, 2.8, d])  # noqa: E731
+        probes = [box(1, 1, 2, 2), box(3, 1, 2, 2), box(1, 3, 2, 2), box(6, 6, 1, 1)]
+        batch.neighbours(probes, ["living", "living", "bed", "living"])
+        self.assertEqual([q.get("beside") for q in probes], [[1], [0], None, None])
 
     def test_loose_props_and_floors_are_labelled(self):
         for folder in UNITS:

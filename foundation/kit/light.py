@@ -4,7 +4,8 @@
     L2  texels per metre on walls, floors and ceilings
     L3  a filled gutter around every chart
     L4  no dark wedge along a chart's edge that nearby things do not explain
-    L5  both sides of a seam show the same light, and no read crosses into another chart
+    L5  both sides of a seam show the same light, no read crosses into another chart, and the
+        eight bits are fine enough for a smooth ceiling
     L6  the lamps still light a room at night, and four periods look different, in a browser
     L7  no vertex light beside the lightmap, and the player decodes it as it was baked
     G4  bake time and peak memory
@@ -36,6 +37,11 @@ SHADE = 0.6
 SLOT = (0.7, 0.25)
 # L5: allowed step across a seam, and the light under which eight bits cannot say.
 STEP, BLACK = 0.03, 0.01
+# Two sides that share less than one native texel, in metres, only touch at a corner.
+TOUCH = 0.011
+# One code of the image against the light on an ordinary wall. Coarser, and a smooth ceiling
+# shows as patches: a glaring texel beside a lamp has taken the whole range for itself.
+CODE = 0.08
 NIGHT = 20.0
 # How much of the picture must change its tone from one hour to the next. A deep corner far
 # from its window reaches 0.09 between morning and noon, a player that ignores the hour 0.
@@ -470,6 +476,8 @@ def l5(kept, nodes, space, tier, pages, problems, report):
         one, two = charts[i], charts[j]
         if not (one["structure"] and two["structure"]):
             continue
+        if abs(ka[-1] - ka[0]) * one["metres"][a > 1] < TOUCH:
+            continue
         t = np.linspace(0, 1, 9)[1:-1]
         ends = [np.interp(t, np.linspace(0, 1, len(k)), k) for k in (ka, kb)]
         at = side(one["rects"][tier], a, ends[0]), side(two["rects"][tier], b, ends[1])
@@ -487,7 +495,7 @@ def l5(kept, nodes, space, tier, pages, problems, report):
         code = 2 * np.sqrt(level * np.c_[pages.scales[one["page"]][:1], pages.scales[one["page"]][1:].max()]) / 255
         step = np.where((level > BLACK) & clear, np.maximum(step - code / np.maximum(level, 1e-9), 0), 0)
         steps.append(step.max(0))
-        colours.append(float(np.where(clear[:, 0] & (level.max(1) > BLACK), abs(first[:, 4:] - other[:, 4:]).max(1), 0).max()))
+        colours.append(float(np.where(clear[:, 0] & (level.max(1) > BLACK), np.maximum(abs(first[:, 4:] - other[:, 4:]).max(1) - 1 / 255, 0), 0).max()))
         spots.append((float(step.max()), one, two))
     if not steps:
         return
@@ -503,6 +511,27 @@ def l5(kept, nodes, space, tier, pages, problems, report):
                                f"{worst[0]:.1%} on {worst[1]['node']} {worst[1]['finish']}"))  # fmt: skip
     if max(colours) > STEP:
         problems.append(("L5", f"{tier}: the tint steps by {max(colours):.1%} across a seam"))
+
+
+def codes(kept, tier, pages, problems, report):
+    """How much one code of 255 changes the light where walls and ceilings really are."""
+    coarse = {}
+    for page in range(len(pages.scales)):
+        flat = [pages.chart(page, *c["rects"][tier]).reshape(-1, 4)[::7, :3]
+                for c in kept["charts"] if c["structure"] and c["page"] == page]  # fmt: skip
+        if not flat:
+            continue
+        flat = np.concatenate(flat)
+        for k, name in enumerate(("sky", "lamp", "pool")):
+            lit = flat[:, k][flat[:, k] > BLACK]
+            if len(lit) > 100:
+                step = 2 / 255 * float(np.sqrt(pages.scales[page][k] / np.median(lit)))
+                coarse[name] = round(max(coarse.get(name, 0), step), 4)
+    report[tier]["code"] = coarse
+    for name, step in coarse.items():
+        if step > CODE:
+            problems.append(("L5", f"{tier}: one code of the {name} light is {step:.0%} on an ordinary wall, at most {CODE:.0%}: "
+                                   "a glaring spot has taken the range"))  # fmt: skip
 
 
 def sentinel(kept, tier, frame, problems):
@@ -675,6 +704,7 @@ def built(build, nodes, frame):
         l4(kept, scenes[tier], space, tier, pages, problems, report, owners if scenes[tier] is nodes else {})
         if record.get("mode") != "draft":
             l5(kept, scenes[tier], space, tier, pages, problems, report)
+            codes(kept, tier, pages, problems, report)
         sentinel(kept, tier, frame, problems)
     if record.get("mode") == "draft":
         # Its few texels step where the finished light does not.

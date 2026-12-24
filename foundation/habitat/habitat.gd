@@ -24,11 +24,13 @@ func setup(model, data, blocks, eye, screen=null):
 			cloth.shader=preload("sheer.gdshader")
 			thin.append(cloth)
 	for c in data.get("curtains",[]):
-		if c.get("drapes",true): continue
+		var parted=float(c.get("parted",0.))
+		if c.get("drapes",true) and parted==0.: continue
 		var panel=model.find_child(c.name,false,false)
 		for i in panel.mesh.get_surface_count():
 			var cloth=panel.get_surface_override_material(i)
-			if not cloth.get_shader_parameter("sheer"): tied.append(cloth)
+			if cloth.get_shader_parameter("sheer"): cloth.set_shader_parameter("extent",c.span*(1.-parted))
+			elif not c.get("drapes",true): tied.append(cloth)
 	var start=data.get("start",{})
 	if start.get("curtains","")=="drawn":
 		closed=true

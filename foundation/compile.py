@@ -177,6 +177,8 @@ def project_frame(s, unit, rects):
         walks=tour.get("walks", []),
         splat=tour.get("splat"),
         start=tour.get("start", {}),
+        sun=tour.get("sun", {}),
+        look=tour.get("look", {}),
         plan=dict(
             status=evidence["plan"]["status"],
             dimensions=evidence.get("scale", {}).get("dimensions", "estimated"),

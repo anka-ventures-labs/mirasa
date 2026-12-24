@@ -10,14 +10,60 @@ from embreex.mesh_construction import TriangleMesh
 from embreex.rtcore_scene import EmbreeScene
 
 # SPOT is the cone that foundation/godot/tour.gd gives its live downlights too.
+from foundation.atum.roomlight import atlas as shared
 from foundation.atum.roomlight.bake import (  # noqa: F401
-    LIFT, LUMA, PULL, RIM, SEAM, SPOT, THIN, TRUSTED, Room, alike, lightmap, spot_falloff, visible,
+    LIFT, LUMA, PULL, RIM, SEAM, SPOT, THIN, TRUSTED, Points, Room, alike, lamplight, lightmap, spot_falloff, turned, visible,
 )  # fmt: skip
 from foundation.atum.roomlight.bake import overcast as sky
 
 RAYS = 96
 BOUNCES = 6
 CLEAR = ("glass", "sheer")
+
+
+def hue(color):
+    """A display colour as linear light of luminance one."""
+    c = np.array([int(color[i : i + 2], 16) for i in (1, 3, 5)]) / 255
+    c = np.where(c > 0.04045, ((c + 0.055) / 1.055) ** 2.4, c / 12.92)
+    return (c / max(float(c @ LUMA), 1e-6)).astype("f4")
+
+
+def colour(light, made, joints, patches, rho, strips):
+    """Give coloured strips their colour, in place, on what they shine on directly.
+
+    The shared bake knows white strips only. Their brightness is right, and the tint of a
+    texel is the colour of all its light, so the white share is exchanged for a coloured one."""
+    strips = [item for item in strips if "color" in item]
+    if not strips:
+        return
+    room = Room(patches, rho)
+    top = "native" if "native" in made else "web"
+    for i, c in enumerate(light.charts):
+        w, h = c.fine
+        near = []
+        low, high = c.patch.p.min(0), c.patch.p.max(0)
+        for item in strips:
+            a, b = np.array(item["from"]), np.array(item["to"])
+            gap = np.maximum(np.maximum(low - np.maximum(a, b), np.minimum(a, b) - high), 0)
+            if np.linalg.norm(gap) < item["reach"]:
+                near.append(item)
+        if not near:
+            continue
+        s, t = ((np.linspace(0, 1, n) if n > 1 else np.array([0.5])) * v for n, v in zip((w, h), c.patch.size))
+        x, y = np.meshgrid(s, t)
+        points = Points(c.patch, x.ravel(), y.ravel())
+        change = np.zeros((h, w, 3), "f4")
+        for item in near:
+            _, white = lamplight(room, c.patch.scope, points, (), [item])
+            change += (white[:, None] * (hue(item["color"]) - 1)).reshape(h, w, 3)
+        for tier, (values, _, starts, shapes) in made.items():
+            less = change if tier == top else shared.halve(change, *shapes[i][::-1])
+            span = slice(starts[i], starts[i + 1])
+            values[span, :3] = np.maximum(values[span, :3] + less.reshape(-1, 3), 0)
+    # Each side was coloured by itself. Join them again as the shared bake did.
+    for tier, (values, _, starts, shapes) in made.items():
+        shared.stitch(values, joints[tier], shapes, starts, 8 if tier == "native" else 5,
+                      lambda i, shape: turned(light.charts[i].patch, shape))  # fmt: skip
 
 
 def static(group):

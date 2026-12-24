@@ -256,7 +256,8 @@ def foreign(folder, build):
     frame = (build / "web/unit_frame.json").read_bytes()
 
     def rule(words):
-        return re.compile("(?<![a-z0-9])(" + "|".join(map(re.escape, sorted(words))) + ")(?![a-z0-9])")
+        # The decimals of a measure are no unit number: 2.1615 does not name a flat 1615.
+        return re.compile(r"(?<![a-z0-9])(?<!\d\.)(" + "|".join(map(re.escape, sorted(words))) + r")(?![a-z0-9])")
 
     plain, binary = rule(words or {"\0" * 32}), rule({w for w in words if len(w) >= LONG} or {"\0" * 32})
 
@@ -418,6 +419,54 @@ def data_gate(folder):
     return unit, palette, problems
 
 
+def asleep(frame, aspect=1.6):
+    """Mirrors that none of the listed views brings to life, by the rule of tour.gd (facing_mirror).
+
+    Judged in the desktop window of web_check.mjs, which checks it again on the export (W7)."""
+    walls = [(np.array(c["at"])[[0, 2]] - np.array(c["size"])[[0, 2]] / 2, np.array(c["at"])[[0, 2]] + np.array(c["size"])[[0, 2]] / 2)
+             for c in frame["colliders"] if c.get("kind") == "wall"]  # fmt: skip
+
+    def walled(a, b):
+        way = b - a
+        way = np.where(abs(way) < 1e-9, 1e-9, way)
+        for low, high in walls:
+            near, far = np.sort([(low - a) / way, (high - a) / way], 0)
+            if max(near.max(), 0) <= min(far.min(), 1):
+                return True
+        return False
+
+    woken, tall = set(), np.tan(np.radians(40))
+    for _, eye, target, _ in frame["views"]:
+        here = room_at(frame, eye[0], eye[2])
+        floor = next((r["floor_y"] for r in frame["rooms"] if r["id"] == here), 0)
+        eye = np.array([eye[0], floor + 1.57, eye[2]])
+        ahead = np.array(target) - eye
+        ahead /= np.linalg.norm(ahead)
+        right = np.cross(ahead, [0, 1, 0])
+        right /= max(np.linalg.norm(right), 1e-9)
+        up = np.cross(right, ahead)
+        best = None
+        for i, m in enumerate(frame["mirrors"]):
+            yaw, at = np.radians(m["yaw"]), np.array(m["pos"], float)
+            along, out = np.array([np.cos(yaw), 0, -np.sin(yaw)]), np.array([np.sin(yaw), 0, np.cos(yaw)])
+            q = eye - at
+            if not 0.08 < q @ out < 9 or abs(q @ along) >= 4:
+                continue
+            half, rise = m["width"] / 2, m.get("height", 0.917) / 2
+            if all(walled(eye[[0, 2]], (at + along * half * 0.98 * k + out * 0.03)[[0, 2]]) for k in (-1, -0.5, 0, 0.5, 1)):
+                continue
+            seen = [at, *(at + along * half * a + np.array([0, rise * b, 0]) for a in (-1, 1) for b in (-1, 1))]
+            if not any((p - eye) @ ahead > 0.05 and abs((p - eye) @ right) < (p - eye) @ ahead * tall * aspect
+                       and abs((p - eye) @ up) < (p - eye) @ ahead * tall for p in seen):  # fmt: skip
+                continue
+            score = np.linalg.norm(q) + (0 if m.get("room") == here else 2.5)
+            if best is None or score < best[0]:
+                best = score, i
+        if best:
+            woken.add(best[1])
+    return [m["owner"] for i, m in enumerate(frame["mirrors"]) if i not in woken]
+
+
 def layout(unit, palette, frame, points, problems):
     record(problems, "B3", passages(unit, frame))
     record(problems, "B4", reach(frame, unit))
@@ -456,6 +505,8 @@ def static(folder):
         return np.concatenate(found) if found else None
 
     layout(unit, palette, s.spec, points, problems)
+    if blind := asleep(s.spec):
+        problems.append(("W7", f"no listed view shows these mirrors: {', '.join(blind)}. Aim one at each"))
     return dict(problems=problems, assumed=assumed(unit), ok=not problems)
 
 

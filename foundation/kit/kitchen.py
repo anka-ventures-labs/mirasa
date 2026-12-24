@@ -453,6 +453,76 @@ def peninsula(s, p):
 
 
 @archetype(
+    "kitchen_island",
+    "Kitchen",
+    "fixture",
+    params=dict(
+        length=num(1.8, 0.9, 3.6),
+        depth=num(0.85, 0.5, 1.4),
+        height=num(0.9, 0.8, 1.1),
+        radius=num(0.2, 0, 0.6, "Of the four upright corners. 0 for square ones."),
+        top_thickness=num(0.04, 0.012, 0.12),
+        overhang=num(0.02, 0, 0.4, "Of the top, all round."),
+        bays=dict(
+            type="array", items=dict(enum=["drawers", "drawers_2", "door", "open"]), minItems=1, maxItems=6,
+            default=["drawers", "drawers", "door"], description="The front from left to right, between the rounded corners.",
+        ),
+        widths=dict(
+            type="array", items=dict(type="number", minimum=0.15, maximum=1.5), maxItems=6, default=[],
+            description="Relative widths of the bays. Left out, they are equal.",
+        ),
+        back=pick("plain", "plain", "inset", note="Inset: a panel of its own finish between the corners of the far side."),
+        lift=num(0.06, 0, 0.2, "Recess under the body."),
+    ),
+    slots=dict(body="joinery.white", counter="stone.counter", recess="joinery.deep", inset="joinery.mid"),
+    nominal=lambda p: (p["length"], p["depth"], 0, 0),
+    supports=lambda p: {"counter": (0, p["height"], 0)},
+    landing=lambda p: (p["height"],),
+)
+def kitchen_island(s, p):
+    """A free-standing island with rounded corners, a stone top, drawers, doors or open bays in front and a plain or inset back."""
+    w, d, h, thick, lift = p["length"], p["depth"], p["height"], p["top_thickness"], p["lift"]
+    # Behind an open bay both halves of the body must still hold a whole corner.
+    most = (0.3 if "open" in p["bays"] else 0.46) * min(w, d)
+    r = min(p["radius"], most)
+    s.prism("stone.counter", 0, h - thick / 2, 0, w, thick, d, (r,) * 4, 14)
+    bw, bd, under = w - 2 * p["overhang"], d - 2 * p["overhang"], h - thick
+    q = min(max(r - p["overhang"], 0), most)
+    if lift:
+        s.box("joinery.deep", 0, lift / 2, 0, bw - 2 * q - 0.06, lift, bd - 0.1)
+    tall, middle = under - lift, (under + lift) / 2
+    run = bw - 2 * q
+    share = np.array(p["widths"] or [1.0] * len(p["bays"]), float)
+    if len(share) != len(p["bays"]):
+        raise ValueError("kitchen_island: give one width for each bay, or none")
+    joints = np.r_[0, np.cumsum(share / share.sum())] * run - run / 2
+    deep = min(0.42, bd * 0.6, bd - 2.1 * q)
+    opened = [(a, b) for kind, a, b in zip(p["bays"], joints, joints[1:]) if kind == "open"]
+    if not opened:
+        s.prism("joinery.white", 0, middle, 0, bw, tall, bd, (q,) * 4, 14)
+    else:
+        # The body in three: its back, and in front what stands between the open bays.
+        s.prism("joinery.white", 0, middle, -deep / 2, bw, tall, bd - deep, (0, 0, q, q), 14)
+        front = bd / 2 - deep / 2
+        ends = [-bw / 2, *(v for pair in opened for v in pair), bw / 2]
+        for k in range(0, len(ends), 2):
+            a, b = ends[k], ends[k + 1]
+            if b - a > 0.004:
+                left, right = (min(q, 0.97 * (b - a)) if at else 0 for at in (k == 0, k == len(ends) - 2))
+                s.prism("joinery.white", (a + b) / 2, middle, front, b - a, tall, deep, (left, right, 0, 0), 14)
+        for a, b in opened:
+            for y in (lift + 0.009, middle, under - 0.009):
+                s.box("joinery.white", (a + b) / 2, y, front - 0.004, b - a, 0.018, deep - 0.008, 0.001)
+    for kind, a, b in zip(p["bays"], joints, joints[1:]):
+        rows = {"drawers": 3, "drawers_2": 2, "door": 1}.get(kind, 0)
+        for j in range(rows):
+            each = (tall - 0.012) / rows
+            s.box("joinery.white", (a + b) / 2, lift + 0.006 + (j + 0.5) * each, bd / 2 + 0.004, b - a - 0.004, each - 0.012, 0.012, 0.0015)
+    if p["back"] == "inset":
+        s.box("joinery.mid", 0, middle, -bd / 2 - 0.002, run, tall - 0.004, 0.008, 0.001)
+
+
+@archetype(
     "fridge",
     "Kitchen",
     "fixture",

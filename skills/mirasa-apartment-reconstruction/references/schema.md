@@ -83,7 +83,7 @@ left out. Photos of a home with neutral lamps want about `fff8f0`: set it before
 | `cornice` | `false` for a room without the crown moulding |
 | `label_pos` | Where the plan writes the name |
 | `finishes` | `floor`, `walls`, `wall_tile` (or `null`): roles of the palette |
-| `lighting` | `downlights`: `auto`, `none` or points. `strips`: `from`, `to`, `reach`, `power` |
+| `lighting` | `downlights`: `auto`, `none` or points. `strips`: `from`, `to`, `reach`, `power`, `aim` (`down`, or `up` for a cove that washes the ceiling) and `color` when its light is not that of the lamps: an amber cove is about `#ffc060` |
 | `audio` | `floor`: `wood`, `tile`, `balcony` or `carpet`. Usually follows from the finish |
 
 ```json rooms
@@ -197,7 +197,12 @@ lists of points that must stay free, one from the entrance to every room. `splat
 and `"lamps": "off"` when the photos show plain daylight: they come on at night, or when somebody presses the switch.
 Only for a home where daylight reaches every room: a kitchen or a hall without a window turns dark and blotchy. A door with
 `"shut": true` is drawn open, so its rooms are checked and lit, and a visit starts with it shut. With `"drapes": false` a curtain
-draws its sheers only.
+draws its sheers only, and `"parted": 0.3` leaves that share of the opening free between them.
+
+`look` holds the `exposure` (0.7 to 1.8) and the `warmth` (0.6 to 1.4) of the photos beside the ones the player starts from, both 1.
+Do not guess them: `python foundation/tools/look.py` measures both. `sun` says how daylight falls: `north_deg` is where north lies
+on the plan, clockwise from its top (-Z), and then the sun enters only the windows it really reaches. `"sky": "hazy"` keeps its patches
+faint, for photos without any hard sunlight.
 
 ```json tour
 {
@@ -288,8 +293,9 @@ the wanted colour by it in linear light. `"relief": false` keeps a polished slab
   chooses. A face has `storey_m`, `width_m` before it repeats, `bays` (`window`, `balcony`, `recess` or `panel`, with the span `x` in
   metres), `fins` and `paint` (`wall`, `slab`, `glass`, `rail`, `frame`, `panel`, `cream`) in the colours of the photo.
 - `ground` of both lists what the photos show on the ground, from far to near where they overlap: `kind` (`court` for tennis, `lawn`,
-  `garden`, `trees`, `water`, `road`, `paving` or `houses`) and the `corners` once round, `[x, z]` from `anchor`. `houses` take `roofs`
-  (`mixed`, `red`, `blue`, `grey`) and `storeys`, a range. `nearby.py` finds the corners from marks in a photo.
+  `garden`, `trees`, `water`, `road`, `paving`, `earth` for a building site, `yard` for a bus station or a car park, or `houses`) and the
+  `corners` once round, `[x, z]` from `anchor`. A long `road` with four corners gets lanes and cars, and with a `height` it stands on piers.
+  `houses` take `roofs` (`mixed`, `red`, `blue`, `grey`) and `storeys`, a range. `nearby.py` finds the corners from marks in a photo.
 - `land` of both is `country` or `city`. A city is filled with houses, trees and streets wherever nothing else stands. `seen` says what the photos show, one row for every window, louvre and rail that looks
   outside: `opening`, `shows` (`buildings`, `city`, `open` or `unseen`) and the `photo`. For a balcony rail,
   `below` lists the kinds that the photo shows on the ground, or nothing: `[]`. B2 fails for a home with a gallery when a row is missing, or when a photo shows buildings or a city and the view does not.

@@ -75,7 +75,7 @@ func vec(a):
 func _ready():
 	unit.load_frame()
 	spec = unit.spec
-	lamp_color = Color(spec.get("lamp_color","fff0dc"))
+	lamp_color = balanced(Color(spec.get("lamp_color","fff0dc")).srgb_to_linear()).linear_to_srgb()
 	get_window().title = spec.title
 	for i in unit.viewpoints.size():
 		var id=unit.room_id_at(unit.viewpoints[i].pos)
@@ -493,13 +493,26 @@ func shaded(m,inside,room,loose=false,page=-1):
 	if room>=0:
 		var r=rooms_seen[room]
 		s.set_shader_parameter("probed",1.)
-		s.set_shader_parameter("probe_map",r.map)
 		s.set_shader_parameter("probe_n",float(r.n))
-		s.set_shader_parameter("probe_min",vec(r.pos)-vec(r.size)*.5)
-		s.set_shader_parameter("probe_max",vec(r.pos)+vec(r.size)*.5)
-		s.set_shader_parameter("probe_at",vec(r.capture))
-		var scale=r["scale%d" % r.n]
-		s.set_shader_parameter("probe_scale",Vector2(scale[0],scale[1]))
+		var boxes=[r]
+		for i in r.get("beside",[]): boxes.append(rooms_seen[int(i)])
+		var low=PackedVector3Array()
+		var high=PackedVector3Array()
+		var eye=PackedVector3Array()
+		var scales=PackedVector2Array()
+		for k in 4:
+			var b=boxes[mini(k,boxes.size()-1)]
+			low.append(vec(b.pos)-vec(b.size)*.5)
+			high.append(vec(b.pos)+vec(b.size)*.5)
+			eye.append(vec(b.capture))
+			var scale=b["scale%d" % b.n]
+			scales.append(Vector2(scale[0],scale[1]))
+			if k<boxes.size(): s.set_shader_parameter("probe_map%s" % (str(k) if k else ""),b.map)
+		s.set_shader_parameter("probe_count",boxes.size())
+		s.set_shader_parameter("probe_min",low)
+		s.set_shader_parameter("probe_max",high)
+		s.set_shader_parameter("probe_at",eye)
+		s.set_shader_parameter("probe_scale",scales)
 		s.set_shader_parameter("loose",1. if loose else 0.)
 	made[key]=s
 	surfaces.append(s)
@@ -525,8 +538,18 @@ func light_surface(s):
 	s.set_shader_parameter("sky_light",Vector3(sky.r,sky.g,sky.b))
 	s.set_shader_parameter("lamp_light",Vector3(lamp.r,lamp.g,lamp.b))
 
+# The white balance and exposure of the listing's own photos (foundation/tools/look.py).
+func balanced(c: Color) -> Color:
+	var w=sqrt(float(spec.get("look",{}).get("warmth",1.)))
+	return Color(c.r*w,c.g,c.b/w)
+
+func expose():
+	# A home photographed by daylight alone. The camera opens up for it, as the photographer's did.
+	var alone=spec.get("start",{}).get("lamps","")=="off" and period!=3 and not lit
+	env.tonemap_exposure=(1.12 if baked else .857)*(DAYLIGHT if alone else 1.)*float(spec.get("look",{}).get("exposure",1.))
+
 func sky_strength(t):
-	return Color(["dfe9f7","e6eef8","ffd9b8","5d74ad"][t]).srgb_to_linear()*[1.5,1.8,1.3,.04][t]
+	return balanced(Color(["dfe9f7","e6eef8","ffd9b8","5d74ad"][t]).srgb_to_linear()*[1.5,1.8,1.3,.04][t])
 
 func lamp_strength():
 	return lamp_color.srgb_to_linear()*(LAMP if lit else 0.)
@@ -659,9 +682,7 @@ func fill(at,c,e,r,day=false):
 func set_time(t):
 	period=t
 	if waiting: lit=t==3
-	# A home photographed by daylight alone. The camera opens up for it, as the photographer's did.
-	if spec.get("start",{}).get("lamps","")=="off":
-		env.tonemap_exposure=(1.12 if baked else .857)*(DAYLIGHT if t!=3 and not lit else 1.)
+	expose()
 	var sky_file=[0,1,2,0][t]
 	if sky_file!=sky_shown:
 		sky_shown=sky_file
@@ -688,9 +709,14 @@ func set_time(t):
 	env.ambient_light_energy=[.38,.402,.326,.288][t]
 	env.fog_light_color=Color(["d0dbea","ccdcee","f8c194","233453"][t])
 	sun.rotation_degrees=Vector3([-24,-42,-18,-39][t],[156,196,168,180][t],0)
+	var known=spec.get("sun",{})
+	if known.has("north_deg"):
+		# Where the sun stands over Vietnam, clockwise from north, on a plan whose top is -Z.
+		sun.rotation_degrees.y=180.-([105.,160.,255.,140.][t]+float(known.north_deg))
 	for s in outside: s.set_shader_parameter("sunward",sun.global_basis.z)
 	sun.light_color=Color(["fff7eb","fff5e0","ffad5c","7398d4"][t])
-	sun.light_energy=[1.19,1.45,1.78,.166][t]
+	# In hazy air the light is as strong but comes from everywhere, and the patches are faint.
+	sun.light_energy=[1.19,1.45,1.78,.166][t]*(.22 if known.get("sky","")=="hazy" else 1.)
 	sun.light_specular=.49 if t==2 else .71
 	glass_shader.set_shader_parameter("night",float(t==3))
 	for m in frosted: m.emission_energy_multiplier=frosted[m]*[.85,1.,.7,.02][t]

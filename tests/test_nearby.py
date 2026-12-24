@@ -187,6 +187,24 @@ class Ground(unittest.TestCase):
         self.assertGreater(np.linalg.norm(middles, axis=1).min(), 14)
         self.assertLess(middles[:, 1].max(), 8, "nothing behind the home")
 
+    def test_a_road_has_cars_and_may_stand_on_piers(self):
+        road = [[-30, -150], [70, -150], [70, -136], [-30, -136]]
+        flat = self.lay(ground=[dict(kind="road", corners=road)])
+        cars = [p for p, _ in flat if p[:, 1].min() > -49.7 and np.ptp(p[:, 0]) < 13]
+        self.assertGreater(len(cars), 4)
+        for p in cars:
+            self.assertTrue(town.within(p[:, [0, 2]], np.array(road, float) * [1.02, 1]).all(), p)
+        high = self.lay(ground=[dict(kind="road", corners=road, height=9)])
+        self.assertLess(np.concatenate([p for p, _ in high])[:, 1].min(), -49.9, "piers reach the ground")
+        self.assertAlmostEqual(max(p[:, 1].max() for p, _ in high), -50 + 0.2 + 9 + 1.45, delta=1.7)
+
+    def test_a_yard_is_full_of_vehicles_inside_its_fence(self):
+        yard = [[-60, -140], [0, -140], [0, -80], [-60, -80]]
+        drawn = self.lay(ground=[dict(kind="yard", corners=yard)])
+        parked = [p for p, _ in drawn if np.ptp(p[:, 0]) < 12 and np.ptp(p[:, 2]) < 12]
+        self.assertGreater(len(parked), 60)
+        self.assertGreater(np.concatenate(parked)[:, 0].min(), -66)
+
     def test_the_same_town_each_time(self):
         one, two = (self.lay(land="city") for _ in range(2))
         self.assertEqual(len(one), len(two))

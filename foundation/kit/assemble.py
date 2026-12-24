@@ -304,7 +304,7 @@ def assemble(s, unit):
         opening(s, op, by_room, h, shell.get("wall_thickness", 0.12), detail, skirting)
     for room in unit["rooms"]:
         for strip in room.get("lighting", {}).get("strips", []):
-            q = get("led_strip").fill(None, {k: strip[k] for k in ("reach", "power") if k in strip})
+            q = get("led_strip").fill(None, {k: strip[k] for k in ("reach", "power", "aim", "color") if k in strip})
             led_strip(s, dict(q, **{"from": strip["from"], "to": strip["to"]}))
     carried = {}
     for item in props:

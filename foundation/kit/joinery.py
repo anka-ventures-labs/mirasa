@@ -6,6 +6,18 @@ from .bath import looking_glass, stretch
 from .registry import archetype, flag, num, pick, side, sign, whole
 
 
+ROUNDED = dict(
+    rounded=pick("none", "none", "left", "right", "both", note="Front corners that are rounded, as you face it."),
+    radius=num(0.12, 0.01, 0.6, "Of those corners."),
+)
+
+
+def corners(p, w, d):
+    """The four corner radii of a prism, front left first."""
+    r = min(p["radius"], 0.97 * d, 0.97 * (w / 2 if p["rounded"] == "both" else w))
+    return (r if p["rounded"] in ("left", "both") else 0, r if p["rounded"] in ("right", "both") else 0, 0, 0)
+
+
 def flutes(s, m, x, y, z, w, h, pitch=0.045, deep=0.012):
     """A ribbed front drawn as a folded sheet without backs or ends."""
     n = max(2, round(w / pitch))
@@ -41,6 +53,7 @@ def flutes(s, m, x, y, z, w, h, pitch=0.045, deep=0.012):
         joint_width=num(0.004, 0.002, 0.03),
         halo=pick("none", "none", "foot", "head", "both", "sides", note="Edges with a hidden light behind them."),
         glow=num(0.3, 0.02, 2, "Strength of that light for each metre."),
+        **ROUNDED,
     ),
     slots=dict(panel="joinery.light", strip="timber.frame", joint="joinery.deep"),
     nominal=lambda p: (p["width"], p["depth"], 0, p["depth"] / 2),
@@ -54,6 +67,8 @@ def wall_panel(s, p):
         deep = min(0.012, d * 0.45)
         s.box("joinery.light", 0, y, (d - deep) / 2, w, h, d - deep, 0.002)
         flutes(s, "joinery.light", 0, y, d - deep + 0.0005, w - 0.004, h - 0.004, p["strip_width"], deep)
+    elif p["rounded"] != "none":
+        s.prism("joinery.light", 0, y, d / 2, w, h, d, corners(p, w, d), 14)
     else:
         s.box("joinery.light", 0, y, d / 2, w, h, d, 0.002)
     # The light lies in the shadow of the panel's edge and washes the wall beside it.
@@ -198,6 +213,7 @@ def cupboard_wall(s, p):
         columns=whole(1, 1, 6),
         rows=whole(2, 1, 5),
         lift=num(0.05, 0, 0.3, "Recess under the box."),
+        **ROUNDED,
     ),
     slots=dict(body="joinery.dark", fronts="joinery.light", recess="joinery.deep"),
     nominal=lambda p: (p["width"], p["depth"], 0, 0),
@@ -214,11 +230,16 @@ def low_cabinet(s, p):
         s.box("joinery.dark", 0, h - 0.01, 0, w, 0.02, d, 0.002)
         flutes(s, "joinery.light", 0, (lift + h - 0.02) / 2, d / 2 - 0.0165, w - 0.004, h - lift - 0.022)
         return
-    s.box("joinery.dark", 0, (lift + h) / 2, -0.006, w, h - lift, d - 0.012, 0.003)
-    a, b = (w - 0.036) / p["columns"], (h - lift - 0.036) / p["rows"]
-    for i in range(p["columns"]):
+    left, right = (corners(p, w, d) if p["rounded"] != "none" else (0, 0))[:2]
+    if left or right:
+        s.prism("joinery.dark", 0, (lift + h) / 2, -0.006, w, h - lift, d - 0.012, (left, right, 0, 0), 14)
+    else:
+        s.box("joinery.dark", 0, (lift + h) / 2, -0.006, w, h - lift, d - 0.012, 0.003)
+    # The fronts stop where the corner begins to turn.
+    a, b = (w - left - right - 0.036) / p["columns"], (h - lift - 0.036) / p["rows"]
+    for i in range(p["columns"]) if a > 0.05 else ():
         for j in range(p["rows"]):
-            s.box("joinery.light", (i + 0.5) * a - w / 2 + 0.018, lift + 0.018 + (j + 0.5) * b, d / 2 - 0.008,
+            s.box("joinery.light", (i + 0.5) * a - w / 2 + left + 0.018, lift + 0.018 + (j + 0.5) * b, d / 2 - 0.008,
                   a - 0.005, b - (0.018 if p["rows"] > 1 else 0.005), 0.016, 0.002)  # fmt: skip
 
 
@@ -234,6 +255,7 @@ def low_cabinet(s, p):
         bottom=num(1.5, 0.3, 2.6, "Underside above the floor."),
         columns=whole(2, 1, 8),
         rows=whole(1, 1, 5),
+        **ROUNDED,
     ),
     slots=dict(body="joinery.white", fronts="joinery.light", back="joinery.white"),
     nominal=lambda p: (p["width"], p["depth"], 0, p["depth"] / 2),
@@ -244,8 +266,12 @@ def low_cabinet(s, p):
 def wall_cabinet(s, p):
     """Cupboards, open cubes or a single board fixed to a wall above the floor."""
     w, h, d, y = p["width"], p["height"], p["depth"], p["bottom"]
+    left, right = (corners(p, w, d) if p["rounded"] != "none" else (0, 0))[:2]
     if p["style"] == "shelf":
-        s.box("joinery.white", 0, y + h / 2, d / 2, w, h, d, 0.003)
+        if left or right:
+            s.prism("joinery.white", 0, y + h / 2, d / 2, w, h, d, (left, right, 0, 0), 14)
+        else:
+            s.box("joinery.white", 0, y + h / 2, d / 2, w, h, d, 0.003)
         return
     if p["style"] == "cubes":
         s.box("joinery.white", 0, y + h / 2, 0.006, w - 0.01, h - 0.01, 0.012)
@@ -257,11 +283,14 @@ def wall_cabinet(s, p):
         for j in range(1, p["rows"]):
             s.box("joinery.white", 0, y + h * j / p["rows"], d / 2, w - 0.036, 0.016, d - 0.012, 0.002)
         return
-    s.box("joinery.white", 0, y + h / 2, d / 2 - 0.009, w, h, d - 0.018, 0.002)
-    a, b = w / p["columns"], h / p["rows"]
-    for i in range(p["columns"]):
+    if left or right:
+        s.prism("joinery.white", 0, y + h / 2, d / 2 - 0.009, w, h, d - 0.018, (left, right, 0, 0), 14)
+    else:
+        s.box("joinery.white", 0, y + h / 2, d / 2 - 0.009, w, h, d - 0.018, 0.002)
+    a, b = (w - left - right) / p["columns"], h / p["rows"]
+    for i in range(p["columns"]) if a > 0.05 else ():
         for j in range(p["rows"]):
-            s.box("joinery.light", (i + 0.5) * a - w / 2, y + (j + 0.5) * b, d - 0.009, a - 0.004, b - 0.004, 0.018, 0.002)
+            s.box("joinery.light", (i + 0.5) * a - w / 2 + left, y + (j + 0.5) * b, d - 0.009, a - 0.004, b - 0.004, 0.018, 0.002)
 
 
 @archetype(

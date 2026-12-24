@@ -710,13 +710,13 @@ def daybed(s, p):
     "chair",
     "Tables",
     "fixture",
-    styles=dict(spindle={}, upholstered={}, shell={}, tub={}),
-    slots=dict(frame="joinery.white", cover="textile.light", tips="metal.brass", outside="textile.seat"),
-    nominal=lambda p: (0.6, 0.58, 0, 0) if p["style"] == "tub" else (0.47, 0.5, 0, 0),
+    styles=dict(spindle={}, upholstered={}, shell={}, tub={}, wing={}, lounge={}),
+    slots=dict(frame="joinery.white", cover="textile.light", tips="metal.brass", outside="textile.seat", metal="metal.black"),
+    nominal=lambda p: dict(tub=(0.6, 0.58, 0, 0), wing=(0.56, 0.6, 0, 0), lounge=(0.76, 0.8, 0, 0)).get(p["style"], (0.47, 0.5, 0, 0)),
     loose=True,
 )
 def chair(s, p):
-    """Dining chair with a spindle, padded or rounded shell back, or a low tub chair. The sitter faces local +Z."""
+    """Dining chair with a spindle, padded, rounded shell or two-coloured wing back, a low tub chair, or a high lounge chair on a star foot. The sitter faces local +Z."""
     # The model backs onto +Z, as it does around a table, so turn it to the front.
     with s.frame(yaw=pi):
         s.interaction(
@@ -725,7 +725,8 @@ def chair(s, p):
             eye=s.world_point(0, 1.15, 0.06),
             target=s.world_point(0, 0.92, -1),
         )
-        dict(spindle=spindle_chair, upholstered=padded_chair, shell=shell_chair, tub=tub_chair)[p["style"]](s)
+        dict(spindle=spindle_chair, upholstered=padded_chair, shell=shell_chair, tub=tub_chair,
+             wing=wing_chair, lounge=lounge_chair)[p["style"]](s)
 
 
 def tub_chair(s):
@@ -759,6 +760,61 @@ def tub_chair(s):
         rim = np.concatenate([wrap[:, k], lining[1:, k], wrap[:1, k]])
         out = np.array([np.cos(t[k]), 0, -np.sin(t[k])]) * np.sign(t[k])
         s.cap("textile.light", rim.mean(0), rim, out, rim[:, :2], k == 0)
+
+
+def wing_back(s, foot, back, arm, wide, deep, thick, lean, flutes=0.0, reach=1.9, straight=0.55):
+    """One closed skin swept round the sitter: ``back`` high behind, falling to ``arm`` at the
+    ends of its wings. The outside takes the slot outside, the lining the cover."""
+    t = np.linspace(-reach, reach, 61)
+    share = np.clip((reach - abs(t)) / (reach - straight), 0, 1)
+    rise = arm + (back - arm) * share * share * (3 - 2 * share)
+
+    def ring(inset, up):
+        # The back leans away from the sitter, its wings hardly.
+        y = up * rise
+        tilt = lean * y * np.maximum(np.cos(t), 0)
+        # A high back closes in at the top like a shoulder.
+        taper = 1 - 0.22 * np.maximum(y - 0.3, 0)
+        return np.stack([(wide - inset) * np.sin(t) * taper, foot + y, (deep - inset) * np.cos(t) + tilt], -1)
+
+    rib = flutes * abs(np.sin(t * wide / 0.055 * pi / 2))
+    outer = np.stack([ring(thick * 0.8, 0.0), *(ring(0.0, v) for v in np.linspace(0.06, 0.93, 8)), ring(thick * 0.3, 1.0)])
+    inner = np.stack([ring(thick * 0.3, 1.0), ring(thick * 0.7, 0.995), *(ring(thick - rib, v) for v in np.linspace(0.93, 0.08, 8)),
+                      ring(thick * 0.8, 0.0)])
+    for m, skin, r in (("textile.seat", outer, wide), ("textile.light", inner, wide - thick)):
+        run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(skin[:, 30], axis=0), axis=1))]
+        s.patch(m, skin, uv=np.stack(np.broadcast_arrays(t[None] * r, run[:, None]), -1))
+    for k in (0, -1):
+        rim = np.concatenate([outer[:, k], inner[1:, k]])
+        rim[-1] = rim[0]
+        out = np.array([np.cos(t[k]), 0, -np.sin(t[k])]) * np.sign(t[k])
+        s.cap("textile.light", rim.mean(0), rim, out, rim[:, [2, 1]], k == 0)
+
+
+def wing_chair(s):
+    """A dining chair whose back wraps the sitter: plain outside, upright flutes inside."""
+    for a in (-1, 1):
+        for b in (-1, 1):
+            s.rod("metal.black", [a * 0.225, 0, b * 0.215], [a * 0.165, 0.4, b * 0.16], 0.009, 0.016)
+    # Its rounded back corners stay inside the shell.
+    s.prism("textile.seat", 0, 0.405, -0.02, 0.45, 0.05, 0.47, (0.19, 0.19, 0.1, 0.1), 8)
+    s.prism("textile.light", 0, 0.455, -0.025, 0.42, 0.06, 0.45, (0.19, 0.19, 0.09, 0.09), 8)
+    s.prism("textile.light", 0, 0.491, -0.025, 0.4, 0.012, 0.43, (0.185, 0.185, 0.085, 0.085), 8)
+    wing_back(s, 0.4, 0.46, 0.13, 0.265, 0.25, 0.045, 0.16, 0.007)
+
+
+def lounge_chair(s):
+    """A high-backed swivel chair on four flat steel arms."""
+    for i in range(4):
+        a = pi / 4 + i * pi / 2
+        s.beam("metal.black", [[0.03 * sin(a), 0.05, 0.03 * cos(a)], [0.33 * sin(a), 0.014, 0.33 * cos(a)]], 0.034, 0.018, k=8)
+    s.rod("metal.black", [0, 0.03, 0], [0, 0.3, 0], 0.022)
+    s.prism("textile.seat", 0, 0.325, -0.02, 0.6, 0.07, 0.58, (0.25, 0.25, 0.12, 0.12), 8)
+    s.prism("textile.light", 0, 0.405, -0.04, 0.56, 0.09, 0.58, (0.24, 0.24, 0.1, 0.1), 8)
+    s.prism("textile.light", 0, 0.457, -0.04, 0.53, 0.014, 0.55, (0.23, 0.23, 0.09, 0.09), 8)
+    wing_back(s, 0.31, 0.69, 0.24, 0.37, 0.33, 0.06, 0.2, reach=2.05, straight=0.35)
+    with s.frame(0, 0.6, 0.2, pitch=0.2):
+        s.cushion("textile.light", 0.42, 0.3, 0.12, 0.05, 0.03, 5)
 
 
 def spindle_chair(s):
@@ -1026,7 +1082,11 @@ def dining_table(s, p):
 
 
 # Heights of the low tables that differ from the common one.
-LOW = {"oval_glass": 0.42, "drum": 0.37}
+def low(p):
+    """The height of a coffee table's top."""
+    if p["style"] == "slab" and p["height"]:
+        return max(p["height"], 0.2)
+    return {"oval_glass": 0.42, "drum": 0.37, "nest_round": 0.52}.get(p["style"], 0.486)
 
 
 @archetype(
@@ -1034,12 +1094,17 @@ LOW = {"oval_glass": 0.42, "drum": 0.37}
     "Tables",
     "fixture",
     styles=dict(box_hairpin={}, slab={}, nest_round={}, oval_glass={}, drum={}),
+    params=dict(
+        height=num(0, 0, 0.6, "Slab only: its top above the floor. 0 keeps the drawn 0.486 m."),
+        thickness=num(0.056, 0.012, 0.2, "Slab only."),
+        legs=pick("trestles", "trestles", "corners", "plinth", note="Slab only: two upright boards, an angle under each corner, or one block."),
+    ),
     slots=dict(
         body="joinery.deep", top="joinery.dark", metal="metal.black", glass="glass", edge="metal.steel"
     ),
     nominal=lambda p: {"nest_round": (0.72, 0.86, 0, 0), "oval_glass": (1.2, 0.66, 0, 0), "drum": (0.6, 0.6, 0, 0)}.get(p["style"], (1.22, 0.62, 0, 0)),
-    supports=lambda p: {"top": (0, 0.52, -0.07) if p["style"] == "nest_round" else (0, LOW.get(p["style"], 0.486), 0)},
-    landing=lambda p: (0.52,) if p["style"] == "nest_round" else (LOW.get(p["style"], 0.486),),
+    supports=lambda p: {"top": (0, low(p), -0.07 if p["style"] == "nest_round" else 0)},
+    landing=lambda p: (low(p),),
     loose=True,
 )
 def coffee_table(s, p):
@@ -1071,9 +1136,18 @@ def coffee_table(s, p):
                 s.rod("metal.black", [x, 0.012, z - y], [x, top, z - y], 0.009, k=8)
         return
     if p["style"] == "slab":
-        s_("joinery.dark", 0, 0.458, 0, 1.22, 0.056, 0.611, 0.012, 2)
-        for e in (-1, 1):
-            s_("joinery.deep", e * 0.42, 0.215, 0, 0.05, 0.43, 0.5, 0.006)
+        h, thick = low(p), p["thickness"]
+        under = h - thick
+        s_("joinery.dark", 0, h - thick / 2, 0, 1.22, thick, 0.611, min(0.012, thick / 5), 2)
+        if p["legs"] == "plinth":
+            s_("joinery.deep", 0, under / 2, 0, 0.8, under, 0.36, 0.006)
+        for e in (-1, 1) if p["legs"] == "trestles" else ():
+            s_("joinery.deep", e * 0.42, under / 2, 0, 0.05, under, 0.5, 0.006)
+        for e in (-1, 1) if p["legs"] == "corners" else ():
+            for j in (-1, 1):
+                # Two boards that meet under the corner.
+                s_("joinery.deep", e * 0.45, under / 2, j * 0.24, 0.2, under, 0.024, 0.003)
+                s_("joinery.deep", e * 0.538, under / 2, j * 0.186, 0.024, under, 0.084, 0.003)
         return
     s_("joinery.deep", 0, 0.356, 0, 1.2, 0.222, 0.6, 0.012)
     s_("joinery.dark", 0, 0.469, 0, 1.22, 0.034, 0.611, 0.009)

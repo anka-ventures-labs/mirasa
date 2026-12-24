@@ -10,7 +10,9 @@ from math import cos, hypot, pi, radians, sin
 import numpy as np
 
 # Flat kinds are one patch of colour. ``trees``, ``garden`` and ``houses`` also stand up from it.
-FLAT = ("court", "lawn", "paving", "road", "water")
+FLAT = ("court", "earth", "lawn", "paving", "road", "water", "yard")
+# Their pictures. A straight road shows its lanes, and a yard is paving with buses and cars on it.
+FLOORS = ("court", "lawn", "paving", "road", "water", "earth", "lanes")
 KINDS = (*FLAT, "garden", "houses", "trees")
 # How far houses are drawn, in heights of the eye: to where the painted skyline has its foot.
 REACH, NEAREST, FARTHEST = 3.3, 150, 300
@@ -18,14 +20,16 @@ REACH, NEAREST, FARTHEST = 3.3, 150, 300
 OWN, GROUNDS = 14, 42
 FRONTS, ROOFS, LEAVES = 6, 7, 2
 RED, BLUE = 5, 6
+CARS = 5
 CELL, WIDE = 128, 256
 
 
 def regions(top):
     """Where the pictures of these things lie in an atlas, in a band of 512 rows from ``top``."""
-    small = [*(f"front{i}" for i in range(FRONTS)), "side0", "side1", *(f"roof{i}" for i in range(ROOFS)), *(f"leaf{i}" for i in range(LEAVES))]
+    small = [*(f"front{i}" for i in range(FRONTS)), "side0", "side1", *(f"roof{i}" for i in range(ROOFS)), *(f"leaf{i}" for i in range(LEAVES)),
+             *(f"car{i}" for i in range(CARS))]  # fmt: skip
     found = {name: (i % 16 * CELL, top + i // 16 * CELL, CELL, CELL) for i, name in enumerate(small)}
-    return found | {name: (i * WIDE, top + 256, WIDE, WIDE) for i, name in enumerate(FLAT)}
+    return found | {name: (i * WIDE, top + 256, WIDE, WIDE) for i, name in enumerate(FLOORS)}
 
 
 # ---------- pictures ----------
@@ -83,7 +87,29 @@ def pictures(rng, noise):
         # Light from above: a crown is dark at its foot.
         im = plain(tone, rough=0.0) * np.clip(1 + 0.4 * noise(rng, n, n, (16, 16)) + 0.25 * noise(rng, n, n, (40, 40)), 0.35, 2)[..., None]
         yield f"leaf{i}", out(im * np.linspace(1.35, 0.4, n)[:, None, None])
+    for i, tone in enumerate(([0.72, 0.72, 0.70], [0.42, 0.43, 0.45], [0.05, 0.05, 0.06], [0.42, 0.06, 0.04], [0.50, 0.40, 0.08])):
+        # Seen from above: a roof between two screens. The lower half is its side.
+        im = np.empty((n, n, 3))
+        im[:] = tone
+        for a, b in ((int(0.16 * n), int(0.30 * n)), (int(0.76 * n), int(0.86 * n))):
+            im[: n // 2, a:b] = [0.05, 0.06, 0.07]
+        im[n // 2 : int(0.72 * n), int(0.1 * n) : int(0.9 * n)] = [0.05, 0.06, 0.07]
+        im[int(0.92 * n) :] *= 0.3
+        yield f"car{i}", out(im)
     n = WIDE - 16
+    # A building site: bare soil with darker wet places and the tracks of lorries.
+    im = plain([0.33, 0.265, 0.195], n, 0.05) * np.clip(1 + 0.14 * noise(rng, n, n, (30, 30)) + 0.12 * noise(rng, n, n, (9, 9)), 0.5, 1.5)[..., None]
+    v, u = np.mgrid[:n, :n] / n
+    for at, bend in ((0.3, 0.12), (0.62, -0.1), (0.8, 0.05)):
+        for side in (-0.008, 0.008):
+            im[abs(v - at - side - bend * np.sin(3 * u + 9 * at)) < 0.004] *= 0.7
+    yield "earth", out(im)
+    im = plain([0.17, 0.17, 0.18], n, 0.04)
+    along = np.arange(n)
+    for at, dashed in ((0.04, False), (0.27, True), (0.5, False), (0.73, True), (0.96, False)):
+        row = int(at * n)
+        im[row - 1 : row + 1, along % 14 < 6 if dashed else slice(None)] = [0.55, 0.54, 0.50]
+    yield "lanes", out(im)
     for name, tone, rough in (("lawn", [0.13, 0.20, 0.07], 0.14), ("paving", [0.42, 0.39, 0.34], 0.05),
                               ("road", [0.17, 0.17, 0.18], 0.05), ("water", [0.10, 0.17, 0.18], 0.05)):
         im = plain(tone, n, rough)
@@ -145,8 +171,10 @@ class Town:
     def patch(self, name, corners, lift):
         """A flat piece of any convex outline. A court turns its picture along its longer side."""
         c, y = np.array(corners, float), self.y + lift
+        if name == "road" and len(c) == 4 and np.divide(*width_and_depth(c)) > 3:
+            name = "lanes"
         if len(c) == 4:
-            if name == "court" and np.linalg.norm(c[1] - c[0]) < np.linalg.norm(c[2] - c[1]):
+            if name in ("court", "lanes") and np.linalg.norm(c[1] - c[0]) < np.linalg.norm(c[2] - c[1]):
                 c = np.roll(c, 1, 0)
             cells = 6
             a, b = np.meshgrid(np.linspace(0, 1, cells + 1), np.linspace(0, 1, cells + 1))
@@ -162,6 +190,71 @@ class Town:
             t = (tri - low) / size
             self.draw.grid(self.group, np.stack([tri[:, 0], 0 * t[:, 0] + y, tri[:, 1]], 1).reshape(2, 2, 3),
                            np.stack([u0 + t[:, 0] * (u1 - u0), v0 + t[:, 1] * (v1 - v0)], 1).reshape(2, 2, 2), (0, 0, 0), normal=(0, 1, 0))  # fmt: skip
+
+    def vehicle(self, x, y, z, turn, long=False):
+        """A car or a bus as a plain box, its picture on top and round its sides."""
+        c, s = cos(turn), sin(turn)
+        a, b, h = (5.5, 1.25, 3.1) if long else (2.2, 0.9, 1.45)
+        at = lambda u, v, up: [x + c * u - s * v, y + up, z + s * u + c * v]  # noqa: E731
+        name = f"car{self.rng.choice(CARS, p=[0.4, 0.2, 0.2, 0.12, 0.08])}"
+        self.quad(name, [at(-a, -b, h), at(a, -b, h), at(-a, b, h), at(a, b, h)], (0, 1, 0), (0, 0, 1, 0.5))
+        for u, v in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            way = [c * u - s * v, 0, s * u + c * v]
+            if x * way[0] + z * way[2] < 0:
+                p, q = ((-a, v * b), (a, v * b)) if v else ((u * a, -b), (u * a, b))
+                self.quad(name, [at(*p, h), at(*q, h), at(*p, 0.1), at(*q, 0.1)], way, (0, 0.5, 1, 1) if v else (0, 0.5, 0.35, 1))
+
+    def middle_line(self, corners):
+        """(one end, direction, length, width) of a patch with four corners, along its longer way."""
+        c = np.array(corners, float)
+        if np.linalg.norm(c[1] - c[0]) + np.linalg.norm(c[3] - c[2]) < np.linalg.norm(c[2] - c[1]) + np.linalg.norm(c[0] - c[3]):
+            c = np.roll(c, -1, 0)
+        a, b = (c[0] + c[3]) / 2, (c[1] + c[2]) / 2
+        length, width = np.linalg.norm(b - a), (np.linalg.norm(c[3] - c[0]) + np.linalg.norm(c[2] - c[1])) / 2
+        return a, (b - a) / max(length, 1e-6), length, width
+
+    def traffic(self, corners, lift, blocked):
+        """Cars in the lanes of a straight road, on the right."""
+        a, way, length, width = self.middle_line(corners)
+        lanes, over = max(1, min(4, int(width / 7))), np.array([-way[1], way[0]])
+        for k in range(-lanes, lanes):
+            u = self.rng.uniform(4, 30)
+            while u < length - 4:
+                p = a + way * u + over * (k + 0.5) * width / (2 * lanes + 0.4)
+                if self.seen(p[None])[0] and not blocked(p[None], 2.5)[0]:
+                    self.vehicle(p[0], self.y + lift, p[1], np.arctan2(way[1], way[0]) + (pi if k < 0 else 0), self.rng.random() < 0.08)
+                u += 9 + self.rng.exponential(24)
+
+    def parked(self, corners, lift, blocked):
+        """Rows of buses and cars with lanes between them."""
+        a, way, length, width = self.middle_line(corners)
+        c, over, long = np.array(corners, float), np.array([-way[1], way[0]]), True
+        v = -width / 2 + 8
+        while v < width / 2 - 4:
+            for u in np.arange(4, length - 3, 3.6 if long else 2.7):
+                p = a + way * u + over * v
+                if self.rng.random() < 0.6 and within(p[None], c)[0] and self.seen(p[None])[0] and not blocked(p[None], 3)[0]:
+                    self.vehicle(p[0], self.y + lift, p[1], np.arctan2(over[1], over[0]), long)
+            v, long = v + (20 if long else 12), not long
+
+    def viaduct(self, corners, lift, height):
+        """A road on piers: its deck, the two long sides of it, and what holds it up."""
+        a, way, length, width = self.middle_line(corners)
+        over, top = np.array([-way[1], way[0]]), self.y + lift + height
+        for e in (-1, 1):
+            p, q = (a + over * e * width / 2 + way * u for u in (0, length))
+            if (p + q) @ over * e < 0:
+                self.quad("paving", [[p[0], top + 0.9, p[1]], [q[0], top + 0.9, q[1]], [p[0], top - 1.8, p[1]], [q[0], top - 1.8, q[1]]],
+                          [e * over[0], 0, e * over[1]], (0, 0, 1, 0.1))  # fmt: skip
+        for u in np.arange(15, length, 32):
+            m = a + way * u
+            if not self.seen(m[None])[0]:
+                continue
+            for d, w in ((over, way), (way, over)):
+                e = -np.sign(m @ d) or 1
+                p, q = m + d * e * 1.5 - w * 1.5, m + d * e * 1.5 + w * 1.5
+                self.quad("paving", [[p[0], top - 1.8, p[1]], [q[0], top - 1.8, q[1]], [p[0], self.y, p[1]], [q[0], self.y, q[1]]],
+                          [e * d[0], 0, e * d[1]], (0, 0, 0.2, 1))  # fmt: skip
 
     def tree(self, x, z, size):
         """A crown of rounded heaps, up to three where it is near. Its trunk is out of sight from above."""
@@ -282,7 +375,14 @@ def lay(draw, spec, texels, group, y, seen, home):
     flats = [item["corners"] for item in items if item["kind"] in FLAT]
     for i, item in enumerate(items):
         kind, corners, lift = item["kind"], item["corners"], 0.2 + 0.12 * i
-        town.patch({"garden": "lawn", "trees": "lawn", "houses": "road"}.get(kind, kind), corners, lift)
+        raised = item.get("height", 0) if kind == "road" and len(corners) == 4 else 0
+        town.patch({"garden": "lawn", "trees": "lawn", "houses": "road", "yard": "paving"}.get(kind, kind), corners, lift + raised)
+        if raised:
+            town.viaduct(corners, lift, raised)
+        if kind == "road" and len(corners) == 4 and np.divide(*width_and_depth(corners)) > 3:
+            town.traffic(corners, lift + raised, clear([]))
+        elif kind == "yard" and len(corners) == 4:
+            town.parked(corners, lift, clear([]))
         if kind == "houses":
             roofs = dict(red=[RED], blue=[BLUE], grey=[0, 1, 2, 3], mixed=MIXED)[item.get("roofs", "mixed")]
             town.houses(corners, clear(flats), roofs, storeys=item.get("storeys", (2, 5)))

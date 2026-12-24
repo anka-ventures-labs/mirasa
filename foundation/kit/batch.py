@@ -45,6 +45,21 @@ def anchor(pieces, facing):
     return middle + OFF * n
 
 
+def neighbours(probes, rooms):
+    """Give each reflection box those of the same room that touch it, the longest joint first.
+
+    No wall stands between them, so the player mixes them there. It takes three."""
+    ends = [[(q["pos"][i] - q["size"][i] / 2, q["pos"][i] + q["size"][i] / 2) for i in (0, 2)] for q in probes]
+    for i, probe in enumerate(probes):
+        joints = []
+        for j in range(len(probes)):
+            shared = [min(a[1], b[1]) - max(a[0], b[0]) for a, b in zip(ends[i], ends[j])]
+            if j != i and rooms[i] == rooms[j] and min(shared) > -1e-3 and max(shared) > 0.05:
+                joints.append((-max(shared), j))
+        if joints:
+            probe["beside"] = [j for _, j in sorted(joints)[:3]]
+
+
 def split(s, rects, whole):
     """Move every interior piece into its room's batch.
 
@@ -89,5 +104,6 @@ def split(s, rects, whole):
         basin["pieces"] = [(home.get(id(p), g), m, p) for g, m, p in basin["pieces"]]
     for probe, name in zip(s.spec["probes"], [n for n, r in zip(listed, rects) if r["indoors"]]):
         probe["group"] = name
+    neighbours(s.spec["probes"], [r["id"] for r in rects if r["indoors"]])
     # Balconies stand under the real sky, so they reflect that and have no box.
     s.spec["open_air"] = [n for n, r in zip(listed, rects) if n in s.parts and not r["indoors"]]

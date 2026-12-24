@@ -5,7 +5,7 @@ from math import pi
 
 import numpy as np
 
-from .registry import archetype, get, num, whole
+from .registry import archetype, get, num, pick, whole
 
 WALL = 0.12
 
@@ -196,7 +196,13 @@ def downlight(s, p):
     "led_strip",
     "Lighting",
     "shell",
-    params=dict(reach=num(1.7, 0.3, 6), power=num(0.2, 0.01, 3)),
+    params=dict(
+        reach=num(1.7, 0.3, 6),
+        power=num(0.2, 0.01, 3),
+        aim=pick("down", "down", "up", note="Up for a cove: it washes the ceiling and stays behind its lip."),
+        color=dict(type="string", pattern="^#[0-9a-fA-F]{6}$", default="#ffffff",
+                   description="Of its light beside the other lamps: amber coves in a white room are about #ffc060."),
+    ),
 )
 def led_strip(s, p):
     """A lit line with a baked pool and no realtime light of its own."""
@@ -205,7 +211,8 @@ def led_strip(s, p):
     s.box(
         "light", (x0 + x1) / 2, y, (z0 + z1) / 2, max(w, 0.02), 0.012, max(d, 0.02)
     )
-    s.glow((x0, y - 0.008, z0), (x1, y - 0.008, z1), p["reach"], p["power"])
+    up = 1 if p["aim"] == "up" else -1
+    s.glow((x0, y + up * 0.008, z0), (x1, y + up * 0.008, z1), p["reach"], p["power"], up, p["color"])
 
 
 @archetype(

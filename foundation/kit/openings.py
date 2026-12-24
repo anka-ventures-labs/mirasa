@@ -567,6 +567,7 @@ def landing(s, p):
         drop=num(0.35, 0.02, 1, "Roller only: share of the opening that is covered."),
         drapes=flag(True, "Off: only the sheers draw, and the drapes stay gathered at the sides."),
         rail=num(0, 0, 6, "Height of the rail on the wall. At 0 the curtain hangs from the ceiling."),
+        parted=num(0, 0, 0.8, "Share of the opening that the sheers leave free when they are drawn, where the panels would meet."),
         detail=num(1, 0.4, 1, "Fineness of the folds. Unless given, a home with more than two curtained openings takes coarser ones."),
     ),
     slots=dict(curtain="textile.curtain"),
@@ -610,6 +611,7 @@ def curtain(s, p):
                 height=h,
                 weave=s.resolve("textile.curtain"),
                 drapes=p["drapes"],
+                parted=p["parted"],
             )
         )
         kept = s.origin
