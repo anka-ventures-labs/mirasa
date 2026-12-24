@@ -12,6 +12,8 @@ A unit that also looks out to another side has one more band of 512 rows for eac
 A ``wide`` side, a whole front, is stored upright and takes 1024 rows from edge to edge. A side
 that is ``like`` another shows that side's strip and takes none.
 
+An illustrated view adds a band for its third and fourth facade, and one for what lies on its ground.
+
 Everything is measured from ``anchor``, the eye that took the still. The atlas is private
 until its pixels match a review in the unit's exterior.json (see ``privacy``).
 """
@@ -27,7 +29,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageOps
 
-from . import project
+from . import project, town
 from .project import Camera, blur, sample
 
 ATLAS = (2048, 1024)
@@ -49,7 +51,7 @@ def regions(spec):
     """Where everything lies in the atlas of this spec, and the atlas's width and height.
 
     Without a front view the bands of the sides start at the top."""
-    found, y = (dict(REGIONS), ATLAS[1]) if not spec or spec["mode"] != "strips" else ({}, 0)
+    found, y = (dict(REGIONS), ATLAS[1]) if not spec or spec.get("mode") != "strips" else ({}, 0)
     for i, side in enumerate((spec or {}).get("sides", [])):
         if "like" in side:
             continue
@@ -58,6 +60,13 @@ def regions(spec):
         else:
             found[f"side{i}"], found[f"facade{i}"] = (0, y, 1024, 512), (1024, y, 1024, 512)
         y += found[f"side{i}"][3]
+    if spec and spec.get("mode", "generic") in ("massing", "generic"):
+        if len(spec.get("faces", [])) > 2:
+            found["wing2"], found["wing3"] = (0, y, 1024, 512), (1024, y, 1024, 512)
+            y += 512
+        if spec.get("ground") or spec.get("land") == "city":
+            found |= town.regions(y)
+            y += 512
     return found, (ATLAS[0], y)
 
 

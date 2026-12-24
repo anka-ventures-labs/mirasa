@@ -9,6 +9,8 @@ from hashlib import sha256
 from math import cos, hypot, radians, sin
 from pathlib import Path
 
+import numpy as np
+
 from foundation.exterior import pano
 from foundation.materials import palette as colours
 from pipeline.blueprint import to_v1, validate_blueprint
@@ -130,6 +132,18 @@ def exterior(folder):
         for face in spec.get("faces", []):
             if any(not 0 <= a < b <= face["width_m"] for a, b in (*(bay["x"] for bay in face["bays"]), *face.get("fins", []))):
                 raise UnitError("exterior.json: the bays of a face lie between 0 and its width_m")
+    for item in spec.get("ground", []) if spec["mode"] in ("massing", "generic") else ():
+        c = np.array(item["corners"], float)
+        a, b = np.roll(c, -1, 0) - c, np.roll(c, -2, 0) - np.roll(c, -1, 0)
+        turns = a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]
+        if (turns * np.sign(turns.sum()) < -1e-6).any() or abs(turns).sum() < 1e-3:
+            raise UnitError(f"exterior.json: the corners of a {item['kind']} on the ground run once round a shape without a notch")
+        if item["kind"] == "court" and len(c) != 4:
+            raise UnitError("exterior.json: a court has four corners")
+        if (np.linalg.norm(c, axis=1) > 250).any():
+            raise UnitError(f"exterior.json: a {item['kind']} on the ground lies within 250 m")
+        if item.get("storeys", [1, 1])[0] > item.get("storeys", [1, 1])[1]:
+            raise UnitError("exterior.json: storeys of houses run from low to high")
     if spec["mode"] in ("pano", "strips"):
         for i, side in enumerate(spec["sides"] if "sides" in spec else []):
             if "like" in side:
@@ -297,6 +311,13 @@ def references(unit, roles):
             raise UnitError(f"{room['id']}: give either min and max, or rects")
         for name in room.get("finishes", {}).values():
             role(name, room["id"])
+        for q in room.get("accents", []):
+            role(q["finish"], room["id"])
+            i, parts = "xz".index(q["axis"]), room.get("rects", [room])
+            if not any(q["at"] in (rc["min"][i], rc["max"][i]) for rc in parts):
+                raise UnitError(f"{room['id']}: an accent lies on a wall of its room, and {q['axis']} {q['at']} is none")
+            if q.get("from", -1e9) >= q.get("to", 1e9) or q.get("bottom", 0) >= q.get("top", 1e9):
+                raise UnitError(f"{room['id']}: an accent runs from low to high")
         for q in room.get("soffits", []):
             role(q.get("finish"), room["id"])
             if q["min"][0] >= q["max"][0] or q["min"][1] >= q["max"][1]:

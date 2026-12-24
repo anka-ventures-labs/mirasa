@@ -85,7 +85,8 @@ repository. Set `$TEMPLATE` to the pinned Godot Web template.
 8. Choose sources for the view outside, **one row for every exterior opening**, loggia and bathroom windows included:
    a still from the rail, the seconds of a pan, or the seconds in which the phone moved past louvres. List what must be
    hidden. An opening that nobody filmed is listed as such. **Any photo that shows a window shows a view**, even a
-   small one behind a sofa: write down whether buildings stand close, a city lies below or the land is open.
+   small one behind a sofa: write down whether buildings stand close, a city lies below or the land is open. A photo
+   over a rail also shows the ground: note each court, garden, road, pool, wood and row of houses, and where it lies.
 9. Trace rooms, openings and fixtures on the straightened plan, in pixels, into a copy of `templates/trace.json` as
    `trace.md` explains. Without a plan, build an estimated trace from measured references. Never invent a source or a
    route.
@@ -111,7 +112,8 @@ repository. Set `$TEMPLATE` to the pinned Godot Web template.
    `node ops/mirasa-ops/bin/mirasa-ops.mjs sanitize "$MEDIA" "$CLEAN"`. It reads one flat folder. Use the resulting
    `.jpg` filenames for `photos.json`. Keep the original filenames for palette samples and exterior sources. Then
    `python foundation/tools/gallery.py units/<id> "$CLEAN"` brings each gallery photo within the size budget. For a
-   view without good footage, measure the neighbours with `python -m foundation.exterior.nearby`. For a
+   view without good footage, measure the neighbours, and what lies on the ground between them, with
+   `python -m foundation.exterior.nearby`. Give each tower its true distance, also one far away. For a
    photographed view, find the cameras with `foundation/exterior/align.py` and follow the review, both explained in
    `foundation/exterior/README.md`.
 5. `python foundation/verify.py --unit units/<id> --static` checks the data, the plan and the hands in seconds. Run it
@@ -124,7 +126,7 @@ Do all of this **before** compiling. Files are named by their content, so a chan
 1. `python foundation/compile.py --unit units/<id> --out "$BUILD" --media "$CLEAN" --draft`, then
    `python foundation/acceptance/run.py "$BUILD" --only import,walk,actions`. Correct the data until both pass.
    Then `python foundation/verify.py --unit units/<id> --build "$BUILD" --no-run`: every S gate and the size of the
-   scene in G3 already count on a draft. Its L2 and G4 do not.
+   scene in G3 already count on a draft. Its L2 and G4 do not, and L5 waits for the bake.
    Omit `--media "$CLEAN"` for synthetic units. For a reviewed panorama add `--exterior-pixels "$REVIEW/exterior.png"`
    to both compiles. Sanitising the gallery changes source digests and can otherwise trigger an illustrated fallback.
 2. Open `$BUILD/plan-review.png`. Compare each bathroom and every marked hand with the footage, from the way in and

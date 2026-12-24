@@ -9,6 +9,9 @@ uniform float veil = 0.;
 uniform float night = 0.;
 uniform float encoded = 0.;
 uniform float plain = 0.;
+// Drawn neighbours have real normals and take the sun. A photographed wall already has its light in it.
+uniform float relief = 0.;
+uniform vec3 sunward = vec3(0.,1.,0.);
 // Openings of other sides of the home: axis (0 x, 1 z), coordinate, from, to. A side's own
 // planes show only through its first entry, and the front's through none of them.
 uniform vec4 portals[4];
@@ -26,10 +29,15 @@ bool shut(vec3 eye, vec3 at){
 	return side>.5 ? !through : through;
 }
 varying vec3 p;
-void vertex(){ p = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz; }
+varying vec3 outward;
+void vertex(){
+	p = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+	outward = (MODEL_MATRIX*vec4(NORMAL,0.)).xyz;
+}
 void fragment(){
 	vec4 seen = texture(atlas,UV);
 	vec3 c = encoded>.5 ? pow(seen.rgb,vec3(2.2)) : seen.rgb;
+	c *= mix(1.,.66+.2*max(outward.y,0.)+.34*max(dot(normalize(outward),sunward),0.),relief);
 	// Derivatives need their neighbours, so what another side hides is dropped at the end.
 	float away = distance(p,INV_VIEW_MATRIX[3].xyz);
 	// Panes seen along the wall mirror the sky, as glass does at a flat angle.

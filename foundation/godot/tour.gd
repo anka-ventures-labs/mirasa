@@ -331,6 +331,7 @@ func look_out():
 		else:
 			s.shader=preload("res://flank.gdshader")
 			s.set_shader_parameter("plain",1. if name=="exterior.plain" else 0.)
+			s.set_shader_parameter("relief",1. if view.get("relief",false) and name=="exterior.near" else 0.)
 		var seen=portals.duplicate()
 		if not other.is_empty(): seen=[Vector4(other.portal[0],other.portal[1],other.portal[2],other.portal[3])]
 		while seen.size()<4: seen.append(none)
@@ -687,6 +688,7 @@ func set_time(t):
 	env.ambient_light_energy=[.38,.402,.326,.288][t]
 	env.fog_light_color=Color(["d0dbea","ccdcee","f8c194","233453"][t])
 	sun.rotation_degrees=Vector3([-24,-42,-18,-39][t],[156,196,168,180][t],0)
+	for s in outside: s.set_shader_parameter("sunward",sun.global_basis.z)
 	sun.light_color=Color(["fff7eb","fff5e0","ffad5c","7398d4"][t])
 	sun.light_energy=[1.19,1.45,1.78,.166][t]
 	sun.light_specular=.49 if t==2 else .71
@@ -700,13 +702,14 @@ func set_time(t):
 		var lamp=lamp_strength()
 		for s in surfaces: light_surface(s)
 		glass_shader.set_shader_parameter("sky_light",Vector3(sky.r,sky.g,sky.b))
+		# So strong that a drape in the room's light shows about the colour that its finish states.
 		for d in drape_fill:
-			d[0].light_color=sky*(.7 if lite else 1.) if d[2]<0 else sky*.24+lamp*.16 if lite else sky*.3+lamp*.03
+			d[0].light_color=sky*(.7 if lite else 1.) if d[2]<0 else sky*.44+lamp*.3 if lite else sky*.3+lamp*.03
 			d[0].light_energy=.55
 		# Without live bounce light a fold that turns from both lights would be black, and
 		# without live lamps the cloth would miss their pools too.
 		if lite:
-			var soft=sky*.09+lamp*.07
+			var soft=sky*.14+lamp*.11
 			for cloth in habitat.panels: cloth.set_shader_parameter("around",Vector3(soft.r,soft.g,soft.b))
 		var behind=sky*.75+lamp*(.07 if lite else .02)
 		for cloth in habitat.thin: cloth.set_shader_parameter("around",Vector3(behind.r,behind.g,behind.b))

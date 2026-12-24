@@ -38,6 +38,12 @@ Most listings have no footage from the rail, but their room photos show what sta
 - Then add `faces` in the colours and rhythm of the real front, `land`, and `seen` for every opening. The rest of the file is kept
   when the tool runs again. Compare with the photos from their own cameras.
 
+- `ground` measures what lies between the towers, from a photo that looks down over the rail:
+  `{"ground": [{"kind": "court", "photo": "rail", "at": [[0.44, 0.68], [0.55, 0.72], [0.49, 0.90], [0.37, 0.89]]}]}`, corners once round.
+  A tennis court is always about 36 by 18 m with its fence, so the tool tells from it whether `--elevation` is right.
+- Beyond 110 m everything is drawn nearer in the same direction, so give true distances: windows keep their size and nothing is
+  hidden. `town.py` draws the houses, trees and courts. It is the same town every time and no real place.
+
 It stays an illustration and says so in the player. No photograph gets into it, so it needs no review.
 
 ## A photographed view

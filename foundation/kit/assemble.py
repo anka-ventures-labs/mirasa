@@ -6,7 +6,7 @@ import numpy as np
 
 from .openings import curtain, landing
 from .registry import finish, get
-from .shell import baseboard, boundaries, crown, headroom, led_strip, room_slab, tile_wainscot
+from .shell import accents, baseboard, boundaries, crown, headroom, led_strip, room_slab, tile_wainscot
 
 NOMINAL_CEILING = 2.8
 
@@ -173,7 +173,7 @@ def opening(s, op, rooms, h, wall, detail=1.0, skirting=None):
             # A curtain hangs from the ceiling just inside, which may be a lower box over the window.
             step = inward * 0.2 * (-1 if cross else 1)
             q["ceiling"] = min(headroom(rect, x + step * cross, z + step * (not cross), h), q["rail"] or h)
-            with s.frame(*frame):
+            with s.owned(op["id"], finish(soft, op["curtain"].get("finishes"))), s.frame(*frame):
                 curtain(s, q)
         if glazed:
             s.spec["daylight"].append(
@@ -197,7 +197,8 @@ def opening(s, op, rooms, h, wall, detail=1.0, skirting=None):
 def skins(s, op, p, sides, skirting=None):
     """Carry a room's tile, paper and skirting on over and under an opening in its wall."""
     pieces = []
-    if p["ceiling"] - p.get("height", p["ceiling"]) > 0.002:
+    # The height of a rail is where it ends. Over it there is air, not wall.
+    if op["kind"] != "balcony_rail" and p["ceiling"] - p.get("height", p["ceiling"]) > 0.002:
         pieces.append((p["height"], p["ceiling"], p["wall"] / 2))
     if op["kind"] == "window" and p["sill"]:
         pieces.append((0, p["sill"], p["wall"] / 2))
@@ -281,6 +282,8 @@ def assemble(s, unit):
             baseboard=skirting,
         ),
     )
+    for room in unit["rooms"]:
+        accents(s, room, rects, unit.get("openings", []), h, shell.get("wall_thickness", 0.12))
     trim = shell.get("cornice")
     crown(
         s,

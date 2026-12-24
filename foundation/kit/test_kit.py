@@ -14,9 +14,10 @@ import numpy as np
 
 from foundation import compile as compiler
 from foundation.assets import fetch
+from foundation.atum.roomlight.atlas import FLOOR, Chart, Patch
 from foundation.atum.solids.check import cast
 from foundation.atum.solids.check import check as solid_check
-from foundation.kit import ARCHETYPES, blueprint, catalog, gates, schema, shell
+from foundation.kit import ARCHETYPES, bath, blueprint, catalog, gates, schema, shell
 from foundation.kit.scene import Scene
 from foundation.materials import palette as colours
 from foundation.tools import new_unit
@@ -461,6 +462,38 @@ class Kit(unittest.TestCase):
             start, d = (np.array(v, float) for v in zip(*ways))
             far, hit, _ = cast(start, d, p.reshape(-1, 3), np.arange(p.size // 3).reshape(-1, 3))
             np.testing.assert_allclose(far, [0.3] * (2 * len(inside)) + [0.21] * 3, atol=1e-4)
+            # Its slanting ends keep the texels of a wall even where a full page left the fewest.
+            for piece in pieces:
+                q = Patch(piece, "Apartment_Test", "wall")
+                chart = Chart(q, True)
+                chart.plan(FLOOR, True)
+                k = q.local / q.size * (np.array(chart.fine) - 1)
+                a, b, c = (np.concatenate([q.p, k], 1)[q.faces[:, i]] for i in range(3))
+                for i in range(len(a)):
+                    edges = np.array([b[i] - a[i], c[i] - a[i]])
+                    u = edges[0, :3] / np.linalg.norm(edges[0, :3])
+                    v = edges[1, :3] - (edges[1, :3] @ u) * u
+                    flat = np.array([[e[:3] @ u, e[:3] @ v / np.linalg.norm(v)] for e in edges])
+                    least = np.linalg.svd(np.linalg.solve(flat, edges[:, 3:]), compute_uv=False)[-1]
+                    self.assertGreater(least, 2 * FLOOR - 0.5)
+
+    def test_over_a_rail_there_is_air(self):
+        """A tiled or coloured balcony wall was carried on from the handrail up to the ceiling."""
+        unit = smoke()
+        at = next(i for i, o in enumerate(unit["openings"]) if o["kind"] == "window")
+        old = unit["openings"][at]
+        rail = {k: old[k] for k in ("id", "from_room", "wall_axis", "wall_coord", "center", "width")} | dict(kind="balcony_rail")
+        named(unit["rooms"], rail["from_room"])["finishes"] = dict(walls="tile.cool")
+        across = 0 if rail["wall_axis"] == "x" else 2
+
+        def over(kind):
+            unit["openings"][at] = kind
+            s, _, _ = compiler.draw(unit, None)
+            return [m for _, m, (p, *_), _ in s.walk() if abs(p[:, across] - rail["wall_coord"]).max() < 0.15
+                    and abs(p[:, 2 - across].mean() - rail["center"]) < 0.1 and 1.4 < p[:, 1].min() < 3 and np.ptp(p[:, 1]) > 0.02]
+
+        self.assertFalse(over(rail))
+        self.assertTrue(over(old), "over a window the wall goes on")
 
     def test_obscured_glass_glows_and_lets_the_daylight_in(self):
         """Out of the box: a unit that only says ``frosted`` got a black window and a room without daylight."""
@@ -675,6 +708,52 @@ class Kit(unittest.TestCase):
             s, _, _ = compiler.draw(unit, None)
             self.assertAlmostEqual(tall - self.heights(s, "it")[1], want, 2)
 
+    def test_a_wall_takes_a_colour_of_its_own(self):
+        """Over and under its openings, round its outer corners, and up to a line where a photo shows one."""
+        unit = smoke()
+        room, pane = named(unit["rooms"], "studio"), next(o for o in unit["openings"] if o["kind"] == "window")
+        axis, at = pane["wall_axis"], pane["wall_coord"]
+        across, tall, half = 0 if axis == "x" else 2, unit["shell"]["ceiling_height"], unit["shell"]["wall_thickness"] / 2
+
+        def skins(**accent):
+            room["accents"] = [dict(axis=axis, at=at, finish="textile.throw", **accent)]
+            blueprint.references(unit, {"textile.throw", *roles})
+            s, _, _ = compiler.draw(unit, None)
+            return [q[0] for _, m, q, _ in s.walk() if m == "textile.throw" and not q.owner and np.ptp(q[0][:, across]) < 1e-4
+                    and abs(q[0][0, across] - at) < half + 0.02]
+
+        roles = set(colours.resolve(colours.merge(None)[0])[0])
+        whole = np.concatenate(skins())
+        self.assertAlmostEqual(whole[:, 1].max(), tall, 2)
+        inside = lambda p: abs(p[:, 2 - across].mean() - pane["center"]) < 0.05  # noqa: E731
+        middle = [p for p in skins() if inside(p)]
+        self.assertTrue(any(p[:, 1].max() < pane["sill"] + 1e-3 for p in middle), "under the window")
+        self.assertTrue(any(p[:, 1].min() > 2 for p in middle), "over the window")
+        self.assertFalse(any(p[:, 1].min() < 1.5 < p[:, 1].max() for p in middle), "not across the glass")
+        self.assertAlmostEqual(np.concatenate(skins(top=0.66))[:, 1].max(), 0.66, 3)
+        room["accents"] = [dict(axis=axis, at=at + 0.3, finish="textile.throw")]
+        with self.assertRaisesRegex(blueprint.UnitError, "an accent lies on a wall"):
+            blueprint.references(unit, roles)
+
+    def test_every_window_may_have_its_own_curtain(self):
+        unit = smoke()
+        pane = next(o for o in unit["openings"] if o.get("curtain"))
+        pane["curtain"]["finishes"] = dict(curtain="textile.throw")
+        s, _, _ = compiler.draw(unit, None)
+        self.assertEqual({c["weave"] for c in s.spec["curtains"]}, {"textile.throw"})
+        self.assertTrue(any(m == "textile.throw" for g, m, _, _ in s.walk() if g.startswith("Curtain")))
+
+    def test_a_shower_with_a_cut_corner(self):
+        """Glass closes it all round, and nothing reaches into the corner that is cut off."""
+        for door in ("left", "right"):
+            s = self.draw_one(type="shower", style="cut_corner", params=dict(door_side=door, cut=0.5))
+            glass = np.concatenate([q[0] for _, m, q, _ in s.walk() if q.owner == "it" and m == "glass"])
+            low, high = glass.min(0), glass.max(0)
+            wide, _, deep = high - low
+            np.testing.assert_allclose((wide, deep), bath.SHOWER, atol=0.03)
+            u, v = glass[:, 0] - low[0], glass[:, 2] - low[2]
+            self.assertAlmostEqual(((u if door == "right" else wide - u) + v).max(), wide + deep - 0.5 * deep, 1)
+
     def test_soffits_are_checked(self):
         for wrong, text in ((dict(min=[0, 0], max=[1, 1], height=2.3), "outside its room"),
                             (dict(min=[1, 1], max=[0, 0], height=2.3), "from min to max"),
@@ -710,20 +789,20 @@ class Kit(unittest.TestCase):
             self.assertLess(hinge * (pane[:, axis].mean() - leaf["center"]), -0.3)
             self.assertAlmostEqual(abs(door["pivot"][axis] - leaf["center"]), 0.65 - 0.03, 1)
 
-    def test_a_four_panel_door_opens_one_quarter(self):
+    def test_a_door_of_more_panels_opens_by_one_of_them(self):
         unit, _, _ = blueprint.load(UNITS[0])
         pane = next(o for o in unit["openings"] if o.get("to_room", "exterior") == "exterior" and o["kind"] != "door")
         door = {k: pane[k] for k in ("wall_axis", "wall_coord", "center", "width", "from_room")}
-        for active in (-1, 1):
-            door.update(id="wide", kind="slider", style="balcony_4panel", active=active)
+        for count, active in ((3, -1), (3, 1), (4, -1), (4, 1)):
+            door.update(id="wide", kind="slider", style=f"balcony_{count}panel", active=active)
             unit["openings"] = [door]
             s, _, _ = compiler.draw(unit, None)
             item = next(i for i in s.spec["interactions"] if i["kind"] == "slider")
             axis = 2 if door["wall_axis"] == "x" else 0
-            self.assertAlmostEqual(item["delta"][axis] * active, door["width"] / 4 - 0.08, 3)
+            self.assertAlmostEqual(item["delta"][axis] * active, door["width"] / count - 0.08, 3)
             fixed = [c for c in s.spec["colliders"] if c["kind"] == "fixed glass"]
-            gap = door["center"] + active * door["width"] / 8
-            self.assertTrue(all(abs(c["at"][axis] - gap) > c["size"][axis] / 2 + door["width"] / 8 - 0.07 for c in fixed))
+            gap = door["center"] + active * door["width"] * (1 / 8 if count == 4 else 1 / 3)
+            self.assertTrue(all(abs(c["at"][axis] - gap) > c["size"][axis] / 2 + door["width"] / count / 2 - 0.07 for c in fixed))
 
     def test_a_splashback_may_stop_low(self):
         def spans(high):
@@ -740,7 +819,7 @@ class Kit(unittest.TestCase):
     def test_new_shapes_have_no_faces_turned_inside_out(self):
         """The smooth normals of a swept skin agree with the winding of its triangles."""
         for fixed in (dict(type="chair", style="tub"), dict(type="chandelier"), dict(type="bar_pendant", style="globes"),
-                      dict(type="bathtub"), dict(type="wash_counter"), dict(type="wall_panel", style="ribbed"),
+                      dict(type="bathtub"), dict(type="wash_counter"), dict(type="wall_fan"), dict(type="wall_panel", style="ribbed"),
                       dict(type="toilet", style="wall_hung", params=dict(lid="open")), dict(type="coffee_table", style="oval_glass")):
             s = self.draw_one(**fixed)
             for _, m, q, _ in s.walk():

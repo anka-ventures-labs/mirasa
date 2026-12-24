@@ -7,6 +7,8 @@ cannot quietly ask for something that is not enforced.
 import math
 import re
 
+from foundation.exterior.town import KINDS
+
 from .registry import ARCHETYPES
 
 KEYWORDS = {
@@ -202,7 +204,7 @@ def opening(item):
     )
     if item.id in ("window", "slider"):
         soft = ARCHETYPES["curtain"]
-        fields["curtain"] = obj(style=styles(soft), params=params(soft))
+        fields["curtain"] = obj(style=styles(soft), params=params(soft), finishes=finishes(soft))
     if item.id == "door":
         fields["landing"] = params(ARCHETYPES["landing"])
     return fields
@@ -268,6 +270,8 @@ def unit_schema():
         rects=arr(RECT, 1, 24),
         floor_y=num(-0.5, 0.5),
         soffits=arr(obj(["min", "max", "height"], min=POINT, max=POINT, height=num(1.9, 6), finish=ROLE), 0, 16),
+        accents=arr(obj(["axis", "at", "finish"], axis=dict(enum=["x", "z"]), at=num(), finish=ROLE,
+                        bottom=num(0, 6), top=num(0.1, 6), **{"from": num(), "to": num()}), 1, 24),
         cornice=dict(type="boolean"),
         indoors=dict(type="boolean"),
         label_pos=POINT,
@@ -611,8 +615,11 @@ def exterior_schema():
         bands=dict(type="boolean"),
     )
     seen = obj(["opening", "shows"], opening=TEXT, photo=TEXT, note=NOTE,
-               shows=dict(enum=["buildings", "city", "open", "unseen"]))  # fmt: skip
-    drawn = dict(land=dict(enum=["country", "city"]), seen=arr(seen, 0, 32))
+               shows=dict(enum=["buildings", "city", "open", "unseen"]),
+               below=arr(dict(enum=list(KINDS)), 0, len(KINDS)))  # fmt: skip
+    ground = obj(["kind", "corners"], kind=dict(enum=list(KINDS)), corners=arr(POINT, 3, 12),
+                 roofs=dict(enum=["mixed", "red", "blue", "grey"]), storeys=arr(dict(type="integer", minimum=1, maximum=8), 2, 2))  # fmt: skip
+    drawn = dict(land=dict(enum=["country", "city"]), seen=arr(seen, 0, 32), ground=arr(ground, 1, 48))
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "$id": "mirasa.unit-exterior/1",
@@ -645,8 +652,8 @@ def exterior_schema():
                 ["schema", "mode", "anchor", "boxes"],
                 mode=dict(const="massing"),
                 source=NOTE,
-                boxes=arr(obj(["x", "z", "y"], x=POINT, z=POINT, y=POINT, face=dict(enum=[0, 1])), 1, 128),
-                faces=arr(face, 1, 2),
+                boxes=arr(obj(["x", "z", "y"], x=POINT, z=POINT, y=POINT, face=dict(enum=[0, 1, 2, 3])), 1, 128),
+                faces=arr(face, 1, 4),
                 **drawn,
                 **shared,
             ),

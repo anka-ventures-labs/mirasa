@@ -3,7 +3,7 @@
     python -m foundation.exterior.nearby <marks.json> --poses <poses.json> --media <folder> --out <exterior.json>
 
 A storey is about three metres high everywhere, so the height at which one stands in a photo tells how
-far away the building is. The photo's camera must be known: ``foundation/tools/camera.py`` finds it and
+far away the building is. What lies on the ground is found from the height of the floor above it. The photo's camera must be known: ``foundation/tools/camera.py`` finds it and
 writes poses.json. The result is a ``massing`` for exterior.json, an estimate that calls itself one.
 Marks are shares of the upright picture's width and height, as in camera.py. The format is explained in
 foundation/exterior/README.md.
@@ -17,9 +17,12 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageOps
 
+from .town import width_and_depth
+
 STOREY = 3.1  # metres, floor to floor, in most towers of flats
 DEEP = 18.0  # how far back a building goes that shows only its front
 GUESS = 15.0  # how far it runs on past the last thing seen, when the picture or a curtain cuts it off
+COURT = (36.6, 18.3)  # a tennis court with the free space round it, up to its fence
 SKEW = 20.0  # degrees between a front and the home's own walls that are still drawn straight
 
 
@@ -112,6 +115,25 @@ def measure(building, cameras, drop, storey=STOREY):
     return box, dict(name=building["name"], distance_m=round(distance, 1), spread_m=round(doubt, 1), guessed=notes)
 
 
+def on_ground(item, cameras, drop):
+    """The corners of a patch on the ground in the home's metres, and how large it comes out."""
+    camera, corners = cameras[item["photo"]], []
+    for mark in item["at"]:
+        way, climb = camera.ray(mark)
+        if climb > -0.02:
+            raise ValueError(f"{item['kind']}: a corner on the ground lies clearly below the horizon")
+        corners.append(camera.eye[[0, 2]] + way * (camera.eye[1] + drop) / -climb)
+    corners, notes = np.array(corners), []
+    size = np.linalg.norm(np.roll(corners, -1, 0) - corners, axis=1)
+    if item["kind"] == "court" and len(corners) == 4:
+        long, short = width_and_depth(corners)
+        if not (0.8 < long / COURT[0] < 1.25 and 0.7 < short / COURT[1] < 1.4):
+            should = (COURT[0] / long + COURT[1] / short) / 2 * (camera.eye[1] + drop) - camera.eye[1]
+            notes.append(f"a court in its fence is {COURT[0]:.0f} by {COURT[1]:.0f} m. With --elevation {should:.0f} this one would be too")
+    text = f"{item['kind']} on the ground, sides of {', '.join(f'{v:.0f}' for v in size)} m"
+    return corners, dict(name=text, guessed=notes)
+
+
 def run(marks, poses, sizes, drop):
     """The boxes around an anchor, which is the first photo's eye, and a line on each."""
     cameras = {name: Camera(eye, target, fov, sizes[name]) for name, eye, target, fov in poses if name in sizes}
@@ -129,6 +151,18 @@ def run(marks, poses, sizes, drop):
     return anchor.tolist(), boxes, report
 
 
+def ground(marks, poses, sizes, drop, anchor):
+    """The patches on the ground around the same anchor, and a line on each."""
+    cameras = {name: Camera(eye, target, fov, sizes[name]) for name, eye, target, fov in poses if name in sizes}
+    items, report = [], []
+    for item in marks.get("ground", []):
+        corners, line = on_ground(item, cameras, drop)
+        kept = {k: item[k] for k in ("roofs", "storeys") if k in item}
+        items.append(dict(kind=item["kind"], corners=np.round(corners - np.array(anchor)[[0, 2]], 1).tolist(), **kept))
+        report.append(line)
+    return items, report
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("marks", type=Path)
@@ -143,11 +177,15 @@ def main():
         with Image.open(a.media / file) as im:
             sizes[name] = ImageOps.exif_transpose(im).size
     try:
-        anchor, boxes, report = run(marks, json.loads(a.poses.read_text()), sizes, a.elevation)
+        poses = json.loads(a.poses.read_text())
+        anchor, boxes, report = run(marks, poses, sizes, a.elevation)
+        patches, lines = ground(marks, poses, sizes, a.elevation, anchor)
     except ValueError as problem:
         raise SystemExit(f"NEARBY_FAILED {problem}") from None
     spec = json.loads(a.out.read_text()) if a.out.exists() else {}
-    kept = {k: spec[k] for k in ("faces", "land", "seen", "note") if k in spec}
+    kept = {k: spec[k] for k in ("faces", "land", "seen", "note", "ground") if k in spec}
+    if patches:
+        kept["ground"] = patches
     guessed = "; ".join(f"{r['name']}: {', '.join(r['guessed'])}" for r in report if r["guessed"])
     source = f"Estimated from the height of a storey in {len(marks['photos'])} photo(s)." + (f" {guessed}." if guessed else "")
     spec = dict(schema="mirasa.unit-exterior/1", mode="massing", anchor=anchor, source=source[:600], boxes=boxes, **kept)
@@ -156,6 +194,8 @@ def main():
         print(f"{r['name']}: {r['distance_m']} m away, marks agree within {r['spread_m']} m")
         for note in r["guessed"]:
             print(f"  LOOK {note}")
+    for r in lines:
+        print(r["name"], *(f"\n  LOOK {note}" for note in r["guessed"]))
     print(f"NEARBY_OK {len(boxes)} building(s)")
 
 

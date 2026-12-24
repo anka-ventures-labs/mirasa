@@ -1,6 +1,6 @@
 """What makes a home lived in: pictures, lamps, fans, air conditioning, plants and cushions."""
 
-from math import cos, pi, sin
+from math import cos, pi, radians, sin
 
 import numpy as np
 
@@ -165,6 +165,49 @@ def fan(s, p):
     path = [[r, low, 0], *[[r * cos(t), high - r + r * sin(t), 0] for t in a], [-r, low, 0]]
     s.beam(m, path, 0.026, 0.11, (0, 0, 1), k=12)
     s.box(m, 0, low, 0, 0.17, 0.05, 0.12, 0.012, 2)
+
+
+@archetype(
+    "wall_fan",
+    "Decor",
+    "fixture",
+    params=dict(bottom=num(1.9, 1.2, 2.6, "Lower edge above the floor."), diameter=num(0.42, 0.25, 0.6),
+                turned=num(0, -60, 60, "Degrees the head looks to its own left.")),
+    slots=dict(body="joinery.white", blades="joinery.white", grille="metal.steel"),
+    nominal=lambda p: (p["diameter"], 0.36, 0, 0.18),
+    collides=False,
+)
+def wall_fan(s, p):
+    """A fan on the wall: a foot, a short arm and a round cage with three blades."""
+    r = p["diameter"] / 2
+    y = p["bottom"] + r
+    s.box("joinery.white", 0, y - 0.05, 0.02, 0.12, 0.2, 0.04, 0.012, 2)
+    s.tube("joinery.white", bent([[0, y - 0.09, 0.035], [0, y - 0.07, 0.09], [0, y - 0.01, 0.12]], 12), 0.016, 10)
+    with s.frame(0, y, 0.13, yaw=radians(p["turned"])):
+        with s.frame(pitch=pi / 2):
+            s.disc("joinery.white", 0, 0, 0, 0.055, 0.1, 28)
+            s.disc("joinery.white", 0, 0.13, 0, 0.032, 0.03, 24)
+        for i in range(3):
+            # Broad blades with a twist, from the hub to just inside the cage.
+            u, v = np.meshgrid(np.linspace(-1, 1, 9), np.linspace(0, 1, 9))
+            out = r * (0.14 + 0.76 * v)
+            half = (0.25 + 0.55 * np.sin(np.clip(v * 1.25, 0, 1) * pi / 2)) * 0.95
+            a = 2 * pi * i / 3 + u * half * (1 - 0.35 * v**6)
+            sheet = np.stack([out * np.cos(a), out * np.sin(a), 0.135 + 0.022 * u], -1)
+            s.patch("joinery.white", sheet)
+            s.patch("joinery.white", sheet[:, ::-1])
+        # The cage: a rim, and wires that arch from it to the middle, before and behind.
+        with s.frame(0, 0, 0.13, pitch=pi / 2):
+            s.ring("metal.steel", 0, 0, 0, r, 0.005, k=40)
+            for z, share in ((0.055, 0.62), (-0.045, 0.62)):
+                s.ring("metal.steel", 0, z, 0, r * share, 0.0016, k=36)
+        for i in range(30):
+            a = 2 * pi * i / 30
+            for front, high in ((1, 0.07), (-1, 0.06)):
+                t = np.linspace(0.16, 1, 5)
+                s.tube("metal.steel", [[r * k * cos(a), r * k * sin(a), 0.13 + front * high * (1 - k**4)] for k in t], 0.0012, 4)
+        with s.frame(0, 0, 0.196, pitch=pi / 2):
+            s.disc("joinery.white", 0, 0, 0, r * 0.18, 0.006, 24)
 
 
 @archetype(

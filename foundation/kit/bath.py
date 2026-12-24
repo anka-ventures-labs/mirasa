@@ -276,13 +276,14 @@ def toilet(s, p):
     "shower",
     "Bath",
     "fixture",
-    styles=dict(glass_corner={}, recessed={}, walk_in={}, open={}),
+    styles=dict(glass_corner={}, recessed={}, walk_in={}, open={}, cut_corner={}),
     params=dict(
+        cut=num(0.45, 0.2, 0.8, "cut_corner: how much the slanting door takes off the front and the side, as a share of the shorter one."),
         drain_side=side("right", "Floor drain."),
         handset_side=side(
             "right", "Hand shower and its hose, from the riser. Facing the riser's wall:"
         ),
-        door_side=side("left", "Edge with the pull handle, or the open end of a walk-in."),
+        door_side=side("left", "Edge with the pull handle, or the open end of a walk-in. Of cut_corner, the end with the slanting door, away from the other wall."),
         riser=pick(
             "back",
             "back",
@@ -326,6 +327,8 @@ def shower(s, p):
             with s.feature("door"):
                 s.box("metal.black", d * e / 2, 0.003, deep, e, 0.006, 0.05, 0.001)
             s.box("metal.black", -d * e / 2, 0.003, deep, e, 0.006, 0.05, 0.001)
+        elif p["style"] == "cut_corner":
+            cut_corner(s, m, d, e, deep, p["cut"] * min(2 * e, deep))
         elif p["style"] == "walk_in":
             # One fixed pane, open on the door side.
             edge, wall = d * e * 0.2, -d * e
@@ -372,6 +375,27 @@ def shower(s, p):
                 s.box(
                     "metal.black", x - 0.049 + i * 0.016, 0.012, 0.218, 0.006, 0.002, 0.091
                 )
+
+
+def cut_corner(s, m, d, e, deep, cut):
+    """Glass across the front and down one side, and a door over the corner between them."""
+    inner, turn = d * e - d * cut, deep - cut
+    # The two fixed panes, from their walls to the slanting door.
+    s.box("glass", (inner - d * e) / 2, 1.05, deep, abs(inner + d * e), 2.0, 0.009)
+    s.box("glass", d * e, 1.05, turn / 2, 0.009, 2.0, turn)
+    long = cut * 2**0.5
+    with s.frame((inner + d * e) / 2, 0, (deep + turn) / 2, yaw=d * pi / 4):
+        s.box("glass", 0, 1.05, 0, long - 0.012, 1.98, 0.009)
+        for y in (0.3, 1.8):
+            s.box(m, -d * (long / 2 - 0.03), y, 0, 0.06, 0.09, 0.03, 0.004)
+        with s.feature("door"):
+            x = d * (long / 2 - 0.09)
+            s.tube(m, [[x, 1.27, 0], [x, 1.27, 0.05], [x, 0.93, 0.05], [x, 0.93, 0]], 0.01)
+    # A rail on top and a dark strip under the glass follow the outline.
+    ways = [(-d * e, deep), (inner, deep), (d * e, turn), (d * e, 0)]
+    for (x0, z0), (x1, z1) in zip(ways, ways[1:]):
+        s.rod(m, [x0, 2.07, z0], [x1, 2.07, z1], 0.012)
+        s.rod("metal.black", [x0, 0.012, z0], [x1, 0.012, z1], 0.012, k=6)
 
 
 def hand_shower(s, e):

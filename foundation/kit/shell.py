@@ -94,13 +94,12 @@ def cornice(s, p):
         far = np.r_[0, np.cumsum(np.hypot(np.diff(z), np.diff(y)))]
         uv = np.stack([np.stack([0 * far + v, far], -1) for v in (0, w)], 1)
         s.patch("joinery.white", sheet, uv=uv)
-    # Where a lower ceiling or a passage cuts it short, one looks at its end: up to the step, and the step.
-    for profile in ([runs[0][1], *curve], runs[-1]):
-        z, y = np.array(profile).T
-        for x in (-w / 2, w / 2):
-            across = (back + 0 * z, z) if x * e < 0 else (z, back + 0 * z)
-            sheet = np.stack([np.stack([0 * z + x, top + y, p["z"] + e * a], -1) for a in across], 1)
-            s.patch("joinery.white", sheet, uv=np.stack([np.stack([a, y], -1) for a in across], 1))
+    # Where a lower ceiling or a passage cuts it short, one looks at its end. A fan keeps that face true to
+    # scale: stretched over a grid, its narrow foot would leave the slanting triangles too few texels.
+    z, y = np.concatenate([[(back, 0), (back, -h)], runs[0][1:], curve, runs[3][1:], runs[4][1:], [(back, 0)]]).T
+    z, y = np.r_[d * lip / 2, z], np.r_[-h * lip / 2, y]
+    for x in (-w / 2, w / 2):
+        s.fan("joinery.white", np.stack([0 * z + x, top + y, p["z"] + e * z], -1), (np.sign(x), 0, 0), np.stack([z, y], -1))
 
 
 @archetype(
@@ -213,13 +212,22 @@ def led_strip(s, p):
     "ac_cassette",
     "Lighting",
     "fixture",
+    styles=dict(proud={}, flush={}),
     nominal=(1.26, 0.185, 0, 0),
     slots=dict(body="joinery.white", grille="metal.graphite"),
     ceiling=True,
     collides=False,
 )
 def ac_cassette(s, p):
-    """Slim ceiling air conditioner with a slotted grille."""
+    """Slim ceiling air conditioner with a slotted grille, or the flush white air slot of a ducted one."""
+    if p["style"] == "flush":
+        s.box("metal.graphite", 0, -0.001, 0, 1.24, 0.002, 0.165)
+        for e in (-1, 1):
+            s.box("joinery.white", 0, -0.003, e * 0.0825, 1.26, 0.006, 0.02, 0.001)
+            s.box("joinery.white", e * 0.62, -0.003, 0, 0.02, 0.006, 0.145, 0.001)
+        for i in range(5):
+            s.box("joinery.white", 0, -0.0035, -0.05 + i * 0.025, 1.22, 0.005, 0.013, 0.001)
+        return
     s.box("joinery.white", 0, -0.02, 0, 1.26, 0.03, 0.185)
     for i in range(6):
         s.box("metal.graphite", 0, -0.038, -0.065 + i * 0.026, 1.18, 0.007, 0.013)
@@ -544,6 +552,52 @@ def boundaries(s, rects, openings, height, shell):
                                         depth=0.015,
                                     ),
                                 )
+
+
+PROUD = 0.0008  # of a painted accent, before the wall that it is painted on
+
+
+def accents(s, room, rects, openings, height, thick):
+    """Walls, or parts of them, in a colour of their own: skins over whatever the room's walls wear, so thin that
+    a tape between two of them still reads what the plan says."""
+    parts = [r for r in rects if r["id"] == room["id"]]
+    turns = {(x, z) for r, x, z, _, _ in painted_corners(rects) if r["id"] == room["id"]}
+    for accent in room.get("accents", []):
+        i, coord = "xz".index(accent["axis"]), accent["at"]
+        cuts = [op for op in openings if op["wall_axis"] == accent["axis"] and op["wall_coord"] == coord]
+        for r in parts:
+            for side, key in ((1, "min"), (-1, "max")):
+                if r[key][i] != coord:
+                    continue
+                low, high = r["min"][1 - i], r["max"][1 - i]
+                # Where the room goes on behind this line there is no wall.
+                gone = [(o["min"][1 - i], o["max"][1 - i]) for o in parts if o["max" if side > 0 else "min"][i] == coord]
+                a, b = max(low, accent.get("from", low)), min(high, accent.get("to", high))
+                doors = [(op, op["center"] - op["width"] / 2, op["center"] + op["width"] / 2) for op in cuts]
+                marks = sorted({v for v in (a, b, *(v for g in gone for v in g), *(v for _, *d in doors for v in d)) if a <= v <= b})
+                foot, top = max(r["floor_y"], accent.get("bottom", 0)), min(height, accent.get("top", height))
+                sign = side if i else -side
+                base = thick / 2 + (0.011 if r["wall_tile"] or r["walls"] != "wall.paint" else 0)
+                for u, v in zip(marks, marks[1:]):
+                    mid = (u + v) / 2
+                    if v - u < 1e-3 or any(g[0] < mid < g[1] for g in gone):
+                        continue
+                    op = next((op for op, *d in doors if d[0] < mid < d[1]), None)
+                    spans = [(foot, top)]
+                    if op:
+                        p = get(op["kind"], "opening").fill(op.get("style"), {k: op[k] for k in get(op["kind"], "opening").params if k in op})
+                        lintel = height if op["kind"] == "balcony_rail" else p.get("height", height)
+                        spans = [(foot, min(top, p.get("sill", 0) or 0)), (max(foot, lintel), top)]
+                    else:
+                        # Round an outer corner the skin covers the end of the wall as well.
+                        at = lambda w: (coord, w) if i == 0 else (w, coord)  # noqa: E731, B023
+                        u -= (thick / 2 + PROUD) * (at(u) in turns)
+                        v += (thick / 2 + PROUD) * (at(v) in turns)
+                    x, z = (coord, (u + v) / 2) if i == 0 else ((u + v) / 2, coord)
+                    for y0, y1 in spans:
+                        if y1 - y0 > 2e-3:
+                            with s.frame(x, 0, z, -pi / 2 if i == 0 else 0), s.owned(None, {"tile.cool": accent["finish"]}):
+                                tile_wainscot(s, dict(width=v - u, y=(y0 + y1) / 2, height=y1 - y0, z=sign * (base + PROUD - 0.002), depth=0.004))
 
 
 def crown(s, rects, openings, height, shell):

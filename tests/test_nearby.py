@@ -8,7 +8,7 @@ from math import atan2, degrees
 import numpy as np
 
 from foundation.exterior import build as outside
-from foundation.exterior import generic, nearby, pano
+from foundation.exterior import generic, nearby, pano, town
 from foundation.kit import blueprint
 
 SIZE = (672, 504)
@@ -61,6 +61,22 @@ class Nearby(unittest.TestCase):
         _, _, (far,) = self.run_marks(tower(self.camera), storey_m=3.41)
         self.assertAlmostEqual(far["distance_m"] / near["distance_m"], 1.1, 2)
 
+    def test_a_court_on_the_ground_is_measured(self):
+        """The camera must look down for this. A court of the wrong size says which elevation would be right."""
+        eye, target = [4.0, 1.5, 5.0], [0.0, -20.0, -30.0]
+        camera = nearby.Camera(eye, target, 60, SIZE)
+        court = [(-20, -60), (-1.7, -60), (-1.7, -23.4), (-20, -23.4)]
+        marks = dict(ground=[dict(kind="court", photo="a", at=[mark([x, -40, z], camera) for x, z in court])])
+        poses = [["a", eye, target, 60]]
+        (item,), (line,) = nearby.ground(marks, poses, {"a": SIZE}, 40, eye)
+        np.testing.assert_allclose(np.array(item["corners"]) + [4, 5], court, atol=0.1)
+        self.assertEqual(line["guessed"], [])
+        _, (line,) = nearby.ground(marks, poses, {"a": SIZE}, 60, eye)
+        self.assertIn("--elevation 40", line["guessed"][0])
+        marks["ground"][0]["at"][0] = [0.5, -0.2]
+        with self.assertRaisesRegex(ValueError, "below the horizon"):
+            nearby.ground(marks, poses, {"a": SIZE}, 40, eye)
+
     def test_a_front_that_stands_askew_is_mentioned(self):
         runs = [{"photo": "a", "from": mark([x, 0, z], self.camera), "to": mark([x, 12.4, z], self.camera), "storeys": 4}
                 for x, z in ((-14, -20), (-2, -35))]
@@ -90,7 +106,7 @@ class Outlook(unittest.TestCase):
         return " ".join(outside.contradicted(self.unit, base, photographed))
 
     def seen(self, window, rail="unseen"):
-        return [dict(opening="window", shows=window, photo="p1.jpg"), dict(opening="rail", shows=rail, photo="p2.jpg")]
+        return [dict(opening="window", shows=window, photo="p1.jpg"), dict(opening="rail", shows=rail, photo="p2.jpg", below=[])]
 
     def test_every_opening_needs_a_word(self):
         self.assertIn("window, rail", self.said())
@@ -105,6 +121,16 @@ class Outlook(unittest.TestCase):
         self.assertIn('"land": "city"', self.said(seen=self.seen("open", "city")))
         self.assertEqual(self.said(seen=self.seen("open", "city"), land="city"), "")
 
+    def test_what_lies_below_a_rail_is_named_and_drawn(self):
+        seen = self.seen("open", "open")
+        del seen[1]["below"]
+        self.assertIn("under below", self.said(seen=seen))
+        seen[1]["below"] = ["court", "houses"]
+        court = dict(kind="court", corners=[[0, 0], [9, 0], [9, 20], [0, 20]])
+        self.assertIn("shows court below rail", self.said(seen=seen))
+        self.assertIn("shows houses below rail", self.said(seen=seen, ground=[court]))
+        self.assertEqual(self.said(seen=seen, ground=[court], land="city"), "")
+
     def test_a_photographed_view_answers_for_itself(self):
         self.assertEqual(list(outside.contradicted(self.unit, dict(mode="pano"), True)), [])
 
@@ -117,6 +143,10 @@ class Outlook(unittest.TestCase):
             part = np.s_[y : y + h, x : x + w]
             self.assertEqual(np.array_equal(plain[part], dressed[part]), name != "wing0", name)
             self.assertEqual(np.array_equal(dressed[part], city[part]), name in ("wing0", "wing1"), name)
+        self.assertEqual((dressed.shape[0], city.shape[0]), (1024, 1536))
+        many = generic.illustration(dict(faces=[FACE, FACE, FACE], land="city"))
+        self.assertEqual(many.shape[0], 2048)
+        self.assertTrue(np.array_equal(many[1536:], city[1024:]), "what lies on the ground looks the same in any atlas")
         x, y, w, h = pano.REGIONS["wing0"]
         r, g, b = np.median(dressed[y : y + h // 2, x : x + w, :3].reshape(-1, 3), 0)
         self.assertGreater(b, r)
@@ -125,6 +155,56 @@ class Outlook(unittest.TestCase):
         spec = dict(schema="mirasa.unit-exterior/1", mode="massing", anchor=EYE, land="city", faces=[FACE], seen=self.seen("buildings", "city"),
                     boxes=[dict(x=[-5, 5], z=[-40, -30], y=[-50, 20], face=0)])  # fmt: skip
         blueprint.schema.check(spec, blueprint.schema.exterior_schema())
+
+
+class Ground(unittest.TestCase):
+    """What a visitor sees on looking down."""
+
+    def lay(self, **spec):
+        drawn = []
+
+        class Draw:
+            def grid(self, group, p, uv, toward, normal=None, pull=True):
+                drawn.append((np.asarray(p, float).reshape(-1, 3), np.asarray(normal, float)))
+
+            quad = lambda self, group, p, box, toward, normal=None, pull=True: self.grid(group, p, None, toward, normal)  # noqa: E731
+
+        home = town.rectangle((-5, 5), (0, 12))
+        town.lay(Draw(), spec, lambda name, *box: (0, 0, 1, 1), "near", -50, lambda p: p[:, 1] < 0, home)
+        return drawn
+
+    def standing(self, drawn):
+        return [p for p, _ in drawn if p[:, 1].max() > -48]
+
+    def test_houses_keep_clear_of_what_the_photos_show(self):
+        court = [[-40, -110], [-20, -110], [-20, -74], [-40, -74]]
+        box = dict(x=[10, 40], z=[-90, -60], y=[-50, 30])
+        drawn = self.standing(self.lay(land="city", boxes=[box], ground=[dict(kind="court", corners=court)]))
+        self.assertGreater(len(drawn), 500)
+        middles = np.array([p.mean(0)[[0, 2]] for p in drawn])
+        for shape in (court, town.rectangle(box["x"], box["z"])):
+            self.assertFalse(town.within(middles, np.array(shape, float)).any())
+        self.assertGreater(np.linalg.norm(middles, axis=1).min(), 14)
+        self.assertLess(middles[:, 1].max(), 8, "nothing behind the home")
+
+    def test_the_same_town_each_time(self):
+        one, two = (self.lay(land="city") for _ in range(2))
+        self.assertEqual(len(one), len(two))
+        self.assertTrue(all(np.array_equal(a[0], b[0]) for a, b in zip(one, two)))
+
+    def test_nothing_is_drawn_that_nobody_asked_for(self):
+        self.assertEqual(self.lay(), [])
+        self.assertFalse(self.standing(self.lay(ground=[dict(kind="water", corners=[[0, -20], [30, -20], [30, -90]])])))
+        self.assertTrue(self.standing(self.lay(ground=[dict(kind="trees", corners=[[0, -20], [40, -20], [40, -90]])])))
+
+    def test_far_neighbours_stay_in_order_inside_the_backdrop(self):
+        away = np.array([20, 109, 111, 150, 300, 900.0])
+        p = outside.nearer(np.stack([away * 0.6, away * 0.1, -away * 0.8], 1))
+        far = np.linalg.norm(p[:, [0, 2]], axis=1)
+        self.assertTrue((np.diff(far) > 0).all() and far[-1] < outside.RADIUS)
+        np.testing.assert_allclose(p[:, 0] / p[:, 2], -0.75)
+        np.testing.assert_allclose(p[:, 1] / far, 0.1)
+        np.testing.assert_allclose(far[:2], away[:2])
 
 
 if __name__ == "__main__":

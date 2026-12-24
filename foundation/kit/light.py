@@ -673,8 +673,12 @@ def built(build, nodes, frame):
         space.light_up(build, scenes[tier], frame, pages)
         # The owners' triangles are numbered as in the native scene.
         l4(kept, scenes[tier], space, tier, pages, problems, report, owners if scenes[tier] is nodes else {})
-        l5(kept, scenes[tier], space, tier, pages, problems, report)
+        if record.get("mode") != "draft":
+            l5(kept, scenes[tier], space, tier, pages, problems, report)
         sentinel(kept, tier, frame, problems)
+    if record.get("mode") == "draft":
+        # Its few texels step where the finished light does not.
+        skipped["L5"] = "a draft is too coarse to judge steps in the light"
     # Every image a project loads is the one that was checked.
     for kind in ("light", "tint"):
         for path in (build / "MirasaAAA/tex").glob(f"{kind}[0-9]*.png"):

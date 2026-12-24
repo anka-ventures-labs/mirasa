@@ -385,7 +385,7 @@ class GateTests(unittest.TestCase):
             def run(view):
                 problems = []
                 with patch.object(blueprint, "exterior", return_value=spec):
-                    budgets.p4(LISTED[0], build, {"exterior": view}, dict(notices=[]), problems)
+                    budgets.p4(LISTED[0], build, {"exterior": view}, {}, dict(notices=[]), problems)
                 return [text for _, text in problems]
 
             real = dict(mode="pano", illustrative=False, caption=dict(vi="", en=""), openings={"seen": "pano"})

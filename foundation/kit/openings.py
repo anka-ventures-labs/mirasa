@@ -207,7 +207,7 @@ def frame_bars(s, p, h):
     "slider",
     "Openings",
     "opening",
-    styles=dict(balcony_2panel={}, balcony_4panel={}),
+    styles=dict(balcony_2panel={}, balcony_3panel={}, balcony_4panel={}),
     params=dict(
         height=num(2.42, 1.9, 3.2),
         active=dict(enum=END, default=1, description="End left open when parked."),
@@ -216,12 +216,12 @@ def frame_bars(s, p, h):
     handed=dict(active=lambda p: p["active"]),
 )
 def slider(s, p):
-    """Balcony door of two or four panels. The moving panel rests behind a fixed one."""
+    """Balcony door of two, three or four panels. The moving panel rests behind a fixed one."""
     head(s, p)
     w, top = p["width"], p["height"]
     frame_bars(s, p, 0)
-    if p["style"] == "balcony_4panel":
-        return four_panels(s, p)
+    if p["style"] != "balcony_2panel":
+        return more_panels(s, p, int(p["style"][8]))
     with s.frame(scale=(p["active"], 1, 1)):
         shift = w * 0.5 - 0.08
         slide = s.interaction(
@@ -264,9 +264,11 @@ def slider(s, p):
         s.solid(-w * 0.25, 0, w / 2 + 0.15, 0.12, "fixed glass")
 
 
-def four_panels(s, p):
-    """Three fixed quarters. The one beside the middle, on the active side, slides over its neighbour."""
-    w, top = p["width"] / 4, p["height"]
+def more_panels(s, p, count):
+    """All panes but one are fixed. Of four, the one beside the middle, on the active side, slides over its
+    neighbour. Of three, the last one on the active side does."""
+    w, top = p["width"] / count, p["height"]
+    still, moves = ((-1.5, -0.5, 1.5), 0.5) if count == 4 else ((-1, 0), 1)
 
     def pane(x, z, pull=0):
         with s.frame(x, top / 2, z):
@@ -277,7 +279,7 @@ def four_panels(s, p):
                 s.box("metal.black", w / 2 - 0.06, -0.12, 0.045, 0.02, 0.24, 0.028, 0.008)
 
     with s.frame(scale=(p["active"], 1, 1)):
-        for i in (-1.5, -0.5, 1.5):
+        for i in still:
             pane(i * w, -0.03)
         slide = s.interaction(
             "slider", (0.08, 1.2, 0),
@@ -285,9 +287,10 @@ def four_panels(s, p):
             width=w,
         )
         with s.frame(name=slide):
-            pane(-0.5 * w + 0.08, 0.03, 1)
-        s.solid(-w, 0, 2 * w + 0.12, 0.12, "fixed glass")
-        s.solid(1.5 * w, 0, w, 0.12, "fixed glass")
+            pane((moves - 1) * w + 0.08, 0.03, 1)
+        s.solid((moves - 1.5) * w, 0, 2 * w + 0.12, 0.12, "fixed glass")
+        if count == 4:
+            s.solid(1.5 * w, 0, w, 0.12, "fixed glass")
 
 
 @archetype(
@@ -303,6 +306,7 @@ def four_panels(s, p):
         split=num(0.38, 0.15, 0.6, "sash_over_fixed: width of the column with the sash."),
         transom=num(0.5, 0.25, 0.8, "sash_over_fixed: height of the bar under the sash, as a share."),
         wires=flag(False, "sash_over_fixed: thin safety wires behind the sash."),
+        across=flag(False, "sash_over_fixed: the bar, and the wires if there are any, run on over the fixed pane beside the sash."),
         frosted=flag(False, "Obscured glass, as in a bathroom. It glows by day, lets daylight in and goes dark at night."),
     ),
     slots=dict(frame="metal.black", pelmet="joinery.trim", wall="wall.paint", frost="frosted"),
@@ -389,10 +393,15 @@ def sash_window(s, p, w, h, top):
         for k in (-1, 1):
             s.box("metal.black", x + k * (wide / 2 - 0.05), (low + high) / 2, z, 0.055, high - low, 0.045, 0.004)
         s.box("metal.black", x, low + 0.03, z + p["inward"] * 0.035, 0.12, 0.014, 0.02, 0.004)
-    if p["wires"]:
-        n = max(2, round(wide / 0.075))
+    spans = [(x - wide / 2, x + wide / 2, low)]
+    if p["across"] and not narrow:
+        a, b = sorted((x - e * wide / 2, -e * w / 2))
+        s.box("metal.black", (a + b) / 2, bar, 0, b - a, 0.062, 0.075, 0.004)
+        spans = [(x - wide / 2, x + wide / 2, h + 0.03), (a, b, h + 0.03)]
+    for a, b, foot in spans if p["wires"] else ():
+        n = max(2, round((b - a) / 0.075))
         for k in range(1, n):
-            s.rod("metal.steel", [x - wide / 2 + wide * k / n, low, -z], [x - wide / 2 + wide * k / n, high, -z], 0.0016, k=5)
+            s.rod("metal.steel", [a + (b - a) * k / n, foot, -z], [a + (b - a) * k / n, high, -z], 0.0016, k=5)
 
 
 @archetype(

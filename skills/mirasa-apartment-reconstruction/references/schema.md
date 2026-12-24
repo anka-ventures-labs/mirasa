@@ -79,6 +79,7 @@ left out. Photos of a home with neutral lamps want about `fff8f0`: set it before
 | `rects` | several that touch, for an L or a T |
 | `floor_y` | Step of the floor, for example -0.015 in a bathroom |
 | `soffits` | Parts of the ceiling that hang lower: `min`, `max`, `height` above the floor, optional `finish`. Bulkheads over wardrobes, lowered corridors, bathrooms and kitchens. Downlights, ceiling fixtures and full-height joinery under one follow it |
+| `accents` | Walls, or parts of them, in another colour: `axis` and `at` name the wall as in an opening, `finish` its role. `from` and `to` limit it along the wall, `bottom` and `top` in height, as for a wall painted in two colours. Openings are left free, and the piece over a door is coloured too |
 | `cornice` | `false` for a room without the crown moulding |
 | `label_pos` | Where the plan writes the name |
 | `finishes` | `floor`, `walls`, `wall_tile` (or `null`): roles of the palette |
@@ -104,8 +105,8 @@ left out. Photos of a home with neutral lamps want about `fff8f0`: set it before
 Shared fields: `id`, `kind`, `style`, `wall_axis`, `wall_coord`, `center`, `width`, `from_room`, `to_room`, `finishes`.
 `wall_axis: "x"` is a wall of constant x, so `wall_coord` is its x and `center` a z. `"z"` is the other way round.
 `to_room` is another room or `exterior`. `swing_dir: 1` opens a door toward larger x or z, `-1` toward smaller. The catalog lists each kind's own parameters: `hinge` and `swing_dir` for
-doors, `active` for the sliding panel, `sill` for windows. A window or slider can have a `curtain` with `style` and
-`params`, an entrance a `landing`.
+doors, `active` for the sliding panel, `sill` for windows. A window or slider can have a `curtain` with `style`,
+`params` and `finishes` of its own (`curtain`: the role of its cloth), an entrance a `landing`.
 
 `hinge` and `active` are -1 for the low end of the wall and 1 for the high end. The evidence row says `low` or `high`.
 
@@ -283,12 +284,15 @@ the wanted colour by it in linear light. `"relief": false` keeps a polished slab
 
 - **`generic`**: a neutral illustration that says so. Use it when no photo shows anything outside.
 - **`massing`**: `boxes` with `x`, `z` and `y` spans around `anchor`, and their `source`: measured footprints, or an estimate from
-  the photos by `foundation/exterior/nearby.py`. Also an illustration. `faces` holds one or two facades, and `face` of a box
+  the photos by `foundation/exterior/nearby.py`. Also an illustration. `faces` holds up to four facades, and `face` of a box
   chooses. A face has `storey_m`, `width_m` before it repeats, `bays` (`window`, `balcony`, `recess` or `panel`, with the span `x` in
   metres), `fins` and `paint` (`wall`, `slab`, `glass`, `rail`, `frame`, `panel`, `cream`) in the colours of the photo.
-- `land` of both is `country` or `city`. `seen` says what the photos show, one row for every window, louvre and rail that looks
-  outside: `opening`, `shows` (`buildings`, `city`, `open` or `unseen`) and the `photo`. B2 fails for a home with a gallery when a
-  row is missing, or when a photo shows buildings or a city and the view does not.
+- `ground` of both lists what the photos show on the ground, from far to near where they overlap: `kind` (`court` for tennis, `lawn`,
+  `garden`, `trees`, `water`, `road`, `paving` or `houses`) and the `corners` once round, `[x, z]` from `anchor`. `houses` take `roofs`
+  (`mixed`, `red`, `blue`, `grey`) and `storeys`, a range. `nearby.py` finds the corners from marks in a photo.
+- `land` of both is `country` or `city`. A city is filled with houses, trees and streets wherever nothing else stands. `seen` says what the photos show, one row for every window, louvre and rail that looks
+  outside: `opening`, `shows` (`buildings`, `city`, `open` or `unseen`) and the `photo`. For a balcony rail,
+  `below` lists the kinds that the photo shows on the ground, or nothing: `[]`. B2 fails for a home with a gallery when a row is missing, or when a photo shows buildings or a city and the view does not.
 - **`strips`**: real views from video alone, one entry in `sides` for each direction, with `drop_m`. A whole front is
   `wide: true`. Openings in another wall with the same outlook take `like: <index of that side>` and no source.
 - **`pano`**: the real view, from `sources` (`still`, `pan`, `tilt` with digests and camera poses), assembled by `far`,
@@ -310,7 +314,9 @@ the wanted colour by it in linear light. `"relief": false` keeps a polished slab
   "faces": [{"storey_m": 3.1, "width_m": 12, "bays": [{"kind": "window", "x": [1, 2.8]}, {"kind": "recess", "x": [5, 9]}],
              "paint": {"wall": [176, 184, 196]}}],
   "land": "city",
-  "seen": [{"opening": "balcony_rail", "shows": "buildings", "photo": "p11.jpg"}, {"opening": "bath_window", "shows": "unseen"}]
+  "ground": [{"kind": "court", "corners": [[-41, -71], [-23, -72], [-26, -109], [-44, -107]]},
+             {"kind": "trees", "corners": [[-71, -95], [-61, -131], [-48, -113], [-37, -70], [-50, -65]]}],
+  "seen": [{"opening": "balcony_rail", "shows": "buildings", "photo": "p11.jpg", "below": ["court", "trees", "houses"]}, {"opening": "bath_window", "shows": "unseen"}]
 }
 ```
 

@@ -356,7 +356,7 @@ class Build(unittest.TestCase):
     def test_draft_fails_on_detail_alone(self):
         found = light.built(self.root, self.nodes, self.frame)
         self.assertEqual({gate for gate, _ in found["problems"]}, {"L2"}, found["problems"])
-        self.assertEqual(set(found["skipped"]), {"L6", "L7"})
+        self.assertEqual(set(found["skipped"]), {"L5", "L6", "L7"})
 
     def test_lit_geometry_has_no_vertex_light(self):
         for name, prims in self.nodes.items():

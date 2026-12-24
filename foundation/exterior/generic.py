@@ -14,7 +14,7 @@ the two apart and needs no second path.
 import numpy as np
 from PIL import Image
 
-from . import pano
+from . import pano, town
 from .build import LIBRARY
 
 PAINT = {
@@ -111,44 +111,11 @@ def city_far(rng):
                 block(left, size * rng.uniform(0.7, 1.4), level - size * 0.5, level + size * rng.uniform(0, 0.35), roof, near, size)
             elif rng.random() < 0.6:
                 block(left, size, level - size * 0.4, level + size * 0.15, [0.12, 0.18, 0.10], near, size * 9)
-    alpha = alpha * np.clip((e + 19) / 2, 0, 1)
     return np.dstack([rgb, alpha]).astype("f4")
 
 
 ROOFS = [[0.40, 0.40, 0.41], [0.47, 0.46, 0.43], [0.33, 0.34, 0.36], [0.44, 0.41, 0.36], [0.38, 0.25, 0.21], [0.25, 0.30, 0.36]]
 OFTEN = [0.27, 0.24, 0.19, 0.14, 0.11, 0.05]
-
-
-def city_ground(rng, name, rows):
-    """Terraces back to back between streets with trees, from above."""
-    _, _, w, h = pano.inner(name)
-    out = np.ones((h, w, 3)) * np.array([0.21, 0.21, 0.22])
-    deep = h / rows
-    for row in range(rows):
-        # Two terraces share a yard wall. A street runs before and behind the pair.
-        top = int(row * deep + (0.16 if row % 2 == 0 else 0.02) * deep)
-        end = int((row + 1) * deep - (0.02 if row % 2 == 0 else 0.16) * deep)
-        x, lane = 0.0, rng.uniform(5, 14)
-        while x < w:
-            wide = deep * rng.uniform(0.22, 0.6)
-            lane -= 1
-            if lane < 0:
-                x, lane = x + deep * 0.25, rng.uniform(5, 14)
-                continue
-            back = int((end - top) * rng.uniform(0, 0.22))
-            c, d = (top, end - back) if row % 2 else (top + back, end)
-            left, right = int(x), max(int(x) + 1, int(x + wide - 0.5))
-            paint = np.array(ROOFS[rng.choice(len(ROOFS), p=OFTEN)]) * rng.uniform(0.75, 1.15)
-            out[c:d, left:right] = paint
-            if rng.random() < 0.5:
-                # A stair head or a water tank, and its shade.
-                m, n = (c + d) // 2, max(2, (d - c) // 5)
-                out[m : m + n, left:right] = paint * 0.72
-            x += wide
-    trees = noise(rng, h, w, (rows * 3, rows * 3)) + 0.6 * noise(rng, h, w, (rows // 2 + 2, rows // 2 + 2))
-    cover = np.clip((trees - 0.8) * 4, 0, 1)[..., None]
-    leaf = np.array([0.13, 0.19, 0.10]) * np.clip(1 + 0.3 * noise(rng, h, w, (h // 4, w // 4)), 0.5, 1.6)[..., None]
-    return np.dstack([out * (1 - cover) + leaf * cover, np.zeros((h, w))]).astype("f4")
 
 
 def face(spec):
@@ -168,21 +135,29 @@ def illustration(spec):
     with Image.open(LIBRARY / "generic.webp") as im:
         base = np.asarray(im.convert("RGBA"))
     faces, city = (spec or {}).get("faces", []), (spec or {}).get("land") == "city"
-    if not faces and not city:
+    at, (width, height) = pano.regions(spec)
+    if not faces and not city and height == base.shape[0]:
         return base
-    out = np.zeros((*base.shape[:2], 4), "f4")
+    out = np.zeros((height, width, 4), "f4")
     names = [f"wing{i}" for i in range(len(faces))]
     for name, item in zip(names, faces):
-        pano.place(out, pano.REGIONS[name], pano.elevation(face(item), name) * [NOON, NOON, NOON, 1])
+        pano.place(out, at[name], pano.elevation(face(item), at[name]) * [NOON, NOON, NOON, 1])
     if city:
         rng = np.random.default_rng(20261)
-        pano.place(out, pano.REGIONS["far"], city_far(rng) * [0.8, 0.8, 0.8, 1])
-        pano.place(out, pano.REGIONS["near"], city_ground(rng, "near", 14) * [NOON, NOON, NOON, 1])
-        pano.place(out, pano.REGIONS["field"], city_ground(rng, "field", 30) * [NOON, NOON, NOON, 1])
+        pano.place(out, at["far"], city_far(rng) * [0.55, 0.55, 0.55, 1])
+        for name in ("near", "field"):
+            _, _, w, h = pano.inner(name)
+            grey = np.ones((h, w, 3)) * [0.2, 0.2, 0.2] * np.clip(1 + 0.08 * noise(rng, h, w, (40, 40)), 0.7, 1.3)[..., None]
+            pano.place(out, at[name], np.dstack([grey, np.zeros((h, w))]).astype("f4") * [NOON, NOON, NOON, 1])
         names += ["far", "near", "field"]
-    drawn, result = pano.finish(out), base.copy()
+    if "roof0" in at:
+        for name, picture in town.pictures(np.random.default_rng(20263), noise):
+            pano.place(out, at[name], picture * [NOON, NOON, NOON, 1])
+            names.append(name)
+    drawn, result = pano.finish(out), np.zeros((height, width, 4), "u1")
+    result[: base.shape[0]] = base
     for name in names:
-        x, y, w, h = pano.REGIONS[name]
+        x, y, w, h = at[name]
         result[y : y + h, x : x + w] = drawn[y : y + h, x : x + w]
     return result
 

@@ -363,6 +363,12 @@ static func measures(scene):
 		for axis in [Vector3.RIGHT,Vector3.BACK]:
 			var a=m.ray(middle,axis)
 			var b=m.ray(middle,-axis)
+			# Under a low ceiling a crown moulding reaches down to here.
+			if not a.is_empty() and not b.is_empty():
+				var low=[m.ray(middle+Vector3.DOWN*.25,axis),m.ray(middle+Vector3.DOWN*.25,-axis)]
+				if low.all(func(r):return not r.is_empty() and r.owner=="") and low[0].distance+low[1].distance>a.distance+b.distance+.002:
+					a=low[0]
+					b=low[1]
 			if a.is_empty() or b.is_empty() or a.owner!="" or b.owner!="":continue
 			var ends=[]
 			for d in [axis,-axis]:

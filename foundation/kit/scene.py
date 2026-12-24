@@ -254,6 +254,17 @@ class Scene:
             ),
         )
 
+    def fan(self, m, p, n, uv):
+        """A flat face of any outline: a point that sees all of the rim, then the rim, closed, either way round."""
+        rim = np.arange(1, len(p) - 1)
+        T, m = self.T, self.resolve(m)
+        q = p @ T.T + self.origin
+        n = norm(np.asarray(n, float) @ np.linalg.inv(T))
+        turn = np.cross(q[1:-1] - q[0], q[2:] - q[0]) @ n
+        pair = (rim, rim + 1) if turn.sum() > 0 else (rim + 1, rim)
+        self.add(m, Piece(q.astype("f"), np.tile(n, (len(p), 1)).astype("f"), self.lay(m, uv).astype("f"),
+                          np.stack([rim * 0, *pair], 1).ravel(), width=0))  # fmt: skip
+
     def place(self, m, pieces, at, **body):
         """Put one closed body from foundation.mesh into the current frame."""
         body.setdefault("kind", "solid")

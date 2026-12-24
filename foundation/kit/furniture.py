@@ -16,7 +16,7 @@ from .registry import archetype, flag, num, pick, side, sign, whole
     styles=dict(
         platform_dimple=dict(throw=True), upholstered_channel=dict(throw=False),
         panel_box=dict(headboard_top=0.95), floor_slats=dict(headboard_top=0.8),
-        channel_box=dict(headboard_top=1.15), thin_frame={},
+        channel_box=dict(headboard_top=1.15), thin_frame={}, on_floor={},
     ),
     params=dict(
         headboard_top=num(1.241, 0.7, 1.8, "Upper edge of the headboard."),
@@ -40,10 +40,10 @@ from .registry import archetype, flag, num, pick, side, sign, whole
         slat_c="accent.leaf",
     ),
     nominal=(1.90, 2.17, 0, 1.085),
-    supports=lambda p: {"pillows": (0, {"floor_slats": 0.312, "panel_box": 0.562, "channel_box": 0.562, "thin_frame": 0.482}.get(p["style"], 0.62), 0.36)},
+    supports=lambda p: {"pillows": (0, {"floor_slats": 0.312, "panel_box": 0.562, "channel_box": 0.562, "thin_frame": 0.482, "on_floor": 0.2}.get(p["style"], 0.62), 0.36)},
 )
 def bed(s, p):
-    """Bed with its head at local -Z: a platform, a white box, a thin metal frame, or a mattress on the floor."""
+    """Bed with its head at local -Z: a platform, a white box, a thin metal frame, or a mattress on the floor with a headboard of boards or none."""
     s.interaction(
         "lie",
         (0, 0.64, 1.12),
@@ -51,9 +51,9 @@ def bed(s, p):
         target=s.world_point(0, 1.87, 1.65),
     )
     if p["duvet"]:
-        top = {"floor_slats": 0.312, "panel_box": 0.562, "channel_box": 0.562, "thin_frame": 0.482}.get(p["style"], 0.62)
+        top = {"floor_slats": 0.312, "panel_box": 0.562, "channel_box": 0.562, "thin_frame": 0.482, "on_floor": 0.2}.get(p["style"], 0.62)
         duvet(s, top, 0.92, 2.13, p["duvet"])
-    if p["style"] in ("panel_box", "channel_box", "floor_slats", "thin_frame"):
+    if p["style"] in ("panel_box", "channel_box", "floor_slats", "thin_frame", "on_floor"):
         return plain_bed(s, p)
     s.box("joinery.deep", 0, 0.196, 1.09, 1.856, 0.369, 2.153, 0.017)
     n = p["drawers"]
@@ -116,6 +116,10 @@ def bed(s, p):
 def plain_bed(s, p):
     """A flush box or nothing under the mattress, and one of three flat headboards."""
     top = p["headboard_top"]
+    if p["style"] == "on_floor":
+        # A mattress by itself.
+        s.cushion_at("textile.sheet", 0, 0.1, 1.085, 1.88, 0.18, 2.15, 0.05, 0.012)
+        return
     if p["style"] == "floor_slats":
         # Rounded boards of uneven height behind a mattress that lies on the floor.
         s.cushion_at("textile.sheet", 0, 0.165, 1.13, 1.82, 0.29, 2.05, 0.06, 0.012)
