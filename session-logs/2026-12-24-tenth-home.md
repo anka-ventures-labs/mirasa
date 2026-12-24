@@ -29,3 +29,26 @@ And these faults were plain beside the photos while every gate passed:
 Drafts and photos caught what the gates did not: oak tinted with the colour of oak came out dark red, boards ran the wrong way, a quilt swallowed a
 runner. The skill now says that a map in its final colour takes a white `base_rgb`.
 
+## Baked again
+
+With the outlook, curtains, runners, skirting and panels of this list, on a snapshot of the branch: 30 of the 31 gates that can be judged here pass, L1 to L5 among
+them. **G3 failed: 14.1 MB of scene against 14.** The new landscape alone weighed 2.2 MB. Far houses, woods and rows of trees are drawn from fewer points
+now, 1.4 MB, and the same home drafts at 13.4 MB. That is a draft: the full build was not repeated for it. All pictures came in both renderers.
+
+The bouquets, the bushy plant, the bucket chair and the kitchen lines came after that snapshot. They are tested, and no home has worn them yet.
+A second build proves the fixes and is no one shot.
+
+## Still open
+
+- The school's facade is plain: no open stair, no slats that change with the storeys. Gable ends of folded roofs have no windows.
+- Sun falls on a bedroom floor where no photo shows any. North is not known there.
+- Paintings, prints and rugs are generic. No glazed doors on kitchen wall units, no sink with a drainer.
+- Curtains in the living room stay a little bluer and brighter than in the photo.
+- Two pieces of furniture may stand in each other, and three visible faults passed every gate on the first build. The gates do not replace looking.
+- Nothing here was seen on a Mac, in Metal or on a phone.
+
+## Also today
+
+- `foundation/tools/headless.py` builds and judges a home on a machine without a screen, `shape.py` shows a piece of the kit in seconds.
+- The leaves of `branch_tree` were lit from behind in every home that has one.
+- Atum World got drafts of the interior kit, of the baked light with its check, and of the curtains.

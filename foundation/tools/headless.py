@@ -62,7 +62,7 @@ def main():
         print("::", " ".join(step[:1]), flush=True)
         run = subprocess.run([sys.executable, *step], cwd=ROOT, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         said = run.stdout
-        print("\n".join(line[:240] for line in said.splitlines() if re.search(r"_OK|FAIL|rror|: ok", line) and " case " not in line), flush=True)
+        print("\n".join(line[:240] for line in said.splitlines() if re.search(r"_OK|FAIL|\b[A-Za-z]*[Ee]rror\b|: ok", line) and " case " not in line and "savepack" not in line), flush=True)
         # The gate and the steps before it may fail and still tell something. Without a build nothing can.
         if run.returncode and step[0].endswith(("compile.py", "export_web.py")):
             print("\n".join(said.splitlines()[-15:]))

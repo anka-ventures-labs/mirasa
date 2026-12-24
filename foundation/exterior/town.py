@@ -321,7 +321,7 @@ class Town:
             # Heaps stand round the trunk, the later ones smaller and higher.
             r, turn = size * (0.72 - 0.1 * k), first + 2.2 * k
             at = np.array([x + cos(turn) * size * 0.32, self.y + size * (1.15 + 0.25 * k), z + sin(turn) * size * 0.32])
-            around, down = (6, 3) if far > 250 else (8, 5)
+            around, down = (6, 3) if far > 170 else (8, 5)
             a, b = np.meshgrid(np.linspace(0, 2 * pi, around), np.linspace(pi / 2, -pi / 5, down))
             n = np.stack([np.cos(a) * np.cos(b), np.sin(b), np.sin(a) * np.cos(b)], -1)
             bump = 1 + 0.16 * np.sin(3 * a + k * 2 + x) * np.cos(b)
@@ -369,7 +369,7 @@ class Town:
         """Terraces back to back between streets with trees, inside a polygon."""
         rng, c = self.rng, np.array(corners, float)
         # From half a kilometre one sees roofs, not houses: far quarters are drawn from fewer, larger ones.
-        coarse = min(2.5, max(1.0, np.linalg.norm(c, axis=1).min() / 200))
+        coarse = min(3.2, max(1.0, np.linalg.norm(c, axis=1).min() / 150))
         turn = radians(rng.uniform(-14, 14)) if turn is None else turn
         ahead, over = np.array([cos(turn), sin(turn)]), np.array([-sin(turn), cos(turn)])
         u0, u1, v0, v1 = (c @ ahead).min(), (c @ ahead).max(), (c @ over).min(), (c @ over).max()
@@ -408,7 +408,7 @@ class Town:
     def wood(self, corners, clear, every):
         """Trees over a patch, about ``every`` metres apart."""
         c, rng = np.array(corners, float), self.rng
-        every *= max(1.0, np.linalg.norm(c, axis=1).min() / 160)
+        every *= max(1.0, np.linalg.norm(c, axis=1).min() / 110)
         low, high = c.min(0), c.max(0)
         a, b = np.meshgrid(np.arange(low[0], high[0] + every, every), np.arange(low[1], high[1] + every, every))
         at = np.stack([a.ravel(), b.ravel()], 1) + rng.uniform(-0.4, 0.4, (a.size, 2)) * every
@@ -437,7 +437,7 @@ class Town:
             p = beyond(np.stack([x, 0 * x + self.y - 0.6, z], -1))
             self.draw.grid(self.group, p, np.stack([u0 + s * (u1 - u0), v0 + t * (v1 - v0)], -1), (0, 0, 0), normal=(0, 1, 0), pull=False)
         rng = self.rng
-        for _ in range(420):
+        for _ in range(280):
             far, turn = 210 * 8 ** rng.random(), rng.uniform(0, 2 * pi)
             at, across = far * np.array([cos(turn), sin(turn)]), np.array([-sin(turn), cos(turn)])
             wide, tall = rng.uniform(0.1, 0.35) * far, rng.uniform(5, 9)
@@ -447,9 +447,9 @@ class Town:
 
     def row_of_trees(self, at, across, wide, tall):
         """The tops of a wood or a hedge seen from far off: a strip that faces the home."""
-        rng, n = self.rng, 17
+        rng, n = self.rng, 9
         s = np.linspace(-0.5, 0.5, n)
-        top = tall * np.clip(0.85 + 0.1 * rng.normal(size=n), 0.65, 1.1) * np.clip(12 * (0.5 - abs(s)), 0.3, 1)
+        top = tall * np.clip(0.85 + 0.1 * rng.normal(size=n), 0.65, 1.1) * np.clip(8 * (0.5 - abs(s)), 0.3, 1)
         u0, v0, u1, v1 = self.texels(f"leaf{rng.integers(LEAVES)}", 0, 0, 1, 1)
         foot = at + across * (wide * s)[:, None]
         p = np.stack([np.stack([foot[:, 0], self.y + h, foot[:, 1]], 1) for h in (top, 0 * top)])
