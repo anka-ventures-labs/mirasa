@@ -570,7 +570,7 @@ A straight run composed of base units, counter, sink, hob, hood and uppers.
 - Styles: `handleless`
 - Handed features (facing the front): `sink` (right by default), `hob` (left by default)
 - Supports: `counter` at 0.876 m (measured from its left end, at the wall), `splash` at 1.2 m (measured from its left end, at the wall)
-- Finish slots: `carcass` = joinery.mid, `recess` = joinery.deep, `uppers` = joinery.light, `splash` = accent.splash, `counter` = stone.counter, `sink` = metal.steel, `tap` = metal.chrome, `oven` = joinery.white, `glass` = panel.black, `seam` = metal.graphite, `grate` = metal.black
+- Finish slots: `carcass` = joinery.mid, `recess` = joinery.deep, `uppers` = joinery.light, `splash` = accent.splash, `counter` = stone.counter, `edge` = timber.frame, `sink` = metal.steel, `tap` = metal.chrome, `oven` = joinery.white, `glass` = panel.black, `seam` = metal.graphite, `grate` = metal.black
 
 | Parameter | Default | Allowed | Meaning |
 |---|---|---|---|
@@ -584,6 +584,8 @@ A straight run composed of base units, counter, sink, hob, hood and uppers.
 | `hood` | slim | `slim` · `chimney` · `none` |  |
 | `splash` | 0.694 | 0.08 to 1.4 | Height of the splashback, low where the run backs onto a half wall. |
 | `uppers` | true | true or false |  |
+| `upper_split` | 0 | 0 to 2.6 | Height of the joint between the two tiers of wall units. At 0 it is 2.44 m, with one tier under a low ceiling. |
+| `edge` | 0 | 0 to 0.04 | Thickness of a line in the finish of `edge` between the tiers, along the ceiling and under the worktop. |
 | `under_light` | true | true or false | A lit strip under the wall units. |
 | `glow` | 0.2 | 0.02 to 4 | Strength of that strip over its whole length. |
 
@@ -659,6 +661,7 @@ Wall cabinet with a second tier up to the ceiling, or a single one where that is
 |---|---|---|---|
 | `width` | 0.534 | 0.2 to 1.2 |  |
 | `light_box` | true | true or false |  |
+| `split` | 0 | 0 to 2.6 | Height of the joint between the tiers. At 0 it is 2.44 m. |
 
 ### `washer`
 
@@ -931,10 +934,10 @@ Small tea cup, empty or poured, with an optional saucer.
 
 ### `plant_pot`
 
-Planter with soil and simple closed leaves, or an empty pot.
+Planter with soil and large leaves on one stem, a dense bush of small ones, or an empty pot.
 
 - Footprint: 0.3 × 0.3 m (width × depth)
-- Styles: `broadleaf`, `empty`
+- Styles: `broadleaf`, `bushy`, `empty`
 - Finish slots: `pot` = ceramic.white, `soil` = joinery.deep, `stem` = textile.seat, `leaf` = accent.leaf
 - Loose furniture
 
@@ -944,7 +947,7 @@ Planter with soil and simple closed leaves, or an empty pot.
 | `pot_height` | 0.28 | 0.06 to 0.8 |  |
 | `plant_height` | 0.7 | 0.1 to 2.4 |  |
 | `plant` | true | true or false |  |
-| `leaves` | 16 | 3 to 60 |  |
+| `leaves` | 16 | 3 to 60 | Of a broadleaf plant. A bushy one has as many small leaves as its crown takes. |
 | `seed` | 1 | 0 to 9999 |  |
 | `wall` | 0.008 | 0.0015 to 0.02 | Wall thickness in metres. |
 
@@ -1275,10 +1278,10 @@ Full-height wardrobe, flush all along, with an optional shelf bay at one end.
 
 ### `chair`
 
-Dining chair with a spindle, padded, rounded shell or two-coloured wing back, a low tub chair, or a high lounge chair on a star foot. The sitter faces local +Z.
+Dining chair with a spindle, padded, rounded shell or two-coloured wing back, a low quilted bucket, a low tub chair, or a high lounge chair on a star foot. The sitter faces local +Z.
 
 - Footprint: 0.47 × 0.5 m (width × depth)
-- Styles: `spindle`, `upholstered`, `shell`, `tub`, `wing`, `lounge`
+- Styles: `spindle`, `upholstered`, `shell`, `tub`, `wing`, `lounge`, `bucket`
 - Finish slots: `frame` = joinery.white, `cover` = textile.light, `tips` = metal.brass, `outside` = textile.seat, `metal` = metal.black
 - Loose furniture
 

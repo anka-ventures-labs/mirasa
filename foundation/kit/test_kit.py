@@ -909,12 +909,21 @@ class Kit(unittest.TestCase):
         # A run stretches with the height of its room, so compare the two.
         self.assertAlmostEqual(spans(0.694) / spans(0.15), 0.694 / 0.15, 2)
 
+    def test_the_lines_of_a_kitchen_follow_its_joints(self):
+        s = self.draw_one(type="kitchen_run", params=dict(upper_split=2.1, edge=0.02, hood="none"))
+        lines = sorted({round(float((q[0][:, 1].min() + q[0][:, 1].max()) / 2), 3) for _, m, q, _ in s.walk()
+                        if m == "timber.frame" and q.owner == "it" and np.ptp(q[0][:, 1]) > 0.01})
+        self.assertEqual(len(lines), 3)
+        self.assertAlmostEqual(lines[1], 2.1, 3)
+        plain = self.draw_one(type="kitchen_run", params=dict(hood="none"))
+        self.assertFalse([1 for _, m, q, _ in plain.walk() if m == "timber.frame" and q.owner == "it"])
+
     def test_a_dryer_stands_on_its_washer(self):
         self.assertAlmostEqual(self.heights(self.draw_one(type="washer", params=dict(bottom=0.88)), "it")[0], 0.88, 2)
 
     def test_new_shapes_have_no_faces_turned_inside_out(self):
         """The smooth normals of a swept skin agree with the winding of its triangles."""
-        for fixed in (dict(type="chair", style="tub"), dict(type="chair", style="wing"), dict(type="chair", style="lounge"),
+        for fixed in (dict(type="chair", style="tub"), dict(type="chair", style="wing"), dict(type="chair", style="lounge"), dict(type="chair", style="bucket"),
                       dict(type="chandelier"), dict(type="bar_pendant", style="globes"),
                       dict(type="bathtub"), dict(type="wash_counter"), dict(type="wall_fan"), dict(type="wall_panel", style="ribbed"),
                       dict(type="toilet", style="wall_hung", params=dict(lid="open")), dict(type="coffee_table", style="oval_glass")):
@@ -929,6 +938,24 @@ class Kit(unittest.TestCase):
                 keep = size > 1e-9
                 with self.subTest(fixed["type"], role=m):
                     self.assertGreater((face[keep] * n[keep]).sum(1).min() / size[keep].max(), -0.05)
+
+    def test_a_bush_grows_out_of_its_pot_and_a_bunch_is_a_dome(self):
+        def drawn(**item):
+            s = compiler.Scene()
+            s.paint(*colours.resolve(colours.merge(None)[0])[:2])
+            s.spec.update(interactions=[])
+            assemble.prop(s, dict(id="it", floor_y=0, pos=[0, 0], **item))
+            return s
+
+        s = drawn(type="plant_pot", style="bushy", params=dict(pot_height=0.4, plant_height=0.8))
+        leaves = np.concatenate([q[0] for _, m, q, _ in s.walk() if m == "accent.leaf"])
+        self.assertGreater(leaves[:, 1].min(), 0.4, "no leaf in the pot")
+        self.assertAlmostEqual(leaves[:, 1].max(), 1.2, delta=0.12)
+        self.assertLess(sum(len(np.asarray(q[3]).reshape(-1, 3)) for _, _, q, _ in s.walk()), 10000)
+        s = drawn(type="flowers", params=dict(spread=0.13, height=0.2))
+        heads = np.array([q[0].mean(0) for _, m, q, _ in s.walk() if m == "accent.warm"])
+        far = np.hypot(heads[:, 0], heads[:, 2])
+        self.assertGreater(np.median(heads[far < 0.06][:, 1]), np.median(heads[far > 0.12][:, 1]) + 0.04)
 
     def test_no_archetype_draws_empty_triangles(self):
         for id in ("low_cabinet", "peninsula", "cupboard_wall", "dining_table", "console", "wall_panel", "wall_moulding",

@@ -44,7 +44,8 @@ def base_unit(s, p):
     "upper_unit",
     "Kitchen",
     "part",
-    params=dict(width=num(MODULE, 0.2, 1.2), light_box=flag(True)),
+    params=dict(width=num(MODULE, 0.2, 1.2), light_box=flag(True),
+                split=num(0, 0, 2.6, "Height of the joint between the tiers. At 0 it is 2.44 m.")),
     slots=dict(front="joinery.light", seam="metal.graphite"),
     nominal=lambda p: (p["width"], 0.36, 0, 0.18),
 )
@@ -52,6 +53,8 @@ def upper_unit(s, p):
     """Wall cabinet with a second tier up to the ceiling, or a single one where that is low."""
     w, top = p["width"] - 0.003, p.get("_top", 2.8) - 0.005
     split = 2.4415 if top > 2.62 else top + 0.0015
+    if p.get("split"):
+        split = min(max(p["split"], 1.7), top - 0.12)
     s.box("joinery.light", 0, (1.528 + split - 0.0015) / 2, 0.18, w, split - 1.5295, 0.356, 0.004)
     s.box("metal.graphite", p["width"] / 2, (1.529 + split - 0.0025) / 2, 0.348, 0.003, split - 1.5315, 0.003)
     if top > split:
@@ -308,6 +311,8 @@ def niche(s, a, b):
         hood=pick("slim", "slim", "chimney", "none"),
         splash=num(0.694, 0.08, 1.4, "Height of the splashback, low where the run backs onto a half wall."),
         uppers=flag(True),
+        upper_split=num(0, 0, 2.6, "Height of the joint between the two tiers of wall units. At 0 it is 2.44 m, with one tier under a low ceiling."),
+        edge=num(0, 0, 0.04, "Thickness of a line in the finish of `edge` between the tiers, along the ceiling and under the worktop."),
         under_light=flag(True, "A lit strip under the wall units."),
         glow=num(0.2, 0.02, 4, "Strength of that strip over its whole length."),
     ),
@@ -317,6 +322,7 @@ def niche(s, a, b):
         uppers="joinery.light",
         splash="accent.splash",
         counter="stone.counter",
+        edge="timber.frame",
         sink="metal.steel",
         tap="metal.chrome",
         oven="joinery.white",
@@ -375,7 +381,13 @@ def kitchen_run(s, p):
         above = np.concatenate([[0.0], np.cumsum(above * (edges[-1] / above.sum()))])
         for a, b in zip(above, above[1:]):
             with s.frame(float(a + b) / 2):
-                upper_unit(s, dict(width=float(b - a), _top=p.get("_top", 2.8)))
+                upper_unit(s, dict(width=float(b - a), _top=p.get("_top", 2.8), split=p["upper_split"]))
+    if p["edge"]:
+        top, line = p.get("_top", 2.8) - 0.005, p["edge"]
+        s.box("timber.frame", middle, 0.828 - line / 2, 0.64, length - 0.004, line, 0.014, 0.002)
+        split = min(max(p["upper_split"], 1.7), top - 0.12) if p["upper_split"] else 2.4415 if top > 2.62 else None
+        for y in ([split, top - line / 2] if split else [top - line / 2]) if p["uppers"] else ():
+            s.box("timber.frame", middle, y, 0.3585, length - 0.004, line, 0.008, 0.002)
     hob = _along(p, p["hob_at"])
     if p["hood"] != "none":
         with s.frame(hob):

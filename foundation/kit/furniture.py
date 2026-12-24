@@ -724,13 +724,13 @@ def daybed(s, p):
     "chair",
     "Tables",
     "fixture",
-    styles=dict(spindle={}, upholstered={}, shell={}, tub={}, wing={}, lounge={}),
+    styles=dict(spindle={}, upholstered={}, shell={}, tub={}, wing={}, lounge={}, bucket={}),
     slots=dict(frame="joinery.white", cover="textile.light", tips="metal.brass", outside="textile.seat", metal="metal.black"),
-    nominal=lambda p: dict(tub=(0.6, 0.58, 0, 0), wing=(0.56, 0.6, 0, 0), lounge=(0.76, 0.8, 0, 0)).get(p["style"], (0.47, 0.5, 0, 0)),
+    nominal=lambda p: dict(tub=(0.6, 0.58, 0, 0), wing=(0.56, 0.6, 0, 0), lounge=(0.76, 0.8, 0, 0), bucket=(0.5, 0.56, 0, 0)).get(p["style"], (0.47, 0.5, 0, 0)),
     loose=True,
 )
 def chair(s, p):
-    """Dining chair with a spindle, padded, rounded shell or two-coloured wing back, a low tub chair, or a high lounge chair on a star foot. The sitter faces local +Z."""
+    """Dining chair with a spindle, padded, rounded shell or two-coloured wing back, a low quilted bucket, a low tub chair, or a high lounge chair on a star foot. The sitter faces local +Z."""
     # The model backs onto +Z, as it does around a table, so turn it to the front.
     with s.frame(yaw=pi):
         s.interaction(
@@ -740,7 +740,7 @@ def chair(s, p):
             target=s.world_point(0, 0.92, -1),
         )
         dict(spindle=spindle_chair, upholstered=padded_chair, shell=shell_chair, tub=tub_chair,
-             wing=wing_chair, lounge=lounge_chair)[p["style"]](s)
+             wing=wing_chair, lounge=lounge_chair, bucket=bucket_chair)[p["style"]](s)
 
 
 def tub_chair(s):
@@ -776,10 +776,12 @@ def tub_chair(s):
         s.cap("textile.light", rim.mean(0), rim, out, rim[:, :2], k == 0)
 
 
-def wing_back(s, foot, back, arm, wide, deep, thick, lean, flutes=0.0, reach=1.9, straight=0.55):
+def wing_back(s, foot, back, arm, wide, deep, thick, lean, flutes=0.0, reach=1.9, straight=0.55, quilt=0.0):
     """One closed skin swept round the sitter: ``back`` high behind, falling to ``arm`` at the
-    ends of its wings. The outside takes the slot outside, the lining the cover."""
-    t = np.linspace(-reach, reach, 61)
+    ends of its wings. The outside takes the slot outside, the lining the cover. ``quilt`` is how
+    deep slanting seams divide both into diamonds."""
+    t = np.linspace(-reach, reach, 73 if quilt else 61)
+    middle = len(t) // 2
     share = np.clip((reach - abs(t)) / (reach - straight), 0, 1)
     rise = arm + (back - arm) * share * share * (3 - 2 * share)
 
@@ -792,11 +794,14 @@ def wing_back(s, foot, back, arm, wide, deep, thick, lean, flutes=0.0, reach=1.9
         return np.stack([(wide - inset) * np.sin(t) * taper, foot + y, (deep - inset) * np.cos(t) + tilt], -1)
 
     rib = flutes * abs(np.sin(t * wide / 0.055 * pi / 2))
-    outer = np.stack([ring(thick * 0.8, 0.0), *(ring(0.0, v) for v in np.linspace(0.06, 0.93, 8)), ring(thick * 0.3, 1.0)])
-    inner = np.stack([ring(thick * 0.3, 1.0), ring(thick * 0.7, 0.995), *(ring(thick - rib, v) for v in np.linspace(0.93, 0.08, 8)),
+    # Two families of seams, 9 cm apart, hold the filling down where they cross the cloth.
+    puff = lambda v: quilt * np.minimum(*(abs(np.sin((t * wide + e * v * rise) / 0.09 * pi)) for e in (-1, 1)))  # noqa: E731
+    fine = 15 if quilt else 8
+    outer = np.stack([ring(thick * 0.8, 0.0), *(ring(-puff(v), v) for v in np.linspace(0.06, 0.93, fine)), ring(thick * 0.3, 1.0)])
+    inner = np.stack([ring(thick * 0.3, 1.0), ring(thick * 0.7, 0.995), *(ring(thick - rib + puff(v), v) for v in np.linspace(0.93, 0.08, fine)),
                       ring(thick * 0.8, 0.0)])
     for m, skin, r in (("textile.seat", outer, wide), ("textile.light", inner, wide - thick)):
-        run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(skin[:, 30], axis=0), axis=1))]
+        run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(skin[:, middle], axis=0), axis=1))]
         s.patch(m, skin, uv=np.stack(np.broadcast_arrays(t[None] * r, run[:, None]), -1))
     for k in (0, -1):
         rim = np.concatenate([outer[:, k], inner[1:, k]])
@@ -815,6 +820,19 @@ def wing_chair(s):
     s.prism("textile.light", 0, 0.455, -0.025, 0.42, 0.06, 0.45, (0.19, 0.19, 0.09, 0.09), 8)
     s.prism("textile.light", 0, 0.491, -0.025, 0.4, 0.012, 0.43, (0.185, 0.185, 0.085, 0.085), 8)
     wing_back(s, 0.4, 0.46, 0.13, 0.265, 0.25, 0.045, 0.16, 0.007)
+
+
+def bucket_chair(s):
+    """A low quilted bucket on splayed legs with metal tips, its sides falling to the seat."""
+    for a in (-1, 1):
+        for b in (-1, 1):
+            foot = [a * 0.222, 0.1, b * 0.232]
+            s.rod("metal.black", foot, [a * 0.15, 0.42, b * 0.15], 0.009, 0.015)
+            s.rod("metal.brass", [a * 0.2445, 0, b * 0.258], foot, 0.0075, 0.0095)
+    s.prism("textile.seat", 0, 0.425, -0.025, 0.43, 0.05, 0.45, (0.18, 0.18, 0.11, 0.11), 8)
+    s.prism("textile.light", 0, 0.468, -0.03, 0.4, 0.05, 0.44, (0.17, 0.17, 0.1, 0.1), 8)
+    s.prism("textile.light", 0, 0.498, -0.03, 0.375, 0.012, 0.415, (0.16, 0.16, 0.095, 0.095), 8)
+    wing_back(s, 0.415, 0.42, 0.085, 0.24, 0.235, 0.04, 0.3, reach=1.8, straight=0.35, quilt=0.005)
 
 
 def lounge_chair(s):

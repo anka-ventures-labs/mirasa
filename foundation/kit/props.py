@@ -324,13 +324,13 @@ def book_stack(s, p):
     "plant_pot",
     "Props",
     "prop",
-    styles=dict(broadleaf={}, empty=dict(plant=False)),
+    styles=dict(broadleaf={}, bushy={}, empty=dict(plant=False)),
     params=dict(
         diameter=num(0.3, 0.08, 0.8),
         pot_height=num(0.28, 0.06, 0.8),
         plant_height=num(0.7, 0.1, 2.4),
         plant=flag(True),
-        leaves=whole(16, 3, 60),
+        leaves=whole(16, 3, 60, "Of a broadleaf plant. A bushy one has as many small leaves as its crown takes."),
         seed=whole(1, 0, 9999),
         wall=wall(0.008),
     ),
@@ -345,7 +345,7 @@ def book_stack(s, p):
     loose=True,
 )
 def plant_pot(s, p):
-    """Planter with soil and simple closed leaves, or an empty pot."""
+    """Planter with soil and large leaves on one stem, a dense bush of small ones, or an empty pot."""
     r, h = p["diameter"] / 2, p["pot_height"]
     s.vessel(
         p.get("label", "plant pot"),
@@ -363,6 +363,8 @@ def plant_pot(s, p):
     s.disc("joinery.deep", 0, h * 0.86, 0, r * 0.88, 0.01, 32)
     rng = np.random.default_rng(p["seed"])
     tall = p["plant_height"]
+    if p["style"] == "bushy":
+        return bush(s, h, tall, rng, r)
     s.rod("textile.seat", [0, h * 0.86, 0], [0, h + tall * 0.6, 0], 0.012, 0.005)
     for i in range(p["leaves"]):
         t = (i + 0.5) / p["leaves"]
@@ -375,6 +377,36 @@ def plant_pot(s, p):
                 s.ball(
                     "accent.leaf", 0, 0, size * 0.18, size * 0.26, 0.004, size * 0.44, 14
                 )
+
+
+def bush(s, foot, tall, rng, r):
+    """Several stems that part in the pot, and drooping pointed leaves all over a rounded crown."""
+    wide = tall * 0.44
+    for i in range(6):
+        a, out = i * 2.399963, wide * (0.25 + 0.4 * (i % 3) / 2)
+        s.tube("textile.seat", [[0.25 * r * cos(a), foot * 0.86, 0.25 * r * sin(a)], [0.4 * out * cos(a), foot + tall * 0.3, 0.4 * out * sin(a)],
+                                [out * cos(a), foot + tall * 0.72, out * sin(a)]], 0.005, 5)
+    count = 230
+    size = 0.26 * (wide * tall) ** 0.5
+    for i in range(count):
+        # Evenly over the crown, two thirds of them near its surface. Its foot is drawn in over the pot.
+        up, a = 1 - 2 * (i + 0.5) / count, i * 2.399963 + float(rng.uniform(-0.2, 0.2))
+        deep = float(rng.uniform(0.9, 1.05)) if i % 3 else float(rng.uniform(0.5, 0.8))
+        level = (1 - up * up) ** 0.5
+        at = [wide * deep * level * cos(a), foot + tall * (0.56 + 0.4 * up * deep), wide * deep * level * sin(a)]
+        long = size * float(rng.uniform(0.75, 1.2))
+        droop = 0.75 - 0.75 * up + float(rng.uniform(-0.3, 0.3))
+        with s.frame(*at, pi / 2 - a + float(rng.uniform(-0.6, 0.6)), pitch=droop, roll=float(rng.uniform(-0.5, 0.5))):
+            leaflet(s, long)
+
+
+def leaflet(s, long):
+    """A pointed leaf folded along its middle, green on both sides."""
+    half, z = np.array([0, 0.2, 0.26, 0.16, 0]) * long, np.linspace(-0.4, 0.6, 5) * long
+    fall = -0.22 * (z / long + 0.4) ** 2 * long
+    skin = np.stack([np.stack([e * half, fall + 0.3 * half * abs(e), z], -1) for e in (-1, 0, 1)])
+    for one in (skin, skin[::-1]):
+        s.patch("accent.leaf", one)
 
 
 # ---------- escape hatch ----------

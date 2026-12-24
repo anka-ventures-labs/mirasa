@@ -329,7 +329,9 @@ def flowers(s, p):
     for i in range(p["stems"]):
         a, far = i * 2.399963, np.sqrt((i + 0.5) / p["stems"])
         reach = p["spread"] * far
-        high = lip + p["height"] * (1 - 0.45 * far**2) * float(rng.uniform(0.85, 1.05))
+        # A tied bunch is a dome of heads that touch, not a level cap.
+        dome = p["style"] == "bouquet"
+        high = lip + p["height"] * (1 - (0.68 if dome else 0.45) * far**2) * float(rng.uniform(0.93, 1.04) if dome else rng.uniform(0.85, 1.05))
         at = lambda t: [cos(a) * (neck * 0.5 + reach * t**1.4), lip - 0.02 + (high - lip) * t, sin(a) * (neck * 0.5 + reach * t**1.4)]  # noqa: E731, B023
         s.tube("accent.leaf", [at(t) for t in (0, 0.35, 0.7, 1)], 0.0022, 5)
         if p["style"] == "berries":
@@ -339,16 +341,24 @@ def flowers(s, p):
                 s.ball("accent.warm", x + b[0], y + b[1], z + b[2], 0.0105, 0.0105, 0.0105, 7)
         else:
             x, y, z = at(1)
-            r = float(rng.uniform(0.8, 1.2)) * (0.034 if p["style"] == "bouquet" else 0.045)
-            s.ball("accent.warm", x, y, z, r, r * 0.75, r, 9)
+            size = float(rng.uniform(0.8, 1.2))
+            if dome:
+                # As large as the bunch asks for, with a heart that stands out of its petals.
+                r = size * min(0.05, max(0.022, 1.5 * p["spread"] / p["stems"] ** 0.5))
+                with s.frame(x, y, z, pi / 2 - a, pitch=0.9 * far):
+                    s.ball("accent.warm", 0, 0, 0, r, r * 0.72, r, 9)
+                    s.ball("accent.warm", 0, r * 0.42, 0, r * 0.6, r * 0.5, r * 0.6, 8)
+            else:
+                r = 0.045 * size
+                s.ball("accent.warm", x, y, z, r, r * 0.75, r, 9)
             if p["style"] == "blossom":
                 for j in range(5):
                     with s.frame(x, y, z, a + j * 2 * pi / 5):
                         s.ball("accent.warm", 0, 0.004, r, r * 0.55, r * 0.25, r * 0.8, 8)
         if i % 2 == 0:
-            x, y, z = at(0.55)
+            x, y, z = at(0.8 if dome else 0.55)
             with s.frame(x, y, z, pi / 2 - a, pitch=-0.5):
-                s.ball("accent.leaf", 0, 0, 0.035, 0.014, 0.003, 0.04, 8)
+                s.ball("accent.leaf", 0, 0, 0.035, 0.022 if dome else 0.014, 0.003, 0.045 if dome else 0.04, 8)
 
 
 @archetype(

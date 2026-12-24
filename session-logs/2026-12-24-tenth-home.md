@@ -21,6 +21,8 @@ And these faults were plain beside the photos while every gate passed:
 | Bed runners like boards | Built from boxes | `runner` on `bed`, a cloth that lies on the quilt and hangs over the sides. `cover: flat` for a plain sheet |
 | Pale skirting in rooms with timber skirting | One skirting for the home | `baseboard` on a room |
 | 3 cm of bare wall over the glass in the kitchen | Panels follow the ceiling, and that one should not have | `metric` on `wall_panel` |
+| Bouquets were flat caps, the bush a rubber plant, bucket chairs upright | | Bunches are domes, `plant_pot` has a `bushy` style, `chair` a quilted `bucket` |
+| White kitchens lost their thin oak lines | | `edge` and `upper_split` on `kitchen_run` |
 | Grey drapes a little lilac by day | The room's side of the cloth took the light of the sky unchanged | That light has met walls first |
 | Dotted dark lines round every edge | Contact shading in this machine's test renderer. The browser has none, so no visitor saw them | Off there too |
 
