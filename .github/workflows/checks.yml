@@ -73,7 +73,7 @@ jobs:
           - name: solids
             run: python -m unittest discover -s foundation/mesh -t .
           - name: outside view and light
-            run: python -m unittest tests.test_t2_exterior_probes_vram tests.test_nearby tests.test_look tests.test_t3_lightmap_desubdiv
+            run: python -m unittest tests.test_t2_exterior_probes_vram tests.test_nearby tests.test_look tests.test_headless tests.test_t3_lightmap_desubdiv
           - name: turnkey, intake and operator tool
             run: |
               python -m unittest tests.test_t6_turnkey

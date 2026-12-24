@@ -10,7 +10,10 @@ import { extname, join, normalize } from 'node:path'
 import { chromium } from 'playwright'
 
 export { chromium }
-export const launch = (...args) => chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader', ...args] })
+// MIRASA_CHROME is another Chromium, for a machine in the cloud that has no Google Chrome and no graphics card.
+const other = process.env.MIRASA_CHROME
+const choice = other ? { executablePath: other } : { channel: 'chrome' }
+export const launch = (...args) => chromium.launch({ ...choice, args: ['--enable-unsafe-swiftshader', ...(other ? ['--no-sandbox', '--use-angle=swiftshader'] : []), ...args] })
 export const MOBILE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }
 export const DESKTOP = { viewport: { width: 1280, height: 800 } }
 
