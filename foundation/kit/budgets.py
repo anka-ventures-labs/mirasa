@@ -24,6 +24,7 @@ from PIL import Image
 
 from foundation.exterior import build as outside
 from foundation.exterior import pano
+from foundation.exterior.generic import illustration
 from foundation.kit import blueprint, pack
 
 GATES = {"G": ["G1", "G2", "G3"], "W": ["W1", "W7"], "P": ["P4"]}
@@ -254,9 +255,10 @@ def p4(folder, build, frame, report, problems):
     if view["mode"] != "pano":
         if not view["illustrative"] or not all(view["caption"].get(k) for k in ("vi", "en")):
             problems.append(("P4", "an illustrated view must say so in both languages"))
-        with Image.open(outside.LIBRARY / "generic.webp") as generic:
-            if not np.array_equal(rgba, np.asarray(generic.convert("RGBA"))):
-                problems.append(("P4", "an illustrated view must use the generic atlas"))
+        # An unreviewed photograph falls back to the library's own picture.
+        drawn = illustration(spec if spec and spec["mode"] == view["mode"] else None)
+        if not np.array_equal(rgba, drawn):
+            problems.append(("P4", "an illustrated view must use the generic atlas, or exactly what its own numbers draw"))
         report["exterior"] = view["mode"]
     elif why := outside.cleared(spec, rgba) if spec else "the unit describes no view outside":
         problems.append(("P4", why))

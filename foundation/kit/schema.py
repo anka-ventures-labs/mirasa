@@ -601,6 +601,18 @@ def exterior_schema():
         pixels_sha256=mark,
     )
     shared = dict(schema=dict(const="mirasa.unit-exterior/1"), note=NOTE, anchor=EYE)
+    face = obj(
+        ["storey_m", "width_m", "bays"],
+        storey_m=num(2, 6),
+        width_m=num(4, 60),
+        paint=obj([], **{k: colour for k in paints}),
+        bays=arr(obj(["kind", "x"], kind=front["bays"]["items"]["properties"]["kind"], x=POINT), 1, 64),
+        fins=arr(POINT, 0, 16),
+        bands=dict(type="boolean"),
+    )
+    seen = obj(["opening", "shows"], opening=TEXT, photo=TEXT, note=NOTE,
+               shows=dict(enum=["buildings", "city", "open", "unseen"]))  # fmt: skip
+    drawn = dict(land=dict(enum=["country", "city"]), seen=arr(seen, 0, 32))
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "$id": "mirasa.unit-exterior/1",
@@ -633,9 +645,11 @@ def exterior_schema():
                 ["schema", "mode", "anchor", "boxes"],
                 mode=dict(const="massing"),
                 source=NOTE,
-                boxes=arr(obj(["x", "z", "y"], x=POINT, z=POINT, y=POINT), 1, 128),
+                boxes=arr(obj(["x", "z", "y"], x=POINT, z=POINT, y=POINT, face=dict(enum=[0, 1])), 1, 128),
+                faces=arr(face, 1, 2),
+                **drawn,
                 **shared,
             ),
-            obj(["schema", "mode"], mode=dict(const="generic"), **shared),
+            obj(["schema", "mode"], mode=dict(const="generic"), **drawn, **shared),
         ],
     }  # fmt: skip

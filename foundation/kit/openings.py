@@ -57,6 +57,7 @@ def head(s, p):
             enum=END, default=1, description="Way it opens along the other axis."
         ),
         film=num(0, 0, 3, "Glazed only: height of a frosted film from the foot."),
+        folds_back=flag(False, "The leaf opens right round and rests flat against the wall, as doors in rows of flats often do."),
         lines=flag(True, "Two fine lines across a flush leaf."),
         shut=flag(False, "An inner door that a visit finds shut, such as one to a private lift lobby. The door to the outside always is."),
         side_leaf=num(0, 0, 0.7, "Width of a narrow fixed leaf with one tall pane, at the end away from the hinge. 0 for none."),
@@ -132,16 +133,19 @@ def swing_leaf(s, p):
     # +X follows increasing centres, so the normal of an X wall points the other way.
     swing = p["swing_dir"] * (-1 if p["axis"] == "x" else 1)
     leaf, tall, middle = w - 0.061, top - 0.04, top / 2 - 0.01
-    angle = side * swing * pi / 2
+    # A leaf that turns right round hangs on the face of the wall, or it would come to rest inside it.
+    back = p["folds_back"] and not entry
+    angle = side * swing * (pi if back else pi / 2)
+    face = swing * (p["wall"] / 2 + 0.035) if back else 0
     name = s.interaction(
         "door",
         (0, middle, 0),
-        pivot=s.world_point(side * leaf / 2, 0, 0),
+        pivot=s.world_point(side * leaf / 2, 0, face),
         angle=angle if entry else -angle,
         entry=entry,
         **({"rests": "shut"} if p["shut"] and not entry else {}),
     )
-    with s.frame(side * leaf / 2, 0, 0, 0 if entry else angle, name=name):
+    with s.frame(side * leaf / 2, 0, face, 0 if entry else angle, name=name), s.frame(0, 0, -face):
         x = -side * leaf / 2
         if glazed:
             s.box("glass", x, middle, 0, leaf, tall, 0.009)

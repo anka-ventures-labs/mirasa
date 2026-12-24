@@ -270,6 +270,19 @@ class Walking(unittest.TestCase):
         self.unit["tour"]["views"] = []
         self.assertEqual(list(gates.first_steps(self.unit, self.frame)), [])
 
+    def test_a_visit_does_not_start_behind_a_door(self):
+        door = next(i for i in self.frame["interactions"] if i["kind"] == "door")
+        leaf = next(c for c in self.frame["colliders"] if c["id"] == door["block"])
+        far = np.array(leaf["at"]) + 5
+        self.frame["views"][0] = ["start", far.tolist(), [0, 0, 0], 68]
+        self.assertEqual(list(gates.swept(self.frame)), [])
+        x, _, z = np.array(leaf["at"]) - door["pivot"]
+        for part in (0.1, 0.5, 0.9):
+            a = door["angle"] * part
+            eye = np.array(door["pivot"]) + [x * np.cos(a) + z * np.sin(a), 1.5, z * np.cos(a) - x * np.sin(a)]
+            self.frame["views"][0] = ["start", eye.tolist(), [0, 0, 0], 68]
+            self.assertIn("swings", " ".join(gates.swept(self.frame)))
+
     def test_blocked_door(self):
         self.block(15.75, 23, 0.6, 0.3)
         self.assertIn("bath_door", list(gates.passages(self.unit, self.frame))[0])
@@ -284,6 +297,18 @@ class Walking(unittest.TestCase):
         self.assertIn(arch["id"], " ".join(gates.passages(self.unit, self.frame)))
         arch["passage"] = False
         self.assertNotIn(arch["id"], " ".join(gates.passages(self.unit, self.frame)))
+
+    def test_an_open_leaf_before_the_next_door_can_be_shut(self):
+        x, z, w, d = 15.75, 23, 0.6, 0.3
+        self.block(x, z, w, d)
+        self.frame["colliders"][-1].update(kind="door", owner="other")
+        self.assertIn("bath_door", " ".join(gates.passages(self.unit, self.frame)))
+        # The same leaf belongs to an inner door that a visitor can close.
+        self.unit["openings"].append(dict(id="other", kind="door", wall_axis="z", wall_coord=22.0, center=12.6, width=0.6, from_room="studio", to_room="studio"))
+        self.frame["openings"] = self.unit["openings"]
+        self.assertNotIn("bath_door", " ".join(gates.passages(self.unit, self.frame)))
+        self.assertEqual(list(gates.reach(self.frame, self.unit)), [])
+        self.assertTrue(list(gates.reach(self.frame)))
 
     def test_view_inside_furniture(self):
         x, _, z = self.frame["views"][1][1]
@@ -482,6 +507,70 @@ class Kit(unittest.TestCase):
             pieces = [q for _, _, q, _ in s.walk() if (getattr(q, "body", None) or {}).get("label") == "pendant shade"]
             with self.subTest(diameter):
                 self.assertEqual(solid_check(pieces[0].body, pieces)[0], [])
+
+    def test_a_low_ceiling_leaves_the_worktop_alone(self):
+        """Under 2.43 m a run used to shrink as a whole, to a counter at 0.76 m."""
+        for ceiling in (2.43, 2.67, 2.8, 3.05):
+            for type_, slot, want in (("kitchen_run", "stone.counter", 0.876), ("fridge", "appliance.steel", 1.95)):
+                unit = smoke()
+                unit["shell"]["ceiling_height"] = ceiling
+                fx = dict(id="it", type=type_, room="studio", pos=[13.6, 22.4], yaw_deg=0, mirror_x=False)
+                fx["size"] = blueprint.nominal_size(fx)
+                unit.update(openings=[], fixtures=[fx], props=[])
+                s, _, _ = compiler.draw(unit, None)
+                mine = [(m, q[0][:, 1].max()) for _, m, q, _ in s.walk() if q.owner == "it"]
+                with self.subTest(type_, ceiling=ceiling):
+                    self.assertAlmostEqual(max(y for m, y in mine if m == slot), want, 2)
+                    self.assertLess(max(y for _, y in mine), ceiling)
+                    self.assertGreater(max(y for _, y in mine), ceiling - 0.02)
+
+    def test_joinery_and_fittings_take_their_own_height(self):
+        for given, want in ((dict(type="wardrobe", params=dict(top=2.1)), 2.1), (dict(type="fridge", params=dict(height=1.5, over_cabinet=False)), 1.5)):
+            s = self.draw_one(**given)
+            self.assertAlmostEqual(max(q[0][:, 1].max() for _, _, q, _ in s.walk() if q.owner == "it"), want, 1)
+        for lift in (-0.2, 0.1):
+            s = self.draw_one(type="basin_mirror", params=dict(lift=lift, mirror_bottom=1.0))
+            self.assertAlmostEqual(max(q[0][:, 1].max() for _, m, q, _ in s.walk() if q.owner == "it" and m == "stone.counter"), 0.8365 + lift, 2)
+
+    def test_a_leaf_that_folds_back_lies_flat_beside_its_door(self):
+        for hinge in (-1, 1):
+            for swing in (-1, 1):
+                unit = smoke()
+                op = next(o for o in unit["openings"] if o["id"] == "bath_door")
+                op.update(hinge=hinge, swing_dir=swing, folds_back=True)
+                s, _, _ = compiler.draw(unit, None)
+                leaf = next(c for c in s.spec["colliders"] if c.get("owner") == "bath_door" and c["kind"] == "door")
+                along, over = (2, 0) if op["wall_axis"] == "x" else (0, 2)
+                with self.subTest(hinge=hinge, swing=swing):
+                    self.assertGreater(leaf["size"][along], 0.5)
+                    off = (leaf["at"][over] - op["wall_coord"]) * swing
+                    self.assertGreater(off - leaf["size"][over] / 2, 0.05, "clear of the wall")
+                    self.assertLess(off, 0.25)
+                    self.assertGreater(abs(leaf["at"][along] - op["center"]), op["width"] / 2, "beside the opening")
+
+    def test_a_painted_corner_is_closed_and_skirted(self):
+        unit = smoke()
+        unit.update(openings=[], fixtures=[], props=[])
+        room = dict(unit["rooms"][0], rects=[dict(min=[0, 0], max=[4, 2]), dict(min=[0, 2], max=[2, 4])])
+        room.pop("min", None), room.pop("max", None), room.pop("soffits", None)
+        room["finishes"] = {k: v for k, v in room.get("finishes", {}).items() if k != "wall_tile"}
+        unit["rooms"] = [room]
+        unit.pop("tour", None)
+        s, _, _ = compiler.draw(unit, None)
+        # The corner at (2, 2) points into the room, away from the missing quarter.
+        half = unit["shell"]["wall_thickness"] / 2
+
+        def pieces(out, low, high):
+            """The drawn faces that lie wholly in the open square, from the walls' faces to the corner."""
+            found = [q[0] for _, _, q, _ in s.walk() if (q[0].min(0)[[0, 2]] > 2 - out - 1e-3).all() and (q[0].max(0)[[0, 2]] < 2.002).all()
+                     and q[0][:, 1].min() > low and q[0][:, 1].max() < high]
+            return np.concatenate(found) if found else np.zeros((1, 3))
+
+        wall = pieces(half, -0.01, 9)
+        np.testing.assert_allclose(wall.min(0), [2 - half, 0, 2 - half], atol=1e-3)
+        self.assertAlmostEqual(wall[:, 1].max(), unit["shell"]["ceiling_height"], 2)
+        foot = pieces(half + 0.0125, -0.01, 0.07)
+        np.testing.assert_allclose(foot.min(0), [2 - half - 0.0125, 0, 2 - half - 0.0125], atol=1e-3)
 
     def test_soffits_are_checked(self):
         for wrong, text in ((dict(min=[0, 0], max=[1, 1], height=2.3), "outside its room"),

@@ -49,11 +49,13 @@ def base_unit(s, p):
     nominal=lambda p: (p["width"], 0.36, 0, 0.18),
 )
 def upper_unit(s, p):
-    """Wall cabinet with a second tier up to the ceiling."""
-    w = p["width"] - 0.003
-    s.box("joinery.light", 0, 1.984, 0.18, w, 0.912, 0.356, 0.004)
-    s.box("metal.graphite", p["width"] / 2, 1.984, 0.348, 0.003, 0.91, 0.003)
-    s.box("joinery.light", 0, 2.619, 0.18, w, 0.352, 0.356, 0.004)
+    """Wall cabinet with a second tier up to the ceiling, or a single one where that is low."""
+    w, top = p["width"] - 0.003, p.get("_top", 2.8) - 0.005
+    split = 2.4415 if top > 2.62 else top + 0.0015
+    s.box("joinery.light", 0, (1.528 + split - 0.0015) / 2, 0.18, w, split - 1.5295, 0.356, 0.004)
+    s.box("metal.graphite", p["width"] / 2, (1.529 + split - 0.0025) / 2, 0.348, 0.003, split - 1.5315, 0.003)
+    if top > split:
+        s.box("joinery.light", 0, (split + 0.0015 + top) / 2, 0.18, w, top - split - 0.0015, 0.356, 0.004)
 
 
 @archetype(
@@ -208,7 +210,8 @@ def hood(s, p):
         s.box("metal.steel", 0, 1.536, 0.361, 0.55, 0.065, 0.079, 0.007)
         return
     s.box("metal.steel", 0, 1.57, 0.24, 0.6, 0.06, 0.48, 0.006)
-    s.box("metal.steel", 0, 2.12, 0.15, 0.28, 1.05, 0.26, 0.004)
+    top = min(2.645, p.get("_top", 2.8) - 0.005)
+    s.box("metal.steel", 0, (1.595 + top) / 2, 0.15, 0.28, top - 1.595, 0.26, 0.004)
 
 
 @archetype(
@@ -293,7 +296,7 @@ def _sink(p):
         grate="metal.black",
     ),
     nominal=lambda p: (_length(p), 0.67, _length(p) / 2, 0.335),
-    tall=True,
+    to_ceiling=True,
     handed=dict(
         sink=lambda p: 0
         if p["sink"] == "none"
@@ -327,11 +330,11 @@ def kitchen_run(s, p):
                     s, dict(width=MODULE, fronts=3 if kind == "drawers" else 1)
                 )
             if p["uppers"]:
-                upper_unit(s, dict(width=MODULE))
+                upper_unit(s, dict(width=MODULE, _top=p.get("_top", 2.8)))
     hob = p["hob_at"] * MODULE
     if p["hood"] != "none":
         with s.frame(hob):
-            hood(s, dict(style=p["hood"]))
+            hood(s, dict(style=p["hood"], _top=p.get("_top", 2.8)))
     if p["uppers"] and p["under_light"]:
         s.box("light", middle + 0.007, 1.52, 0.215, length - 0.01, 0.012, 0.02)
         s.glow((0.02, 1.512, 0.215), (length - 0.006, 1.512, 0.215), 1.7, p["glow"])
@@ -417,6 +420,7 @@ def peninsula(s, p):
         control_side=side("right", "Door with the controls, or the handle edge."),
         energy_label=flag(True),
         over_cabinet=flag(True, "A cupboard that fills the gap to the ceiling."),
+        height=num(1.95, 1.2, 2.1, "Top of the doors. Common ones with the freezer on top are 1.5 to 1.75 m."),
         badge=dict(type="null", default=None, description="Never a brand mark."),
     ),
     slots=dict(
@@ -429,65 +433,68 @@ def peninsula(s, p):
         label_text="joinery.white",
     ),
     nominal=lambda p: (0.92, 0.75, 0, 0.375),
-    tall=True,
+    to_ceiling=True,
     handed=dict(controls=lambda p: 0 if p["style"] == "four_door" and not p["controls"] else sign(p["control_side"])),
 )
 def fridge(s, p):
     """Fridge freezer: side by side, with the freezer on top, or two doors over two."""
     e = sign(p["control_side"])
-    s.box("metal.black", 0, 0.965, 0.328, 0.914, 1.923, 0.651, 0.021)
-    if p["style"] == "side_by_side":
-        for j in (-1, 1):
-            s.box(
-                "appliance.steel", j * 0.233, 0.99, 0.694, 0.451, 1.92, 0.097, 0.012, 2
-            )
-            s.box("metal.black", j * 0.019, 1.055, 0.741, 0.017, 1.66, 0.01, 0.004)
-        spot = 0.148
-    elif p["style"] == "four_door":
-        for j in (-1, 1):
-            for y, h in ((0.415, 0.75), (1.375, 1.15)):
-                s.box("appliance.steel", j * 0.2295, y, 0.694, 0.453, h, 0.097, 0.012, 2)
-        # Grip rails lie in the shadow between the upper and the lower doors.
-        s.box("metal.black", 0, 0.795, 0.68, 0.9, 0.012, 0.1)
-        spot = 0.148
-    else:
-        for y, h in ((0.67, 1.28), (1.632, 0.636)):
-            s.box("appliance.steel", 0, y, 0.694, 0.912, h, 0.097, 0.012, 2)
+    with s.frame(scale=(1, p["height"] / 1.95, 1)):
+        s.box("metal.black", 0, 0.965, 0.328, 0.914, 1.923, 0.651, 0.021)
+        if p["style"] == "side_by_side":
+            for j in (-1, 1):
+                s.box(
+                    "appliance.steel", j * 0.233, 0.99, 0.694, 0.451, 1.92, 0.097, 0.012, 2
+                )
+                s.box("metal.black", j * 0.019, 1.055, 0.741, 0.017, 1.66, 0.01, 0.004)
+            spot = 0.148
+        elif p["style"] == "four_door":
+            for j in (-1, 1):
+                for y, h in ((0.415, 0.75), (1.375, 1.15)):
+                    s.box("appliance.steel", j * 0.2295, y, 0.694, 0.453, h, 0.097, 0.012, 2)
+            # Grip rails lie in the shadow between the upper and the lower doors.
+            s.box("metal.black", 0, 0.795, 0.68, 0.9, 0.012, 0.1)
+            spot = 0.148
+        else:
+            for y, h in ((0.67, 1.28), (1.632, 0.636)):
+                s.box("appliance.steel", 0, y, 0.694, 0.912, h, 0.097, 0.012, 2)
+                with s.feature("controls"):
+                    s.box(
+                        "metal.black",
+                        e * 0.4,
+                        min(y, 1.5),
+                        0.752,
+                        0.02,
+                        min(h * 0.6, 0.5),
+                        0.022,
+                        0.005,
+                    )
+            spot = 0.2
+        if p["controls"]:
             with s.feature("controls"):
                 s.box(
-                    "metal.black",
-                    e * 0.4,
-                    min(y, 1.5),
-                    0.752,
-                    0.02,
-                    min(h * 0.6, 0.5),
-                    0.022,
-                    0.005,
+                    "panel.black", e * spot, 1.584, 0.745, 0.069, 0.302, 0.009, 0.004
                 )
-        spot = 0.2
-    if p["controls"]:
-        with s.feature("controls"):
-            s.box(
-                "panel.black", e * spot, 1.584, 0.745, 0.069, 0.302, 0.009, 0.004
-            )
+                for i in range(4):
+                    s.box(
+                        "display",
+                        e * spot,
+                        1.668 - 0.029 * i,
+                        0.751,
+                        0.032,
+                        0.006,
+                        0.002,
+                    )
+        if p["energy_label"]:
+            x = e * 0.367
+            s.box("metal.steel", x, 1.793, 0.746, 0.078, 0.101, 0.003)
+            s.box("accent.cool", x, 1.771, 0.749, 0.063, 0.042, 0.003)
             for i in range(4):
-                s.box(
-                    "display",
-                    e * spot,
-                    1.668 - 0.029 * i,
-                    0.751,
-                    0.032,
-                    0.006,
-                    0.002,
-                )
-    if p["energy_label"]:
-        x = e * 0.367
-        s.box("metal.steel", x, 1.793, 0.746, 0.078, 0.101, 0.003)
-        s.box("accent.cool", x, 1.771, 0.749, 0.063, 0.042, 0.003)
-        for i in range(4):
-            s.box("joinery.white", x, 1.83 - 0.006 * i, 0.749, 0.046, 0.002, 0.001)
+                s.box("joinery.white", x, 1.83 - 0.006 * i, 0.749, 0.046, 0.002, 0.001)
     if p["over_cabinet"]:
-        s.box("joinery.light", 0, 2.384, 0.18, 0.914, 0.815, 0.36, 0.006)
+        low, top = p["height"] + 0.0265, p.get("_top", 2.8) - 0.0085
+        if top - low > 0.1:
+            s.box("joinery.light", 0, (low + top) / 2, 0.18, 0.914, top - low, 0.36, 0.006)
 
 
 @archetype(

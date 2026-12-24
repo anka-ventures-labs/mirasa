@@ -7,11 +7,38 @@ generic view.
 | --- | --- | --- |
 | `pano` | The listing's own still and video, reviewed | none |
 | `strips` | Video of each side, reviewed. For a home without a usable still from the rail | none |
-| `massing` | Boxes from measured footprints, with haze | Khung cảnh minh hoạ / Illustrative view |
+| `massing` | Boxes from measured footprints or from the listing's photos, with haze | Khung cảnh minh hoạ / Illustrative view |
 | `generic` | `library/generic.webp` | the same |
 
 An illustrated view starts with its sheer curtains drawn. The frame carries `exterior.mode`, `exterior.illustrative`
 and `exterior.caption` for the HUD.
+
+## Neighbours from the listing's photos
+
+Most listings have no footage from the rail, but their room photos show what stands outside. `nearby.py` turns that into a
+`massing`. It needs the camera of each photo, from `foundation/tools/camera.py`:
+
+    python -m foundation.exterior.nearby "$WORK/outside.json" --poses "$WORK/cameras/poses.json" --media "$MEDIA" \
+        --elevation 60 --out units/<id>/exterior.json
+
+```json
+{"photos": {"living": "p04.jpg"}, "storey_m": 3.1, "buildings": [{
+  "name": "tower opposite", "face": 0,
+  "runs": [{"photo": "living", "from": [0.570, 0.423], "to": [0.570, 0.613], "storeys": 4},
+           {"photo": "living", "from": [0.435, 0.419], "to": [0.435, 0.593], "storeys": 4}],
+  "low": {"photo": "living", "at": [0.21, 0.4]}
+}]}
+```
+
+- A run goes up one line of the building over a counted number of storeys, from slab to slab or from sill to sill. Its height in
+  the picture gives the distance. Mark two or more runs far apart: they show how the front stands, and whether they agree.
+- `low` and `high` are the building's ends toward smaller and larger x (or z), `top` its roof. What no photo shows is a guess, and the
+  tool says so. Read the `LOOK` lines and correct them by hand where another photo tells more, such as sky beside the tower.
+- `--elevation` is the height of the floor above the street. Count storeys down to the ground in a photo from the rail.
+- Then add `faces` in the colours and rhythm of the real front, `land`, and `seen` for every opening. The rest of the file is kept
+  when the tool runs again. Compare with the photos from their own cameras.
+
+It stays an illustration and says so in the player. No photograph gets into it, so it needs no review.
 
 ## A photographed view
 

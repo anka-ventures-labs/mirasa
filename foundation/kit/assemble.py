@@ -40,7 +40,10 @@ def fixture(s, fx, y, h):
         # Reflect around the centred model before the turn. The footprint and the +Z
         # front stay fixed. Colliders, mirror centres and interaction points follow.
         sx = (-1 if fx.get("mirror_x", False) else 1) * w / mw
-        sy = h / NOMINAL_CEILING if item.tall else 1
+        # A cupboard may stop short of the ceiling. A worktop never moves with it.
+        sy = (p.get("top") or h) / NOMINAL_CEILING if item.tall else 1
+        if item.to_ceiling:
+            p = dict(p, _top=h)
         with s.frame(x, base, z, yaw * pi / 180, scale=(sx, sy, d / md)):
             with s.frame(-cx, 0, -cz):
                 item.build(s, p)

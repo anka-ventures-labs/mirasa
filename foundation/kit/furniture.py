@@ -267,6 +267,7 @@ def bay_shelves(p):
             "cupboard",
             note="What the bay has above its fourth level.",
         ),
+        top=num(0, 0, 3, "How high it stands when it stops short of the ceiling. 0 fills the room's height."),
         shelf_base=pick(
             "cupboard",
             "cupboard",

@@ -66,6 +66,8 @@ class Archetype:
     inventory: object = None
     # Follows the ceiling height, relative to a 2.8 m room.
     tall: bool = False
+    # Keeps its working heights and fills up to the ceiling, which the builder finds in ``p["_top"]``.
+    to_ceiling: bool = False
     # Fixed to the ceiling and drawn with its room's slab.
     ceiling: bool = False
     # May be moved by a visitor in a later furniture-fit tool.

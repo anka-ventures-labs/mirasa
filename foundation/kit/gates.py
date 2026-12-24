@@ -1,7 +1,8 @@
 """Unit gates B1 to B6 and H1 to H4, on a dry layout or on an exported build.
 
 B1  the unit's files match their schemas
-B2  rooms, openings and passages form one connected, consistent plan
+B2  rooms, openings and passages form one connected, consistent plan, and the view outside does not
+    contradict what the photos show there
 B3  every interior door and arch leaves a clear way through for the walker
 B4  every room and every view can be reached on foot
 B5  every declared walk is free of obstacles
@@ -22,6 +23,7 @@ from pathlib import Path
 import numpy as np
 
 from foundation.atum.walkgrid import grid as walkgrid
+from foundation.exterior import build as outside
 
 from . import blueprint, pack
 from .registry import ARCHETYPES
@@ -71,8 +73,25 @@ def room_at(frame, x, z):
     return ""
 
 
+def ajar(frame, name):
+    """The home with one inner door shut, or None when that door has no leaf of its own."""
+    kept = [c for c in frame["colliders"] if not (c.get("owner") == name and c["kind"] == "door")]
+    op = next((o for o in frame.get("openings", []) if o["id"] == name), None)
+    if op is None or len(kept) == len(frame["colliders"]):
+        return None
+    size = [0.055, 2, op["width"]] if op["wall_axis"] == "x" else [op["width"], 2, 0.055]
+    at = [op["wall_coord"], 1, op["center"]] if op["wall_axis"] == "x" else [op["center"], 1, op["wall_coord"]]
+    return dict(frame, colliders=[*kept, dict(kind="door", owner=name, at=at, size=size)])
+
+
+def inner_doors(unit):
+    return [o["id"] for o in unit["openings"] if o["kind"] == "door" and o.get("to_room", "exterior") != "exterior"]
+
+
 def passages(unit, frame):
-    """B3: a free way from one side of each opening to the other, inside its own width."""
+    """B3: a free way from one side of each opening to the other, inside its own width.
+
+    An open leaf may stand before another door. A visitor then shuts it, as the residents do."""
     for op in unit["openings"]:
         if op["kind"] not in ("door", "arch") or op.get("to_room", "exterior") == "exterior":
             continue
@@ -82,15 +101,22 @@ def passages(unit, frame):
         along = np.linspace(-op["width"] / 2, op["width"] / 2, max(9, int(op["width"] / 0.02)))
         u, v = np.meshgrid(op["wall_coord"] + across, op["center"] + along, indexing="ij")
         grid = np.stack((u, v) if op["wall_axis"] == "x" else (v, u), axis=-1)
-        cells = free(grid, frame)
-        start = np.zeros_like(cells)
-        start[0] = True
-        if not flood(cells, start)[-1].any():
+
+        def through(home):
+            cells = free(grid, home)
+            start = np.zeros_like(cells)
+            start[0] = True
+            return flood(cells, start)[-1].any()
+
+        others = (ajar(frame, name) for name in inner_doors(unit) if name != op["id"])
+        if not through(frame) and not any(home and through(home) for home in others):
             yield f"{op['id']}: no clear way through for a {RADIUS} m walk radius"
 
 
-def reach(frame):
-    """B4: flood the plan from the first view, then look for every room and view."""
+def reach(frame, unit=None):
+    """B4: flood the plan from the first view, then look for every room and view.
+
+    What lies behind an open leaf counts when that door can be shut from within reach."""
     a, c = np.floor(np.array(frame["bounds"]["min"]) / CELL).astype(int)
     b, d = np.ceil(np.array(frame["bounds"]["max"]) / CELL).astype(int)
     i, j = np.meshgrid(np.arange(a, b + 1), np.arange(c, d + 1), indexing="ij")
@@ -106,6 +132,11 @@ def reach(frame):
     if not walked.any():
         yield f"{frame['views'][0][0]}: the first view stands inside something"
         return
+    # From where the visitor already is, shut one door and walk on. The way back opens it again.
+    for name in inner_doors(unit) if unit else ():
+        if home := ajar(frame, name):
+            open_now = free(grid, home)
+            walked = walked | flood(open_now, walked & open_now)
     ways = grid[walked]
     for id in dict.fromkeys(r["id"] for r in frame["rooms"]):
         inside = [
@@ -149,6 +180,24 @@ def first_steps(unit, frame):
     # A step takes 0.62 m, and the visitor may start a little askew.
     if len(hit) and hit[0] < 36:
         yield f"{name}: the first view needs a metre of free floor ahead, and has {hit[0] / 40:.2f} m"
+
+
+def swept(frame):
+    """B5: nobody may stand in the way of a door where the visit starts."""
+    name, eye = frame["views"][0][:2]
+    here = np.array([eye[0], eye[2]], dtype=float)
+    size = {c["id"]: c["size"] for c in frame["colliders"]}
+    for item in frame.get("interactions", []):
+        if item["kind"] != "door" or item.get("block") not in size:
+            continue
+        pivot = np.array(item["pivot"])[[0, 2]]
+        leaf = next(np.array(c["at"])[[0, 2]] for c in frame["colliders"] if c["id"] == item["block"]) - pivot
+        for turn in np.linspace(0, item["angle"], 25):
+            tip = 2 * np.array([leaf[0] * np.cos(turn) + leaf[1] * np.sin(turn), leaf[1] * np.cos(turn) - leaf[0] * np.sin(turn)])
+            along = np.clip((here - pivot) @ tip / (tip @ tip), 0, 1)
+            if np.linalg.norm(here - pivot - along * tip) < RADIUS + 0.03:
+                yield f"{name}: the first view stands where {item.get('owner', 'a door')} swings"
+                break
 
 
 # ---------- names ----------
@@ -353,6 +402,7 @@ def data_gate(folder):
     problems = []
     try:
         unit, palette, photos = blueprint.load(folder)
+        view = blueprint.exterior(folder)
     except ValueError as problem:
         text = str(problem)
         named = re.match(r"(H[123])\b", text)
@@ -364,14 +414,17 @@ def data_gate(folder):
     if photos:
         fields.extend(p["label"] for p in photos["photos"])
     record(problems, "B6", private_text(unit, fields))
+    record(problems, "B2", outside.contradicted(unit, view, bool(photos and photos["photos"])))
     return unit, palette, problems
 
 
 def layout(unit, palette, frame, points, problems):
     record(problems, "B3", passages(unit, frame))
-    record(problems, "B4", reach(frame))
+    record(problems, "B4", reach(frame, unit))
     record(problems, "B5", walks(frame))
     record(problems, "B5", first_steps(unit, frame))
+    if unit.get("tour", {}).get("views"):
+        record(problems, "B5", swept(frame))
     record(problems, "H2", sides(unit, frame, points))
 
 

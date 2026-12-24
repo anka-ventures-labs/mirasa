@@ -424,6 +424,35 @@ def room_slab(s, r, h, hang):
     hang(r)
 
 
+def painted_corners(rects):
+    """Where a wall turns round a corner into a painted room: the room, the point, and the way the corner points."""
+    for rid in sorted({r["id"] for r in rects if not r["wall_tile"]}):
+        parts = [r for r in rects if r["id"] == rid]
+        points = {(x, z) for r in parts for x in (r["min"][0], r["max"][0]) for z in (r["min"][1], r["max"][1])}
+        for x, z in sorted(points):
+            floor = {
+                (dx, dz) for dx in (-1, 1) for dz in (-1, 1)
+                if any(r["min"][0] < x + dx * 1e-3 < r["max"][0] and r["min"][1] < z + dz * 1e-3 < r["max"][1] for r in parts)
+            }  # fmt: skip
+            if len(floor) == 3:
+                (dx, dz), = {(-1, -1), (-1, 1), (1, -1), (1, 1)} - floor
+                yield parts[0], x, z, -dx, -dz
+
+
+def round_the_corner(s, r, x, z, dx, dz, height, thick, skirting):
+    """The square that two walls leave open where they meet, and the skirting round it."""
+    half, y = thick / 2, r["floor_y"]
+    # A paper or a paint of its own is a skin on the walls beside it.
+    wide = half + (0.011 if r["walls"] != "wall.paint" else 0)
+    with s.owned(None, {"wall.paint": r["walls"]}):
+        s.box("wall.paint", x + dx * wide / 2, (height + y) / 2, z + dz * wide / 2, wide, height - y, wide)
+    if r["indoors"] and skirting["height"]:
+        high, out = skirting["height"], wide + 0.005
+        with s.owned(None, {"joinery.dark": skirting["finish"]}):
+            s.box("joinery.dark", x + dx * (out + 0.0075) / 2, y + high / 2, z + dz * out, out + 0.0075, high, 0.015, 0.003)
+            s.box("joinery.dark", x + dx * out, y + high / 2, z + dz * (out - 0.0075) / 2, 0.015, high, out - 0.0075, 0.003)
+
+
 def boundaries(s, rects, openings, height, shell):
     """Walls between rooms, cut at openings, with tile or skirting per side."""
     # A re-entrant corner exposes the ends of two perpendicular wall boxes.
@@ -457,6 +486,8 @@ def boundaries(s, rects, openings, height, shell):
                     )
     thick = shell["wall_thickness"]
     skirting = shell["baseboard"]
+    for corner in painted_corners(rects):
+        round_the_corner(s, *corner, height, thick, skirting)
     # Partition collinear edges at every endpoint and jamb. Opposite edges
     # of one room cancel, even when they share only part of an edge.
     for axis, i in (("x", 0), ("z", 1)):

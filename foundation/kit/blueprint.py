@@ -121,6 +121,15 @@ def exterior(folder):
             spans = [wing["z"], *(bay["z"] for bay in wing["bays"]), *wing["bands"], *wing["fins"], *wing["boxes"]]
             if any(lo >= hi for lo, hi in spans):
                 raise UnitError("exterior.json: wing z spans run from far to near")
+    if spec["mode"] == "massing":
+        for box in spec["boxes"]:
+            if any(box[axis][0] >= box[axis][1] for axis in "xyz"):
+                raise UnitError("exterior.json: x, y and z of a box run from low to high")
+            if box.get("face", 0) >= max(1, len(spec.get("faces", []))):
+                raise UnitError("exterior.json: a box wears a face that is not listed")
+        for face in spec.get("faces", []):
+            if any(not 0 <= a < b <= face["width_m"] for a, b in (*(bay["x"] for bay in face["bays"]), *face.get("fins", []))):
+                raise UnitError("exterior.json: the bays of a face lie between 0 and its width_m")
     if spec["mode"] in ("pano", "strips"):
         for i, side in enumerate(spec["sides"] if "sides" in spec else []):
             if "like" in side:

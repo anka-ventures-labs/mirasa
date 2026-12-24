@@ -220,7 +220,7 @@ default, and the build record lists it. Optional: `note`, and `maps`: a texture 
 |---|---|
 | `class` | Material class, for example `plank`, `honed_tile`, `lacquer`, `ceramic`. A wrong name lists the valid ones |
 | `base_rgb` | sRGB, 0 to 255 |
-| `grain_deg`, `scale_m` | Direction and size of the pattern |
+| `grain_deg`, `scale_m` | Direction and size of the pattern. On a floor, boards run along z at 0 and along x at 90 |
 | `map`, `roughness`, `metallic`, `opacity`, `emission` | Only where the class is not enough |
 | `sample` | `photo`, `polygon` and `neutral`, as fractions of the picture. With `t` in seconds, `photo` names a video instead. `reviewed` set to true protects a colour that was corrected since: sampling again reports and leaves it. `null` when authored by hand |
 | `confidence` | `high`, `medium`, `low`. `migrated` only for files from an older format |
@@ -266,8 +266,11 @@ photographed artwork itself. One role is one picture: put it in the `image` slot
 }
 ```
 
+Straight-grained veneer without arches comes from the recipe `combed` (`base`, `strength`): most doors and wardrobes in new flats.
+In a class map a figured veneer is easily too bold. `picture` also knows the motif `houndstooth` for a checked cloth.
+
 Stone and tile come from the recipe `stone`: `base`, `figure` (`band`, `vein`, `sweep` for white marble with long veins, `breccia` for broken brown or beige marble, `cloud` for plaster, `trowel` for concrete paper with hairlines), `tiles` across the map (0 for a slab),
-`strength` of the figure and `relief`. A class draws one such map for every colour, three pictures each. In a home with
+`strength` of the figure, `rows` of tiles above each other when they are not square, and `relief`. A class draws one such map for every colour, three pictures each. In a home with
 several honed tiles, name one pale map for all of them and let `base_rgb` tint it. Its mean is about the `base`, so divide
 the wanted colour by it in linear light. `"relief": false` keeps a polished slab to its colour map.
 
@@ -276,9 +279,14 @@ the wanted colour by it in linear light. `"relief": false` keeps a polished slab
 `schema` is `mirasa.unit-exterior/1`. `mode` decides the rest. `anchor` is the eye that everything is measured from,
 `note` is free text.
 
-- **`generic`**: a neutral illustration that says so. Use it when there is no photo from the window.
-- **`massing`**: `boxes` with `x`, `z` and `y` spans, from measured footprints, and their `source`. Also an
-  illustration.
+- **`generic`**: a neutral illustration that says so. Use it when no photo shows anything outside.
+- **`massing`**: `boxes` with `x`, `z` and `y` spans around `anchor`, and their `source`: measured footprints, or an estimate from
+  the photos by `foundation/exterior/nearby.py`. Also an illustration. `faces` holds one or two facades, and `face` of a box
+  chooses. A face has `storey_m`, `width_m` before it repeats, `bays` (`window`, `balcony`, `recess` or `panel`, with the span `x` in
+  metres), `fins` and `paint` (`wall`, `slab`, `glass`, `rail`, `frame`, `panel`, `cream`) in the colours of the photo.
+- `land` of both is `country` or `city`. `seen` says what the photos show, one row for every window, louvre and rail that looks
+  outside: `opening`, `shows` (`buildings`, `city`, `open` or `unseen`) and the `photo`. B2 fails for a home with a gallery when a
+  row is missing, or when a photo shows buildings or a city and the view does not.
 - **`strips`**: real views from video alone, one entry in `sides` for each direction, with `drop_m`. A whole front is
   `wide: true`. Openings in another wall with the same outlook take `like: <index of that side>` and no source.
 - **`pano`**: the real view, from `sources` (`still`, `pan`, `tilt` with digests and camera poses), assembled by `far`,
@@ -296,7 +304,11 @@ the wanted colour by it in linear light. `"relief": false` keeps a polished slab
   "mode": "massing",
   "source": "Public footprints and storeys, checked against two photos",
   "anchor": [2, 1.5, 0],
-  "boxes": [{"x": [-30, -12], "z": [-80, -60], "y": [-40, 25]}]
+  "boxes": [{"x": [-30, -12], "z": [-80, -60], "y": [-40, 25], "face": 0}],
+  "faces": [{"storey_m": 3.1, "width_m": 12, "bays": [{"kind": "window", "x": [1, 2.8]}, {"kind": "recess", "x": [5, 9]}],
+             "paint": {"wall": [176, 184, 196]}}],
+  "land": "city",
+  "seen": [{"opening": "balcony_rail", "shows": "buildings", "photo": "p11.jpg"}, {"opening": "bath_window", "shows": "unseen"}]
 }
 ```
 

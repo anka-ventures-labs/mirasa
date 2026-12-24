@@ -216,10 +216,12 @@ def solid(draw, group, xs, zs, ys, boxes=None):
 
 
 def massing(draw, spec):
-    """Plain neighbours from footprints, clad in the library's anonymous facade."""
+    """Neighbours as boxes, each clad in one of the unit's own ``faces`` or the library's facade."""
+    faces = spec.get("faces", [])
     for item in spec["boxes"]:
         low, high = item["y"]
-        step, wide = 12.8, 26.0
+        which = item.get("face", 0)
+        step, wide = (4 * faces[which]["storey_m"], faces[which]["width_m"]) if faces else (12.8, 26.0)
         (a, b), (c, d) = item["x"], item["z"]
         corners = [(a, d), (b, d), (b, c), (a, c)]
         middle = np.array([(a + b) / 2, 0, (c + d) / 2])
@@ -234,9 +236,44 @@ def massing(draw, spec):
                     p = [[x0 + (x1 - x0) * t, y, z0 + (z1 - z0) * t]
                          for y in (y1, y0) for t in (f, g)]  # fmt: skip
                     face = np.mean(p, 0)
-                    draw.quad(NEAR, p, texels("wing0", 0, 0, 1, pano.UPPER),
+                    draw.quad(NEAR, p, texels(f"wing{which}", 0, 0, 1, pano.UPPER),
                               face + (face - middle) * [1, 0, 1])  # fmt: skip
         solid(draw, SHADE, (a, b), (c, d), (low, high))
+
+
+# ---------- what the photos show ----------
+
+
+def looks_out(unit):
+    """Every opening through which a visitor sees the world outside."""
+    return [op["id"] for op in unit["openings"]
+            if op.get("to_room", "exterior") == "exterior" and op["kind"] not in ("door", "arch")]  # fmt: skip
+
+
+def contradicted(unit, spec, photographed):
+    """Why this view cannot stand beside the listing's photos. Empty for a home without any.
+
+    A tour that shows fields where a tower stands misleads whoever visits it, and only a person
+    who looked at the photos knows. So each opening says what its photo shows."""
+    if not photographed or spec and spec["mode"] in ("pano", "strips"):
+        return
+    seen = {row["opening"]: row for row in (spec or {}).get("seen", [])}
+    known = looks_out(unit)
+    for name in sorted(set(seen) - set(known)):
+        yield f"exterior.json: seen names {name}, which does not look outside"
+    missing = [name for name in known if name not in seen]
+    if missing:
+        yield (f"exterior.json: say under seen what the photos show outside {', '.join(missing)}: "
+               "buildings, city, open, or unseen when no photo tells")  # fmt: skip
+    for name, row in seen.items():
+        if row["shows"] != "unseen" and not row.get("photo"):
+            yield f"exterior.json: name the photo that shows {row['shows']} outside {name}"
+    shown = {row["shows"]: row["opening"] for row in seen.values()}
+    if "buildings" in shown and not (spec or {}).get("boxes"):
+        yield (f"exterior.json: a photo shows buildings outside {shown['buildings']}, and the view has none. "
+               "Measure them with python -m foundation.exterior.nearby")  # fmt: skip
+    if "city" in shown and (spec or {}).get("land") != "city":
+        yield f'exterior.json: a photo shows a city outside {shown["city"]}, and the view shows fields. Give "land": "city"'
 
 
 # ---------- modes ----------
@@ -250,16 +287,20 @@ def anchor_of(spec, unit, frame):
 
 
 def generic(s, unit, spec):
-    """An honest illustration: open ground and a hazy treeline that names no place."""
+    """An honest illustration that names no place: open ground and a hazy treeline, or a city, with
+    the neighbours that the unit's photos show."""
+    from .generic import illustration
+
     drop = max(2.0, float(unit["unit"].get("elevation_m", 30))) + 1.5
     draw = Planes(s, anchor_of(spec, unit, s.spec))
     backdrop(draw, GENERIC["azimuth"], GENERIC["elevation"], 180)
     floor(draw, drop, GENERIC["near"], GENERIC["field"])
+    # The same ground again behind and beside the home, for the windows that look that way.
+    (a, b), (c, d), y = GENERIC["field"]["x"], (-30, 190), -drop - 0.3
+    draw.quad(NEAR, [[a, y, d], [b, y, d], [a, y, c], [b, y, c]], texels("field", atlas=draw.atlas), (0, 0, 0))
     if spec and spec["mode"] == "massing":
         massing(draw, spec)
-    with Image.open(LIBRARY / "generic.webp") as im:
-        atlas = np.asarray(im.convert("RGBA"))
-    return atlas, draw
+    return illustration(spec), draw
 
 
 def openings(unit, spec):

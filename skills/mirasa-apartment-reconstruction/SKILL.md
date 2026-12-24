@@ -84,7 +84,8 @@ repository. Set `$TEMPLATE` to the pinned Godot Web template.
 7. Mark a palette region and a neutral reference on a photo for each main finish.
 8. Choose sources for the view outside, **one row for every exterior opening**, loggia and bathroom windows included:
    a still from the rail, the seconds of a pan, or the seconds in which the phone moved past louvres. List what must be
-   hidden. An opening that nobody filmed is listed as such.
+   hidden. An opening that nobody filmed is listed as such. **Any photo that shows a window shows a view**, even a
+   small one behind a sofa: write down whether buildings stand close, a city lies below or the land is open.
 9. Trace rooms, openings and fixtures on the straightened plan, in pixels, into a copy of `templates/trace.json` as
    `trace.md` explains. Without a plan, build an estimated trace from measured references. Never invent a source or a
    route.
@@ -110,6 +111,7 @@ repository. Set `$TEMPLATE` to the pinned Godot Web template.
    `node ops/mirasa-ops/bin/mirasa-ops.mjs sanitize "$MEDIA" "$CLEAN"`. It reads one flat folder. Use the resulting
    `.jpg` filenames for `photos.json`. Keep the original filenames for palette samples and exterior sources. Then
    `python foundation/tools/gallery.py units/<id> "$CLEAN"` brings each gallery photo within the size budget. For a
+   view without good footage, measure the neighbours with `python -m foundation.exterior.nearby`. For a
    photographed view, find the cameras with `foundation/exterior/align.py` and follow the review, both explained in
    `foundation/exterior/README.md`.
 5. `python foundation/verify.py --unit units/<id> --static` checks the data, the plan and the hands in seconds. Run it
@@ -178,8 +180,9 @@ is roughly two rounds of the last three, plus the reading and tracing.
 
 ## Stop and ask
 
-Go on with useful local work when something is missing: record the gap, use the generic view outside, mark the plan
-estimated. **Pause the release and ask** when:
+Go on with useful local work when something is missing: record the gap, mark the plan
+estimated, and draw the view outside from what the photos show (`massing`, `land`). The generic one is only for a home whose
+photos show nothing outside. **Pause the release and ask** when:
 
 - owner, video and plan disagree about which home this is
 - a handed feature that people will notice has no evidence and the footage contradicts itself

@@ -36,6 +36,8 @@ Stone washstand with a bowl, tap and a wall mirror.
 | `basin_offset` | 0 | -0.3 to 0.3 | Bowl and tap from the middle. Positive is right. |
 | `mirror_width` | 1.09 | 0.4 to 1.4 |  |
 | `mirror_height` | 0.917 | 0.4 to 1.3 |  |
+| `mirror_bottom` | 1.109 | 0.85 to 1.4 | Lower edge of the mirror above the floor. |
+| `lift` | 0 | -0.25 to 0.15 | Moves the shelf, its bowl and the tap. The top stands at 0.84 m, the slab's bowl at 0.94 m. |
 
 ### `bathtub`
 
@@ -504,6 +506,7 @@ Fridge freezer: side by side, with the freezer on top, or two doors over two.
 | `control_side` | right | `left` · `right` | Door with the controls, or the handle edge. Facing the front. |
 | `energy_label` | true | true or false |  |
 | `over_cabinet` | true | true or false | A cupboard that fills the gap to the ceiling. |
+| `height` | 1.95 | 1.2 to 2.1 | Top of the doors. Common ones with the freezer on top are 1.5 to 1.75 m. |
 | `badge` | none | null | Never a brand mark. |
 
 ### `hood`
@@ -600,7 +603,7 @@ Swan-neck tap with running water.
 
 ### `upper_unit`
 
-Wall cabinet with a second tier up to the ceiling.
+Wall cabinet with a second tier up to the ceiling, or a single one where that is low.
 
 - Footprint: 0.534 × 0.36 m (width × depth)
 - Finish slots: `front` = joinery.light, `seam` = metal.graphite
@@ -753,6 +756,7 @@ Swing door with frame, leaf, lever and a leaf collider that follows it.
 | `hinge` | -1 | `-1` · `1` | Hinged end along the wall. |
 | `swing_dir` | 1 | `-1` · `1` | Way it opens along the other axis. |
 | `film` | 0 | 0 to 3 | Glazed only: height of a frosted film from the foot. |
+| `folds_back` | false | true or false | The leaf opens right round and rests flat against the wall, as doors in rows of flats often do. |
 | `lines` | true | true or false | Two fine lines across a flush leaf. |
 | `shut` | false | true or false | An inner door that a visit finds shut, such as one to a private lift lobby. The door to the outside always is. |
 | `side_leaf` | 0 | 0 to 0.7 | Width of a narrow fixed leaf with one tall pane, at the end away from the hinge. 0 for none. |
@@ -1207,6 +1211,7 @@ Full-height wardrobe, flush all along, with an optional shelf bay at one end.
 | `pull_length` | 1.1 | 0.1 to 2 | hinged_pairs only: the two bars where a pair of doors meets. |
 | `shelf_return` | quarter_round | `none` · `quarter_round` · `square` | Shelf bay within the cabinet's depth, open to the front and to the end that faces an entrance. Its outer corner is round or square. |
 | `shelf_top` | open | `open` · `cupboard` | What the bay has above its fourth level. |
+| `top` | 0 | 0 to 3 | How high it stands when it stops short of the ceiling. 0 fills the room's height. |
 | `shelf_base` | cupboard | `cupboard` · `open` | Below its first board. An open bay has boards in the doors' finish down to the floor. |
 
 ## Tables

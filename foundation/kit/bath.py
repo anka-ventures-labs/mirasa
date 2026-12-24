@@ -119,6 +119,8 @@ def vanity(s, p):
         ),
         mirror_width=num(1.09, 0.4, 1.4),
         mirror_height=num(0.917, 0.4, 1.3),
+        mirror_bottom=num(1.1085, 0.85, 1.4, "Lower edge of the mirror above the floor."),
+        lift=num(0, -0.25, 0.15, "Moves the shelf, its bowl and the tap. The top stands at 0.84 m, the slab's bowl at 0.94 m."),
     ),
     slots=dict(
         counter="stone.counter",
@@ -127,26 +129,16 @@ def vanity(s, p):
         frame="metal.black",
     ),
     nominal=(1.11, 0.574, 0, 0.287),
-    supports=dict(top=(0, 0.8365, 0.268)),
+    supports=lambda p: {"top": (0, 0.8365 + p["lift"], 0.268)},
     handed=dict(basin=lambda p: int(np.sign(p["basin_offset"]))),
     inventory=lambda p: {"basin": 1},
 )
 def basin_mirror(s, p):
     """Stone washstand with a bowl, tap and a wall mirror."""
     x, w, h = p["basin_offset"], p["mirror_width"], p["mirror_height"]
-    if p["style"] == "semi_recessed":
-        behind = round_basin(s, x)
-    else:
-        s.box("stone.counter", 0, 0.748, 0.268, 1.11, 0.177, 0.525, 0.009)
-    with s.feature("basin"):
-        if p["style"] == "semi_recessed":
-            with s.frame(x, 0.8365, behind):
-                tap(s, dict(height=0.2))
-        else:
-            bowl(s, "basin", x, 0.944, 0.371, 0.501, 0.384, "ceramic.white", 0.11)
-            with s.frame(x, 0.82, 0.109):
-                tap(s, dict(height=0.256))
-    y = 1.1085 + h / 2
+    with s.frame(0, p["lift"], 0):
+        washstand(s, p, x)
+    y = p["mirror_bottom"] + h / 2
     if p["style"] == "led_round":
         r = min(w, h) / 2
         with s.frame(0, y, 0.012, pitch=pi / 2):
@@ -163,6 +155,22 @@ def basin_mirror(s, p):
                 s.box("metal.black", 0, y + e * h / 2, 0.024, w, 0.02, 0.044, 0.004)
         # The slab's front face is at z = 0.034.
         looking_glass(s, 0, y, 0.047, w, h)
+
+
+def washstand(s, p, x):
+    """The shelf, its bowl, the tap and the waste pipe under them."""
+    if p["style"] == "semi_recessed":
+        behind = round_basin(s, x)
+    else:
+        s.box("stone.counter", 0, 0.748, 0.268, 1.11, 0.177, 0.525, 0.009)
+    with s.feature("basin"):
+        if p["style"] == "semi_recessed":
+            with s.frame(x, 0.8365, behind):
+                tap(s, dict(height=0.2))
+        else:
+            bowl(s, "basin", x, 0.944, 0.371, 0.501, 0.384, "ceramic.white", 0.11)
+            with s.frame(x, 0.82, 0.109):
+                tap(s, dict(height=0.256))
     s.rod("metal.chrome", [0, 0.452, 0.27], [0, 0.7, 0.27], 0.02)
 
 
