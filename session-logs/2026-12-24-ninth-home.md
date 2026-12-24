@@ -26,6 +26,18 @@ face north. The chairs, the armchair and the low table were other models. Outsid
 
 Drafts still cannot see L4 at a thing sunk 3 cm into a wall, which cost this build. The three drafts showed it, and it was taken for light.
 
+## Baked again
+
+With these changes 30 of the 31 gates that can be judged on this machine pass, L5 and W7 among them. **L4 still fails, in the data.** The niche had moved
+out of the wall by 7 mm too little. Moved again and baked, it is clean, and L4 names 17 cm2 behind a 2 mm gap between a column and a lowered ceiling
+in the main bedroom instead. That is left as it is. A second bake proves the fixes and is no one shot.
+
+All desktop pictures came, in 14 minutes, on the machine where home 8's never did. Both renderers look alike, except that the white table is nearly
+blown out on the desktop.
+
+L4 judged a long shadow by 32 places, so one doubtful place could count for 30 cm2. It now looks at 512 when one of the 32 is doubtful. What it asks
+of each place is the same: the niche still fails, and homes 4 and 8 are still clean.
+
 ## Still open
 
 - Dark timber stays a little paler than in the photos: the deepest tones are lifted. Two homes are too few to change the tone curve of all.

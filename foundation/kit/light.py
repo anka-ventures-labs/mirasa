@@ -405,28 +405,33 @@ def l4(kept, nodes, space, tier, pages, problems, report, owners=None):
         spots, p = spots[shown], p[shown]
         if not len(spots):
             continue
-        pick = np.unique(np.linspace(0, len(spots) - 1, 32).astype(int))
-        ref = space.gather(p[pick], where.n)
-        at = tuple(spots[pick].T)
-        real = (weak[at] | (a[..., :2][at] > SHADE * ref)).all(1)
-        # Behind a pan or above a cupboard the neighbours are the cause. There the reference,
-        # one bounce between faces a few centimetres apart, is too coarse to judge by.
-        slot = space.slot & ~real
-        why["slot"] += int(round(slot.mean() * len(spots)))
-        real |= slot
-        # The last visible millimetres before a corner blend with a texel behind it. A wedge
-        # is wider than that: three of the places 15 mm around it must be too dark as well.
-        for k in np.flatnonzero(~real):
-            near = spots[pick[k]] + np.array([[0, 1], [0, -1], [1, 0], [-1, 0]]) * max(1, round(0.015 * density))
-            near = near[((near >= 0) & (near < [h, w])).all(1)]
-            q = where(near[:, ::-1] + [x + 0.5, y + 0.5])
-            near, q = (v[space.seen(q, np.broadcast_to(where.n, q.shape))] for v in (near, q))
-            if len(near):
-                level, spot = space.gather(q, where.n), tuple(near.T)
-                real[k] = (~weak[spot] & (a[..., :2][spot] <= SHADE * level)).any(1).sum() < 3
-            else:
-                real[k] = True
+        # A few places tell whether to look at all, and many tell how large it is. Shares of
+        # a few would make a wedge of one noisy sample beside a long, real shadow.
+        for count in (32, 512):
+            pick = np.unique(np.linspace(0, len(spots) - 1, count).astype(int))
+            ref = space.gather(p[pick], where.n)
+            at = tuple(spots[pick].T)
+            real = (weak[at] | (a[..., :2][at] > SHADE * ref)).all(1)
+            # Behind a pan or above a cupboard the neighbours are the cause. There the reference,
+            # one bounce between faces a few centimetres apart, is too coarse to judge by.
+            slot = space.slot & ~real
+            real |= slot
+            # The last visible millimetres before a corner blend with a texel behind it. A wedge
+            # is wider than that: three of the places 15 mm around it must be too dark as well.
+            for k in np.flatnonzero(~real):
+                near = spots[pick[k]] + np.array([[0, 1], [0, -1], [1, 0], [-1, 0]]) * max(1, round(0.015 * density))
+                near = near[((near >= 0) & (near < [h, w])).all(1)]
+                q = where(near[:, ::-1] + [x + 0.5, y + 0.5])
+                near, q = (v[space.seen(q, np.broadcast_to(where.n, q.shape))] for v in (near, q))
+                if len(near):
+                    level, spot = space.gather(q, where.n), tuple(near.T)
+                    real[k] = (~weak[spot] & (a[..., :2][spot] <= SHADE * level)).any(1).sum() < 3
+                else:
+                    real[k] = True
+            if real.all() or len(pick) == len(spots):
+                break
         area = (1 - real.mean()) * len(spots) / density**2
+        why["slot"] += int(round(slot.mean() * len(spots)))
         why["shadow"] += int(round((real & ~slot).mean() * len(spots)))
         # A few texels at the foot of a real shadow are its soft end, not a wedge.
         if area > WEDGE:
