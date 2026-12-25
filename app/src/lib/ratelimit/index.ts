@@ -29,8 +29,6 @@ export const RATE_LIMIT_RULES = {
   slug_lookup: { bucket: "slug_lookup", limit: 120, windowSeconds: 60 },
 } as const satisfies Record<string, RateLimitRule>;
 
-export type RateLimitRuleName = keyof typeof RATE_LIMIT_RULES;
-
 export function resolveRateLimitHmacSecret(): string {
   const configured = process.env.RATE_LIMIT_HMAC_SECRET?.trim();
   if (configured && configured.length >= 16) {

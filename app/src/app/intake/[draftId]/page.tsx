@@ -31,11 +31,14 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 }
 
 export default async function IntakePage({ params, searchParams }: Props) {
-  const [{ draftId: rawId }, sp] = await Promise.all([params, searchParams]);
+  const [{ draftId: rawId }, sp, hdrs] = await Promise.all([params, searchParams, headers()]);
   if (!isValidUuid(rawId)) notFound();
   const draftId = rawId.toLowerCase();
   const locale = resolveLocale(sp.lang);
-  const user = await resolveAuthUserFromHeaders(await headers());
+  const [user, digest] = await Promise.all([
+    resolveAuthUserFromHeaders(hdrs),
+    rightsNoticeDigest(locale),
+  ]);
   if (!user?.emailVerified) redirect(intakeSignInHref(draftId, locale));
 
   return (
@@ -47,7 +50,7 @@ export default async function IntakePage({ params, searchParams }: Props) {
         draftId={draftId}
         locale={locale}
         copy={buildIntakeUiCopy(locale)}
-        rightsNotice={{ version: rightsNoticeVersion(locale), digest: await rightsNoticeDigest(locale) }}
+        rightsNotice={{ version: rightsNoticeVersion(locale), digest }}
         links={{
           signIn: intakeSignInHref(draftId, locale),
           account: locale === "en" ? "/account?lang=en" : "/account",

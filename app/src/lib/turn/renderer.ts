@@ -3,6 +3,7 @@ import {
   getLocaleCopy,
   interpolateCopy,
 } from "@/lib/mira/contracts";
+import { isRedundantCaveatBadge, joinCaveats } from "@/lib/listings/caveats";
 import { containsUnsafeHtml } from "@/lib/mira/normalize";
 import type {
   CalcEntry,
@@ -30,8 +31,11 @@ const VALID_TOKEN_KINDS = new Set<TokenKind>([
 
 const TOKEN_RE = /\{\{([a-z_]+):([A-Za-z0-9_.-]+)\}\}/g;
 const NUMBER_EXTRACT_RE = /\d+(?:[.,]\d+)*/g;
+const SINGLE_BRACE_TOKEN_RE = /\{(?:fact|calc|unknown|faq|view|photo|caveat|claim)\s*:[^}]*\}/i;
+const STRAY_BRACE_TEMPLATE_RE = /\{[a-z_]+:[A-Za-z0-9_.-]*\}/i;
+const PRODUCT_3D_RE = /\b3D\b/g;
 
-function pickI18n(
+export function pickI18nText(
   value: string | I18nText | undefined,
   locale: Locale,
 ): string | null {
@@ -45,9 +49,7 @@ function pickI18n(
  */
 export function parseMiraTokens(text: string): ParsedToken[] {
   const tokens: ParsedToken[] = [];
-  const re = new RegExp(TOKEN_RE.source, "g");
-  let match: RegExpExecArray | null;
-  while ((match = re.exec(text)) !== null) {
+  for (const match of text.matchAll(TOKEN_RE)) {
     const kind = match[1] as TokenKind;
     const key = match[2] ?? "";
     if (VALID_TOKEN_KINDS.has(kind) && key.length > 0) {
@@ -55,7 +57,7 @@ export function parseMiraTokens(text: string): ParsedToken[] {
         raw: match[0],
         kind,
         key,
-        index: match.index,
+        index: match.index ?? 0,
       });
     }
   }
@@ -71,23 +73,20 @@ export function findMalformedTokens(text: string): string[] {
   const issues: string[] = [];
 
   // Replace valid tokens with safe placeholder markers first
-  const remainder = text.replace(new RegExp(TOKEN_RE.source, "g"), (full, kind: string) => {
-    if (VALID_TOKEN_KINDS.has(kind as TokenKind)) {
-      return " ";
-    }
-    return full;
-  });
+  const remainder = text.replace(TOKEN_RE, (full, kind: string) =>
+    VALID_TOKEN_KINDS.has(kind as TokenKind) ? " " : full,
+  );
 
   if (remainder.includes("{{") || remainder.includes("}}")) {
     issues.push("malformed_double_brace_token");
   }
 
-  if (/\{(?:fact|calc|unknown|faq|view|photo|caveat|claim)\s*:[^}]*\}/i.test(remainder)) {
+  if (SINGLE_BRACE_TOKEN_RE.test(remainder)) {
     issues.push("malformed_single_brace_token");
   }
 
   // Catch any stray template-like `{key}` or `{{...`
-  if (/\{[a-z_]+:[A-Za-z0-9_.-]*\}/i.test(remainder)) {
+  if (STRAY_BRACE_TEMPLATE_RE.test(remainder)) {
     issues.push("malformed_brace_template");
   }
 
@@ -106,7 +105,7 @@ export function formatDossierFactDisplay(
     return null;
   }
 
-  const explicit = pickI18n(entry.display, locale);
+  const explicit = pickI18nText(entry.display, locale);
   if (explicit) return explicit;
 
   if (entry.state === "excluded") {
@@ -155,7 +154,7 @@ export function resolveFactCaveats(
     caveats.push(trimmed);
   };
 
-  pushUnique(pickI18n(entry.note, locale));
+  pushUnique(pickI18nText(entry.note, locale));
 
   let currentRef = entry.note_ref;
   let depth = 0;
@@ -165,10 +164,13 @@ export function resolveFactCaveats(
     const referenced = dossier.fields[currentRef];
     if (!referenced) break;
     if (referenced.state === "confirmed" || referenced.state === "excluded") {
-      if (!alreadyMentionedFactKeys?.has(currentRef)) {
-        pushUnique(formatDossierFactDisplay(currentRef, referenced, locale));
-        pushUnique(pickI18n(referenced.note, locale));
+      // Stop traversing when the referenced fact is already rendered explicitly in the same reply,
+      // because that token will emit its own display and downstream note_ref chain.
+      if (alreadyMentionedFactKeys?.has(currentRef)) {
+        break;
       }
+      pushUnique(formatDossierFactDisplay(currentRef, referenced, locale));
+      pushUnique(pickI18nText(referenced.note, locale));
       currentRef = referenced.note_ref;
     } else {
       break;
@@ -185,7 +187,7 @@ function formatCalcDisplay(
   alreadyMentionedFactKeys?: ReadonlySet<string>,
 ): string {
   const base =
-    pickI18n(calc.display, locale) ??
+    pickI18nText(calc.display, locale) ??
     `${calc.value.toLocaleString(locale === "vi" ? "vi-VN" : "en-US")} ${calc.currency}`;
   const caveats = resolveFactCaveats(
     dossier,
@@ -195,7 +197,7 @@ function formatCalcDisplay(
     alreadyMentionedFactKeys,
   );
   if (caveats.length === 0) return base;
-  return `${base} (${caveats.join(" ")})`;
+  return `${base} (${joinCaveats(caveats)})`;
 }
 
 export interface RenderOptions {
@@ -229,30 +231,31 @@ export function renderMiraTokens(
   }
 
   let canonicalText = draft.trim();
-  const initialTokens = parseMiraTokens(canonicalText);
+  const tokens = parseMiraTokens(canonicalText);
+  let hasAreaToken = false;
+  let hasDimCaveat = false;
+  const explicitlyMentionedFactKeys = new Set<string>();
+  for (const t of tokens) {
+    if (t.kind === "fact") {
+      explicitlyMentionedFactKeys.add(t.key);
+      if (t.key === "living_area") hasAreaToken = true;
+    } else if (t.kind === "caveat" && t.key === "dimensions") {
+      hasDimCaveat = true;
+    }
+  }
 
   // G7 Auto-fix: whenever living_area is rendered, guarantee the dimension caveat is included
-  const hasAreaToken = initialTokens.some(
-    (t) => t.kind === "fact" && t.key === "living_area",
-  );
-  const hasDimCaveat = initialTokens.some(
-    (t) => t.kind === "caveat" && t.key === "dimensions",
-  );
   if (hasAreaToken && !hasDimCaveat && dossier.caveats?.dimensions) {
     canonicalText = `${canonicalText} {{caveat:dimensions}}`;
   }
 
-  const allTokens = parseMiraTokens(canonicalText);
-  const explicitlyMentionedFactKeys = new Set(
-    allTokens.filter((t) => t.kind === "fact").map((t) => t.key),
-  );
   const copy = getLocaleCopy(locale);
   const errors: string[] = [];
   const traces: RenderedTokenTrace[] = [];
 
   // Single-pass deterministic substitution (never re-scans substituted values)
   const rendered = canonicalText.replace(
-    new RegExp(TOKEN_RE.source, "g"),
+    TOKEN_RE,
     (full, rawKind: string, key: string) => {
       const kind = rawKind as TokenKind;
       let replacement: string | null = null;
@@ -276,8 +279,13 @@ export function renderMiraTokens(
             locale,
             explicitlyMentionedFactKeys,
           );
-          replacement =
-            caveats.length > 0 ? `${display} (${caveats.join(" ")})` : display;
+          if (caveats.length === 0) {
+            replacement = display;
+          } else if (isRedundantCaveatBadge(display, caveats[0]!)) {
+            replacement = joinCaveats(caveats);
+          } else {
+            replacement = `${display} (${joinCaveats(caveats)})`;
+          }
           break;
         }
 
@@ -372,7 +380,7 @@ export function renderMiraTokens(
             errors.push(`unresolved_caveat_token:${key}`);
             return full;
           }
-          replacement = pickI18n(dossier.caveats.dimensions, locale);
+          replacement = pickI18nText(dossier.caveats.dimensions, locale);
           if (!replacement) {
             errors.push(`empty_caveat_token:${key}`);
             return full;
@@ -442,7 +450,7 @@ export function verifyAllRenderedNumbersTraced(result: RenderResult): {
   }
 
   // Strip the locked product phrase "3D" before auditing numeric figures
-  const cleanedText = result.text.replace(/\b3D\b/g, "");
+  const cleanedText = result.text.replace(PRODUCT_3D_RE, "");
   const allNumbersInText = cleanedText.match(NUMBER_EXTRACT_RE) ?? [];
   if (allNumbersInText.length === 0) {
     return { ok: true, untracedNumbers: [] };
@@ -450,7 +458,7 @@ export function verifyAllRenderedNumbersTraced(result: RenderResult): {
 
   const allowedPool = new Map<string, number>();
   for (const trace of result.traces) {
-    const cleanedToken = trace.rendered.replace(/\b3D\b/g, "");
+    const cleanedToken = trace.rendered.replace(PRODUCT_3D_RE, "");
     for (const num of cleanedToken.match(NUMBER_EXTRACT_RE) ?? []) {
       allowedPool.set(num, (allowedPool.get(num) ?? 0) + 1);
     }

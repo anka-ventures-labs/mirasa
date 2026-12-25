@@ -80,8 +80,6 @@ export const factEntry = z.discriminatedUnion("state", [
   withheldFact,
 ]);
 export type FactEntry = z.infer<typeof factEntry>;
-export type ConfirmedFact = z.infer<typeof confirmedFact>;
-export type ExcludedFact = z.infer<typeof excludedFact>;
 export type FactState = FactEntry["state"];
 
 export const mediaEntry = z
@@ -122,7 +120,6 @@ export const tourSummary = z
       .min(1),
   })
   .strict();
-export type TourSummary = z.infer<typeof tourSummary>;
 
 export const calcEntry = z
   .object({

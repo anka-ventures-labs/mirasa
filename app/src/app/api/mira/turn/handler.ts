@@ -66,29 +66,131 @@ export interface MiraTurnRouteOptions extends ExecuteMiraTurnDeps {
   readonly requireOriginHeader?: boolean;
 }
 
-const NO_STORE_HEADERS = {
-  "Cache-Control": "no-store",
-} as const;
+const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const;
+
+export function turnNoStoreJson(body: unknown, status = 200): NextResponse {
+  return NextResponse.json(body, { status, headers: NO_STORE_HEADERS });
+}
+
+/**
+ * Shared origin, auth, bounded 16 KiB JSON + Zod validation, and per-account
+ * rate-limit gate used by both `/api/mira/turn` and `/api/intake/mira/turn`.
+ */
+export async function prepareAuthenticatedTurnRequest<
+  TSession extends { readonly accountId: string },
+  TSchema extends z.ZodType<{ locale?: Locale }>,
+>(
+  request: Request,
+  config: {
+    readonly schema: TSchema;
+    readonly resolveSession: (req: Request) => Promise<TSession | null>;
+    readonly unauthenticatedMessage: string;
+    readonly allowedOrigins?: readonly string[];
+    readonly requireOriginHeader?: boolean;
+    readonly rateLimitExecutor?: RateLimitExecutor;
+    readonly rateLimitSecret?: string;
+  },
+): Promise<
+  | { ok: true; session: TSession; data: z.infer<TSchema>; locale: Locale }
+  | { ok: false; response: NextResponse }
+> {
+  // 1. CSRF / Origin verification (§2.6, §6.2 T25)
+  const allowedOrigins = config.allowedOrigins ?? resolveTrustedOrigins();
+  if (
+    !verifyMutationOrigin(request, allowedOrigins, {
+      requireOriginHeader: config.requireOriginHeader ?? false,
+    })
+  ) {
+    return { ok: false, response: turnNoStoreJson({ ok: false, error: "invalid_origin" }, 403) };
+  }
+
+  // 2. Strict authentication gate — ZERO unauthenticated model calls (§4.8, T9)
+  let session: TSession | null = null;
+  try {
+    session = await config.resolveSession(request);
+  } catch {
+    session = null;
+  }
+  if (!session || !session.accountId) {
+    return {
+      ok: false,
+      response: turnNoStoreJson(
+        { ok: false, error: "unauthenticated", message: config.unauthenticatedMessage },
+        401,
+      ),
+    };
+  }
+
+  // 3. Bounded body parsing & strict Zod validation
+  let rawText: string;
+  try {
+    rawText = await request.text();
+  } catch {
+    return { ok: false, response: turnNoStoreJson({ ok: false, error: "invalid_body" }, 400) };
+  }
+  if (Buffer.byteLength(rawText, "utf8") > MAX_REQUEST_BODY_BYTES) {
+    return { ok: false, response: turnNoStoreJson({ ok: false, error: "payload_too_large" }, 413) };
+  }
+
+  let rawJson: unknown;
+  try {
+    rawJson = JSON.parse(rawText);
+  } catch {
+    return { ok: false, response: turnNoStoreJson({ ok: false, error: "invalid_json" }, 400) };
+  }
+
+  const parsed = config.schema.safeParse(rawJson);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      response: turnNoStoreJson(
+        {
+          ok: false,
+          error: "validation_error",
+          issues: parsed.error.issues.map((i) => ({
+            path: i.path.join("."),
+            message: i.message,
+          })),
+        },
+        400,
+      ),
+    };
+  }
+
+  const locale: Locale = parsed.data.locale ?? "vi";
+
+  // 4. Per-account rate limit (6 turns/min, §6.3)
+  const rl = await checkRateLimit({
+    rule: RATE_LIMIT_RULES.mira_turn,
+    identifier: session.accountId,
+    executor: config.rateLimitExecutor,
+    secret: config.rateLimitSecret,
+  });
+  if (!rl.allowed) {
+    const copy = getLocaleCopy(locale);
+    return {
+      ok: false,
+      response: turnNoStoreJson(
+        { ok: false, error: "rate_limited", message: copy.common.rate_limited },
+        429,
+      ),
+    };
+  }
+
+  return { ok: true, session, data: parsed.data, locale };
+}
 
 async function resolveDefaultSession(
   request: Request,
   store = createPgTurnStore(),
 ): Promise<AuthenticatedTurnSession | null> {
   const session = await resolveAuthSessionFromHeaders(request.headers);
-  if (!session) {
-    return null;
-  }
-  const authUserId = session.userId;
-  if (!store.findAccountByAuthUserId) {
-    return null;
-  }
-  const account = await store.findAccountByAuthUserId(authUserId);
-  if (!account || account.status !== "verified") {
-    return null;
-  }
+  if (!session || !store.findAccountByAuthUserId) return null;
+  const account = await store.findAccountByAuthUserId(session.userId);
+  if (!account || account.status !== "verified") return null;
   return {
     accountId: account.id,
-    authUserId,
+    authUserId: session.userId,
     sessionToken: session.sessionToken,
   };
 }
@@ -104,160 +206,62 @@ export async function handleMiraTurnPost(
   request: Request,
   options: MiraTurnRouteOptions = {},
 ): Promise<NextResponse> {
-  // 1. CSRF / Origin verification (§2.6, §6.2 T25)
-  const allowedOrigins = options.allowedOrigins ?? resolveTrustedOrigins();
-  if (
-    !verifyMutationOrigin(request, allowedOrigins, {
-      requireOriginHeader: options.requireOriginHeader ?? false,
-    })
-  ) {
-    return NextResponse.json(
-      { ok: false, error: "invalid_origin" },
-      { status: 403, headers: NO_STORE_HEADERS },
-    );
-  }
-
-  // 2. Strict authentication gate — ZERO unauthenticated model calls (§4.8, T9)
-  const sessionResolver =
-    options.resolveSession ??
-    ((req: Request) => resolveDefaultSession(req, options.store));
-  let session: AuthenticatedTurnSession | null = null;
-  try {
-    session = await sessionResolver(request);
-  } catch {
-    session = null;
-  }
-
-  if (!session || !session.accountId) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: "unauthenticated",
-        message: "Sign in is required to chat with Mira.",
-      },
-      { status: 401, headers: NO_STORE_HEADERS },
-    );
-  }
-
-  // 3. Bounded body parsing & strict Zod validation
-  let rawText: string;
-  try {
-    rawText = await request.text();
-  } catch {
-    return NextResponse.json(
-      { ok: false, error: "invalid_body" },
-      { status: 400, headers: NO_STORE_HEADERS },
-    );
-  }
-
-  if (Buffer.byteLength(rawText, "utf8") > MAX_REQUEST_BODY_BYTES) {
-    return NextResponse.json(
-      { ok: false, error: "payload_too_large" },
-      { status: 413, headers: NO_STORE_HEADERS },
-    );
-  }
-
-  let rawJson: unknown;
-  try {
-    rawJson = JSON.parse(rawText);
-  } catch {
-    return NextResponse.json(
-      { ok: false, error: "invalid_json" },
-      { status: 400, headers: NO_STORE_HEADERS },
-    );
-  }
-
-  const parsed = miraTurnRequestSchema.safeParse(rawJson);
-  if (!parsed.success) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: "validation_error",
-        issues: parsed.error.issues.map((i) => ({
-          path: i.path.join("."),
-          message: i.message,
-        })),
-      },
-      { status: 400, headers: NO_STORE_HEADERS },
-    );
-  }
-
-  const locale: Locale = parsed.data.locale ?? "vi";
-
-  // 4. Per-account rate limit (6 turns/min, §6.3)
-  const rl = await checkRateLimit({
-    rule: RATE_LIMIT_RULES.mira_turn,
-    identifier: session.accountId,
-    executor: options.rateLimitExecutor,
-    secret: options.rateLimitSecret,
+  const prep = await prepareAuthenticatedTurnRequest(request, {
+    schema: miraTurnRequestSchema,
+    resolveSession:
+      options.resolveSession ??
+      ((req: Request) => resolveDefaultSession(req, options.store)),
+    unauthenticatedMessage: "Sign in is required to chat with Mira.",
+    allowedOrigins: options.allowedOrigins,
+    requireOriginHeader: options.requireOriginHeader,
+    rateLimitExecutor: options.rateLimitExecutor,
+    rateLimitSecret: options.rateLimitSecret,
   });
+  if (!prep.ok) return prep.response;
 
-  if (!rl.allowed) {
-    const copy = getLocaleCopy(locale);
-    return NextResponse.json(
-      {
-        ok: false,
-        error: "rate_limited",
-        message: copy.common.rate_limited,
-      },
-      { status: 429, headers: NO_STORE_HEADERS },
-    );
-  }
-
-  // 5. Execute completion-only verified turn
+  const { session, data, locale } = prep;
   const result = await executeVerifiedTurn(
     {
       accountId: session.accountId,
       sessionToken: session.sessionToken,
-      conversationId: parsed.data.conversation_id,
-      listingId: parsed.data.listing_id,
-      slug: parsed.data.slug,
-      clientTurnId: parsed.data.client_turn_id,
-      retryOf: parsed.data.retry_of,
-      text: parsed.data.text,
+      conversationId: data.conversation_id,
+      listingId: data.listing_id,
+      slug: data.slug,
+      clientTurnId: data.client_turn_id,
+      retryOf: data.retry_of,
+      text: data.text,
       locale,
-      channel: parsed.data.channel ?? "web",
+      channel: data.channel ?? "web",
       signal: request.signal,
     },
     { ...options, questionStore: options.questionStore ?? createPgQuestionStore() },
   );
 
   if (result.kind === "refused") {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: result.code,
-        message: result.message,
-        charged: false,
-      },
-      {
-        status: result.status === 499 ? 409 : result.status,
-        headers: NO_STORE_HEADERS,
-      },
+    return turnNoStoreJson(
+      { ok: false, error: result.code, message: result.message, charged: false },
+      result.status === 499 ? 409 : result.status,
     );
   }
 
-  return NextResponse.json(
-    {
-      ok: true,
-      completion_only: true,
-      turn_id: result.turnId,
-      conversation_id: result.conversationId,
-      status: result.status,
-      gate_outcome: result.gateOutcome,
-      tier: result.tier,
-      locale: result.locale,
-      dossier_version: result.dossierVersion,
-      text: result.text,
-      parts: result.parts,
-      effects: result.effects,
-      charged: result.charged,
-      replayed: result.replayed,
-      ...(result.resting ? { resting: true } : {}),
-      ...(result.messagesRemaining !== undefined
-        ? { messages_remaining: result.messagesRemaining }
-        : {}),
-    },
-    { status: 200, headers: NO_STORE_HEADERS },
-  );
+  return turnNoStoreJson({
+    ok: true,
+    completion_only: true,
+    turn_id: result.turnId,
+    conversation_id: result.conversationId,
+    status: result.status,
+    gate_outcome: result.gateOutcome,
+    tier: result.tier,
+    locale: result.locale,
+    dossier_version: result.dossierVersion,
+    text: result.text,
+    parts: result.parts,
+    effects: result.effects,
+    charged: result.charged,
+    replayed: result.replayed,
+    ...(result.resting ? { resting: true } : {}),
+    ...(result.messagesRemaining !== undefined
+      ? { messages_remaining: result.messagesRemaining }
+      : {}),
+  });
 }

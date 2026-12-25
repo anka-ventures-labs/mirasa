@@ -11,12 +11,6 @@ import {
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import copyJson from "../../../../../contracts/copy.json";
-import {
-  computeActualMicroUsdFromTokens,
-  estimateWorstCaseMicroUsd,
-  resolveConservativeUnknownCostMicroUsd,
-  usdToMicroUsdCeil,
-} from "@/lib/budgets";
 import { getPool } from "@/lib/db/pool";
 import {
   ACTIVE_TOUR_JOB_STATUSES,
@@ -37,44 +31,51 @@ import {
   type IntakeDraftPayload,
   type IntakeStore,
 } from "@/lib/intake";
-import {
-  chatTurnScope,
-  getAccountBalances,
-  releaseEntitlement,
-  reserveEntitlement,
-  settleEntitlement,
-} from "@/lib/ledger";
+import { getAccountBalances } from "@/lib/ledger";
 import { containsUnsafeHtml, foldVietnamese } from "@/lib/mira/normalize";
 import type { Locale } from "@/lib/mira/types";
 import {
+  admitTurnTx,
+  BudgetExhaustedMidTurnError,
+  buildMessageParts,
+  checkConsentWithClient,
+  commitTurnTx,
   computeTurnIdempotencyKey,
   firstConversationId,
   computeTurnInputHmac,
-  CORE_CONSENT_PURPOSE,
+  ConsentWithdrawnError,
   createDefaultSafeTransport,
   createPgBudgetPort,
+  createTurnBudgetTracker,
   DEFAULT_TURN_BUDGETS,
   detectPiiOrUnitLeak,
+  failOrFallbackTurnTx,
+  findAccountByAuthUserIdRow,
   getBudgetRestingNotice,
   getCheckedFallback,
+  getOrCreateScopedConversation,
   getQuotaExhaustedNotice,
+  getRecentVerifiedHistoryRows,
+  mapTurnRow,
   MAX_DRAFT_LENGTH,
   MAX_HISTORY_TURNS,
   MAX_TOOL_ROUNDS,
   MIRA_APP_ID,
-  MIRA_CHAT_CONSENT_PURPOSE,
   redactForModelAndStorage,
   resolveLocalizerModel,
   resolveRepairModel,
   resolveWriterModel,
+  singleChunkStream,
   stripUnitNumbers,
+  TurnAbortedError,
+  withStageTimeout,
   type BudgetPort,
   type ConsentCheckResult,
   type ConversationRecord,
   type HistoryTurnPair,
   type Lc2ModelTransport,
-  type Lc2TransportResponse,
   type TurnChannel,
+  type TurnDbRow,
   type TurnDeadlineBudgets,
   type TurnGateOutcome,
   type TurnStatus,
@@ -838,6 +839,13 @@ function inspectForbiddenRawPatchKeys(rawArgs: unknown): string | null {
   return null;
 }
 
+function intakeToolError(
+  reason: string,
+  extra?: Record<string, unknown>,
+): IntakeToolResult {
+  return { ok: false, toModel: { ok: false, reason, ...extra }, effects: [] };
+}
+
 export async function executeIntakeTool(
   toolName: string,
   rawArgs: unknown,
@@ -846,20 +854,8 @@ export async function executeIntakeTool(
   switch (toolName as IntakeToolName) {
     case "get_intake_checklist": {
       const parsed = getIntakeChecklistInputSchema.safeParse(rawArgs);
-      if (!parsed.success) {
-        return {
-          ok: false,
-          toModel: { ok: false, reason: "invalid_arguments" },
-          effects: [],
-        };
-      }
-      if (parsed.data.draft_id !== ctx.draftId) {
-        return {
-          ok: false,
-          toModel: { ok: false, reason: "draft_id_mismatch" },
-          effects: [],
-        };
-      }
+      if (!parsed.success) return intakeToolError("invalid_arguments");
+      if (parsed.data.draft_id !== ctx.draftId) return intakeToolError("draft_id_mismatch");
 
       try {
         const detail = await getDraftDetail(
@@ -868,19 +864,11 @@ export async function executeIntakeTool(
         );
         return {
           ok: true,
-          toModel: {
-            ok: true,
-            checklist: buildRedactedChecklistSummary(detail),
-          },
+          toModel: { ok: true, checklist: buildRedactedChecklistSummary(detail) },
           effects: [],
         };
       } catch (err) {
-        const code = err instanceof IntakeServiceError ? err.code : "draft_read_failed";
-        return {
-          ok: false,
-          toModel: { ok: false, reason: code },
-          effects: [],
-        };
+        return intakeToolError(err instanceof IntakeServiceError ? err.code : "draft_read_failed");
       }
     }
 
@@ -889,35 +877,17 @@ export async function executeIntakeTool(
       // return an unmistakable machine reason before general Zod parsing.
       const forbiddenReason = inspectForbiddenRawPatchKeys(rawArgs);
       if (forbiddenReason) {
-        return {
-          ok: false,
-          toModel: {
-            ok: false,
-            reason: forbiddenReason,
-            required_card:
-              forbiddenReason === "attestation_forbidden_in_model_tool"
-                ? "rights_attestation"
-                : "location_unit",
-          },
-          effects: [],
-        };
+        return intakeToolError(forbiddenReason, {
+          required_card:
+            forbiddenReason === "attestation_forbidden_in_model_tool"
+              ? "rights_attestation"
+              : "location_unit",
+        });
       }
 
       const parsed = patchIntakeFieldsInputSchema.safeParse(rawArgs);
-      if (!parsed.success) {
-        return {
-          ok: false,
-          toModel: { ok: false, reason: "invalid_arguments" },
-          effects: [],
-        };
-      }
-      if (parsed.data.draft_id !== ctx.draftId) {
-        return {
-          ok: false,
-          toModel: { ok: false, reason: "draft_id_mismatch" },
-          effects: [],
-        };
-      }
+      if (!parsed.success) return intakeToolError("invalid_arguments");
+      if (parsed.data.draft_id !== ctx.draftId) return intakeToolError("draft_id_mismatch");
 
       // Load current draft to collect any already-saved exact unit string for leak scanning
       let existingDetail: DraftDetailView;
@@ -927,12 +897,7 @@ export async function executeIntakeTool(
           { store: ctx.intakeStore },
         );
       } catch (err) {
-        const code = err instanceof IntakeServiceError ? err.code : "draft_read_failed";
-        return {
-          ok: false,
-          toModel: { ok: false, reason: code },
-          effects: [],
-        };
+        return intakeToolError(err instanceof IntakeServiceError ? err.code : "draft_read_failed");
       }
 
       const sensitiveUnits = collectSensitiveUnitsFromDraft(
@@ -944,17 +909,10 @@ export async function executeIntakeTool(
       const stringsToScan: string[] = [];
       collectStringsRecursive(parsed.data.patch, stringsToScan);
       for (const s of stringsToScan) {
-        const leaks = detectIntakeSensitiveLeak(s, sensitiveUnits);
-        if (leaks.length > 0) {
-          return {
-            ok: false,
-            toModel: {
-              ok: false,
-              reason: "sensitive_unit_or_pii_rejected",
-              required_card: "location_unit",
-            },
-            effects: [],
-          };
+        if (detectIntakeSensitiveLeak(s, sensitiveUnits).length > 0) {
+          return intakeToolError("sensitive_unit_or_pii_rejected", {
+            required_card: "location_unit",
+          });
         }
       }
 
@@ -977,24 +935,13 @@ export async function executeIntakeTool(
           effects: [],
         };
       } catch (err) {
-        const code = err instanceof IntakeServiceError ? err.code : "draft_patch_failed";
-        return {
-          ok: false,
-          toModel: { ok: false, reason: code },
-          effects: [],
-        };
+        return intakeToolError(err instanceof IntakeServiceError ? err.code : "draft_patch_failed");
       }
     }
 
     case "request_form_card": {
       const parsed = requestFormCardInputSchema.safeParse(rawArgs);
-      if (!parsed.success) {
-        return {
-          ok: false,
-          toModel: { ok: false, reason: "invalid_arguments" },
-          effects: [],
-        };
-      }
+      if (!parsed.success) return intakeToolError("invalid_arguments");
 
       let step: IntakeChecklistStep = "collect_location";
       let missing: readonly string[] = [];
@@ -1041,27 +988,15 @@ export async function executeIntakeTool(
 
     case "check_submit_readiness": {
       const parsed = checkSubmitReadinessInputSchema.safeParse(rawArgs);
-      if (!parsed.success) {
-        return {
-          ok: false,
-          toModel: { ok: false, reason: "invalid_arguments" },
-          effects: [],
-        };
-      }
-      if (parsed.data.draft_id !== ctx.draftId) {
-        return {
-          ok: false,
-          toModel: { ok: false, reason: "draft_id_mismatch" },
-          effects: [],
-        };
-      }
+      if (!parsed.success) return intakeToolError("invalid_arguments");
+      if (parsed.data.draft_id !== ctx.draftId) return intakeToolError("draft_id_mismatch");
 
       try {
-        const detail = await getDraftDetail(
-          { accountId: ctx.accountId, draftId: ctx.draftId },
-          { store: ctx.intakeStore },
-        );
-        const [jobs, tourCreditsAvailable] = await Promise.all([
+        const [detail, jobs, tourCreditsAvailable] = await Promise.all([
+          getDraftDetail(
+            { accountId: ctx.accountId, draftId: ctx.draftId },
+            { store: ctx.intakeStore },
+          ),
           ctx.intakeStore.listJobsByAccount(ctx.accountId),
           ctx.getTourCreditBalance(ctx.accountId),
         ]);
@@ -1119,21 +1054,14 @@ export async function executeIntakeTool(
           effects: [],
         };
       } catch (err) {
-        const code = err instanceof IntakeServiceError ? err.code : "readiness_check_failed";
-        return {
-          ok: false,
-          toModel: { ok: false, reason: code },
-          effects: [],
-        };
+        return intakeToolError(
+          err instanceof IntakeServiceError ? err.code : "readiness_check_failed",
+        );
       }
     }
 
     default:
-      return {
-        ok: false,
-        toModel: { ok: false, reason: "unknown_tool" },
-        effects: [],
-      };
+      return intakeToolError("unknown_tool");
   }
 }
 
@@ -1143,6 +1071,10 @@ export async function executeIntakeTool(
 
 const VIETNAMESE_DIACRITIC_RE =
   /[ăâđêôơưáàảãạắằẳẵặấầẩẫậéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]/iu;
+const VIETNAMESE_DIACRITIC_GLOBAL_RE =
+  /[ăâđêôơưáàảãạắằẳẵặấầẩẫậéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]/giu;
+const VI_ASCII_INTAKE_HINT_RE =
+  /\b(?:can ho|toa nha|vi tri|hinh anh|mat bang|xac nhan|gui yeu cau|thong tin)\b/;
 
 const INTAKE_TOOL_LEAK_RE =
   /\b(?:get_intake_checklist|patch_intake_fields|request_form_card|check_submit_readiness|saveDraftPatch|tour_job_submit|mirasa\.intake-projection)\b|<\/?tool_call>|```(?:json|tool)|\{\s*"(?:toModel|effects|card_kind|draft_id)"\s*:/i;
@@ -1222,18 +1154,12 @@ export function verifyIntakeDraft(
   if (ctx.stage === "stage_a" && ctx.locale === "vi") {
     const letters = trimmed.replace(/[^A-Za-z]/g, "");
     const hasViDiacritics = VIETNAMESE_DIACRITIC_RE.test(trimmed);
-    const folded = foldVietnamese(trimmed);
-    const looksViAscii =
-      /\b(?:can ho|toa nha|vi tri|hinh anh|mat bang|xac nhan|gui yeu cau|thong tin)\b/.test(
-        folded,
-      );
+    const looksViAscii = VI_ASCII_INTAKE_HINT_RE.test(foldVietnamese(trimmed));
     if (letters.length >= 25 && !hasViDiacritics && !looksViAscii) {
       reasons.push("stage_a_not_vietnamese");
     }
   } else if (ctx.stage === "stage_b" && ctx.locale === "en") {
-    const viMatches = trimmed.match(
-      new RegExp(VIETNAMESE_DIACRITIC_RE.source, "giu"),
-    );
+    const viMatches = trimmed.match(VIETNAMESE_DIACRITIC_GLOBAL_RE);
     if (viMatches && viMatches.length >= 2) {
       reasons.push("vietnamese_leak_in_english");
     }
@@ -1391,111 +1317,14 @@ export interface IntakeTurnStore {
   ): Promise<{ id: string; status: "pending" | "verified" | "suspended" } | null>;
 }
 
-interface IntakeTurnDbRow {
-  expired?: boolean;
-  id: string;
-  conversation_id: string;
-  account_id: string;
-  conv_draft_id?: string | null;
-  idempotency_key: string;
-  input_hmac: Buffer;
-  tier: TurnTier;
-  status: TurnStatus;
-  gate_outcome: TurnGateOutcome | null;
-  locale: Locale;
-  charged: boolean;
-  user_text_redacted: string | null;
-  canonical_text: string | null;
-  assistant_text: string | null;
-  parts_json: ChatMessagePart[] | null;
-  effects_json: IntakeHostEffect[] | null;
-  entitlement_hold_id: string | null;
-  usage_event_id: string | null;
-  cost_microusd: string | number | null;
-  failure_reason: string | null;
-  created_at: Date | string;
-  committed_at: Date | string | null;
-}
-
-function toIso(val: Date | string | null): string | null {
-  if (!val) return null;
-  return val instanceof Date ? val.toISOString() : String(val);
-}
-
 function mapIntakeTurnRow(
-  row: IntakeTurnDbRow,
+  row: TurnDbRow<IntakeHostEffect>,
   fallbackDraftId: string | null = null,
 ): IntakeTurnRecord {
-  return {
-    id: row.id,
-    conversationId: row.conversation_id,
-    accountId: row.account_id,
-    draftId: row.conv_draft_id ?? fallbackDraftId,
-    idempotencyKey: row.idempotency_key,
-    expired: row.expired,
-    inputHmacHex: Buffer.isBuffer(row.input_hmac)
-      ? row.input_hmac.toString("hex")
-      : String(row.input_hmac),
-    tier: row.tier,
-    status: row.status,
-    gateOutcome: row.gate_outcome,
-    locale: row.locale,
-    charged: Boolean(row.charged),
-    userTextRedacted: row.user_text_redacted,
-    canonicalText: row.canonical_text,
-    assistantText: row.assistant_text,
-    partsJson: row.parts_json,
-    effectsJson: row.effects_json,
-    entitlementHoldId: row.entitlement_hold_id,
-    usageEventId: row.usage_event_id,
-    costMicroUsd:
-      row.cost_microusd === null || row.cost_microusd === undefined
-        ? null
-        : Number(row.cost_microusd),
-    failureReason: row.failure_reason,
-    createdAt: toIso(row.created_at) ?? new Date().toISOString(),
-    committedAt: toIso(row.committed_at),
-  };
-}
-
-async function checkConsentWithClient(
-  client: Pool | PoolClient,
-  accountId: string,
-): Promise<ConsentCheckResult> {
-  const res = await client.query<{
-    purpose: string;
-    action: "grant" | "withdraw";
-    seq: string | number;
-  }>(
-    `SELECT DISTINCT ON (purpose) purpose, action, seq
-       FROM public.consent_receipts
-      WHERE app_id = $1
-        AND account_id = $2::uuid
-        AND purpose IN ($3, $4)
-      ORDER BY purpose, seq DESC`,
-    [MIRA_APP_ID, accountId, CORE_CONSENT_PURPOSE, MIRA_CHAT_CONSENT_PURPOSE],
-  );
-
-  if (res.rows.length === 0) {
-    return { active: false, latestSeq: 0, reason: "missing_consent" };
-  }
-
-  let maxSeq = 0;
-  let hasGrant = false;
-  for (const row of res.rows) {
-    const seqNum = Number(row.seq);
-    if (seqNum > maxSeq) maxSeq = seqNum;
-    if (row.action === "withdraw") {
-      return { active: false, latestSeq: maxSeq, reason: "withdrawn" };
-    }
-    if (row.action === "grant") {
-      hasGrant = true;
-    }
-  }
-
-  return hasGrant
-    ? { active: true, latestSeq: maxSeq }
-    : { active: false, latestSeq: maxSeq, reason: "missing_consent" };
+  const { listingId: _l, dossierVersion: _d, ...base } = mapTurnRow<IntakeHostEffect>(row);
+  void _l;
+  void _d;
+  return { ...base, draftId: row.conv_draft_id ?? fallbackDraftId };
 }
 
 /**
@@ -1514,398 +1343,103 @@ export function createPgIntakeTurnStore(explicitPool?: Pool): IntakeTurnStore {
     return p;
   };
 
-  return {
-    async getOrCreateIntakeConversation(input) {
-      const pool = resolvePool();
-      if (input.conversationId) {
-        const res = await pool.query<{
-          id: string;
-          account_id: string;
-          listing_id: string | null;
-          draft_id: string | null;
-          surface: "listing_public" | "intake";
-          skill: "mira.listing" | "mira.intake";
-          locale: Locale;
-          created_at: Date | string;
-          updated_at: Date | string;
-          last_turn_at: Date | string | null;
-        }>(
-          `SELECT id, account_id, listing_id, draft_id, surface, skill, locale,
-                  created_at, updated_at, last_turn_at
-             FROM public.conversations
-            WHERE id = $1::uuid
-            LIMIT 1`,
-          [input.conversationId],
-        );
-        const row = res.rows[0];
-        if (!row) {
-          return { ok: false, reason: "not_found" };
-        }
-        // Strict ownership + single-draft + intake-surface scope check (I5, §3.6)
-        if (
-          row.account_id !== input.accountId ||
-          row.draft_id !== input.draftId ||
-          row.surface !== "intake" ||
-          row.skill !== INTAKE_SKILL_ID
-        ) {
-          return { ok: false, reason: "forbidden" };
-        }
-        return {
-          ok: true,
-          conversation: {
-            id: row.id,
-            accountId: row.account_id,
-            listingId: row.listing_id,
-            draftId: row.draft_id,
-            surface: row.surface,
-            skill: row.skill,
-            locale: row.locale,
-            createdAt: toIso(row.created_at) ?? new Date().toISOString(),
-            updatedAt: toIso(row.updated_at) ?? new Date().toISOString(),
-            lastTurnAt: toIso(row.last_turn_at),
-          },
-        };
-      }
+  const findTurnByKey = async (
+    db: Pool | PoolClient,
+    idempotencyKey: string,
+  ): Promise<IntakeTurnRecord | null> => {
+    const res = await db.query<TurnDbRow<IntakeHostEffect>>(
+      `SELECT t.*, c.draft_id AS conv_draft_id
+         FROM public.chat_turn_history_v AS t
+         JOIN public.conversations AS c ON c.id = t.conversation_id
+        WHERE t.idempotency_key = $1
+        LIMIT 1`,
+      [idempotencyKey],
+    );
+    return res.rows[0] ? mapIntakeTurnRow(res.rows[0]) : null;
+  };
 
-      const ins = await pool.query<{
-        id: string;
-        account_id: string;
-        listing_id: string | null;
-        draft_id: string | null;
-        surface: "listing_public" | "intake";
-        skill: "mira.listing" | "mira.intake";
-        locale: Locale;
-        created_at: Date | string;
-        updated_at: Date | string;
-        last_turn_at: Date | string | null;
-      }>(
-        `INSERT INTO public.conversations (id, account_id, listing_id, draft_id, surface, skill, locale)
-         VALUES (coalesce($4::uuid, gen_random_uuid()), $1::uuid, NULL, $2::uuid, 'intake', 'mira.intake', $3)
-         ON CONFLICT (id) DO UPDATE SET id = excluded.id
-         RETURNING id, account_id, listing_id, draft_id, surface, skill, locale,
-                   created_at, updated_at, last_turn_at`,
-        [input.accountId, input.draftId, input.locale, input.initialId],
-      );
-      const row = ins.rows[0];
-      return {
-        ok: true,
-        conversation: {
-          id: row.id,
-          accountId: row.account_id,
-          listingId: row.listing_id,
-          draftId: row.draft_id,
-          surface: row.surface,
-          skill: row.skill,
-          locale: row.locale,
-          createdAt: toIso(row.created_at) ?? new Date().toISOString(),
-          updatedAt: toIso(row.updated_at) ?? new Date().toISOString(),
-          lastTurnAt: toIso(row.last_turn_at),
-        },
-      };
+  return {
+    getOrCreateIntakeConversation(input) {
+      return getOrCreateScopedConversation(resolvePool(), {
+        conversationId: input.conversationId,
+        initialId: input.initialId,
+        accountId: input.accountId,
+        listingId: null,
+        draftId: input.draftId,
+        surface: "intake",
+        skill: INTAKE_SKILL_ID,
+        locale: input.locale,
+        requireSkillMatch: true,
+      });
     },
 
-    async checkAccountConsent(accountId) {
+    checkAccountConsent(accountId) {
       return checkConsentWithClient(resolvePool(), accountId);
     },
 
-    async findTurnByIdempotencyKey(idempotencyKey) {
-      const pool = resolvePool();
-      const res = await pool.query<IntakeTurnDbRow>(
-        `SELECT t.*, c.draft_id AS conv_draft_id
-           FROM public.chat_turn_history_v AS t
-           JOIN public.conversations AS c ON c.id = t.conversation_id
-          WHERE t.idempotency_key = $1
-          LIMIT 1`,
-        [idempotencyKey],
-      );
-      return res.rows[0] ? mapIntakeTurnRow(res.rows[0]) : null;
+    findTurnByIdempotencyKey(idempotencyKey) {
+      return findTurnByKey(resolvePool(), idempotencyKey);
     },
 
-    async getRecentVerifiedHistory(conversationId, limit) {
-      const pool = resolvePool();
-      const safeLimit = Math.max(0, Math.min(limit, MAX_HISTORY_TURNS));
-      if (safeLimit === 0) return [];
-
-      const res = await pool.query<{
-        user_text_redacted: string | null;
-        canonical_text: string | null;
-      }>(
-        `SELECT user_text_redacted, canonical_text
-           FROM public.chat_turn_history_v
-          WHERE conversation_id = $1::uuid
-            AND status = 'committed'
-            AND user_text_redacted IS NOT NULL
-            AND canonical_text IS NOT NULL
-          ORDER BY created_at DESC
-          LIMIT $2`,
-        [conversationId, safeLimit],
+    getRecentVerifiedHistory(conversationId, limit) {
+      return getRecentVerifiedHistoryRows(
+        resolvePool(),
+        conversationId,
+        Math.min(limit, MAX_HISTORY_TURNS),
       );
-      return res.rows.reverse().map((r) => ({
-        userTextRedacted: r.user_text_redacted!,
-        canonicalText: r.canonical_text!,
-      }));
     },
 
     async admitTurnAtomic(input) {
-      const pool = resolvePool();
-      const client = await pool.connect();
-      try {
-        await client.query("BEGIN");
+      const res = await admitTurnTx<IntakeHostEffect, IntakeTurnRecord>(
+        resolvePool(),
+        {
+          turnId: input.turnId,
+          conversationId: input.conversationId,
+          accountId: input.accountId,
+          listingId: null,
+          idempotencyKey: input.idempotencyKey,
+          inputHmacBuffer: input.inputHmacBuffer,
+          tier: "lc2",
+          locale: input.locale,
+          dossierVersion: null,
+          userTextRedacted: input.userTextRedacted,
+          reserveMessage: true,
+          holdTtlSeconds: input.holdTtlSeconds,
+        },
+        {
+          findExisting: (db) => findTurnByKey(db, input.idempotencyKey),
+          mapInserted: (row) => mapIntakeTurnRow(row, input.draftId),
+        },
+      );
+      if (res.kind === "admitted") {
+        return { ...res, holdId: res.holdId! };
+      }
+      return res;
+    },
 
-        const accRes = await client.query<{ status: string }>(
-          `SELECT status FROM public.accounts WHERE id = $1::uuid LIMIT 1`,
-          [input.accountId],
-        );
-        if (!accRes.rows[0] || accRes.rows[0].status !== "verified") {
-          await client.query("ROLLBACK");
-          return { kind: "account_ineligible" };
-        }
-
-        const consent = await checkConsentWithClient(client, input.accountId);
-        if (!consent.active) {
-          await client.query("ROLLBACK");
-          return { kind: "consent_required" };
-        }
-
-        // Serialize duplicate requests before checking replay and reserving a hold.
-        await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [input.idempotencyKey]);
-        const existingRes = await client.query<IntakeTurnDbRow>(
-          `SELECT t.*, c.draft_id AS conv_draft_id
-             FROM public.chat_turn_history_v AS t
-             JOIN public.conversations AS c ON c.id = t.conversation_id
-            WHERE t.idempotency_key = $1
-            LIMIT 1`,
-          [input.idempotencyKey],
-        );
-        if (existingRes.rows[0]) {
-          await client.query("ROLLBACK");
-          return {
-            kind: "existing",
-            turn: mapIntakeTurnRow(existingRes.rows[0]),
-          };
-        }
-
-        // Lock order #1: B1 SECURITY DEFINER reserves 1 shared `chat_message` (locks accounts first)
-        const reserveRes = await reserveEntitlement(
-          {
-            accountId: input.accountId,
-            kind: "chat_message",
-            scopeKey: chatTurnScope(input.turnId),
-            ttlSeconds: input.holdTtlSeconds ?? 120,
-          },
-          { db: client },
-        );
-
-        if (reserveRes.kind === "refused") {
-          await client.query("ROLLBACK");
-          if (reserveRes.reason === "account_ineligible") {
-            return { kind: "account_ineligible" };
-          }
-          return {
-            kind: "quota_exhausted",
-            available: reserveRes.available ?? 0,
-          };
-        }
-
-        const holdId = reserveRes.hold.holdId;
-        const messagesRemaining = reserveRes.availableAfter;
-
-        const insertRes = await client.query<IntakeTurnDbRow>(
-          `INSERT INTO public.conversation_turns (
-             id, conversation_id, account_id, listing_id, idempotency_key,
-             input_hmac, tier, status, locale, dossier_version,
-             user_text_redacted, entitlement_hold_id
-           )
-           VALUES (
-             $1::uuid, $2::uuid, $3::uuid, NULL, $4,
-             $5, 'lc2', 'admitted', $6, NULL,
-             $7, $8::uuid
-           )
-           RETURNING *`,
-          [
-            input.turnId,
-            input.conversationId,
-            input.accountId,
-            input.idempotencyKey,
-            input.inputHmacBuffer,
-            input.locale,
-            input.userTextRedacted,
-            holdId,
-          ],
-        );
-
-        await client.query("COMMIT");
-        return {
-          kind: "admitted",
-          turn: mapIntakeTurnRow(insertRes.rows[0], input.draftId),
-          holdId,
-          messagesRemaining,
-        };
-      } catch (err) {
-        await client.query("ROLLBACK").catch(() => undefined);
-        const pgCode =
-          err && typeof err === "object" && "code" in err
-            ? String((err as { code?: unknown }).code)
-            : "";
-        if (pgCode === "23505") {
-          const existing = await this.findTurnByIdempotencyKey(
-            input.idempotencyKey,
+    commitTurnAtomic(input) {
+      return commitTurnTx<IntakeHostEffect, IntakeTurnRecord, "draft_unavailable">(
+        resolvePool(),
+        { ...input, chargeMessage: true },
+        async (client) => {
+          const draftRes = await client.query<{ account_id: string }>(
+            `SELECT account_id FROM public.listing_drafts WHERE id = $1::uuid LIMIT 1`,
+            [input.draftId],
           );
-          if (existing) {
-            return { kind: "existing", turn: existing };
-          }
-        }
-        throw err;
-      } finally {
-        client.release();
-      }
+          return !draftRes.rows[0] || draftRes.rows[0].account_id !== input.accountId
+            ? "draft_unavailable"
+            : null;
+        },
+        (row) => mapIntakeTurnRow(row, input.draftId),
+      );
     },
 
-    async commitTurnAtomic(input) {
-      const pool = resolvePool();
-      const client = await pool.connect();
-      try {
-        await client.query("BEGIN");
-
-        // Lock order #1: settle hold via B1 SECURITY DEFINER (locks accounts first)
-        const settleRes = await settleEntitlement(
-          { accountId: input.accountId, holdId: input.holdId },
-          { db: client },
-        );
-        if (settleRes.kind === "refused") {
-          await client.query("ROLLBACK");
-          return { kind: "aborted_conflict", reason: "hold_expired" };
-        }
-
-        // Recheck active consent and checkpoint sequence
-        const consent = await checkConsentWithClient(client, input.accountId);
-        if (!consent.active || consent.latestSeq !== input.expectedConsentSeq) {
-          await client.query("ROLLBACK");
-          return { kind: "aborted_conflict", reason: "consent_withdrawn" };
-        }
-
-        // Recheck draft ownership
-        const draftRes = await client.query<{ account_id: string }>(
-          `SELECT account_id FROM public.listing_drafts WHERE id = $1::uuid LIMIT 1`,
-          [input.draftId],
-        );
-        if (
-          !draftRes.rows[0] ||
-          draftRes.rows[0].account_id !== input.accountId
-        ) {
-          await client.query("ROLLBACK");
-          return { kind: "aborted_conflict", reason: "draft_unavailable" };
-        }
-
-        const turnCheck = await client.query<{ status: string }>(
-          `SELECT status FROM public.conversation_turns WHERE id = $1::uuid FOR UPDATE`,
-          [input.turnId],
-        );
-        if (!turnCheck.rows[0] || turnCheck.rows[0].status !== "admitted") {
-          await client.query("ROLLBACK");
-          return { kind: "aborted_conflict", reason: "turn_not_admitted" };
-        }
-
-        const updated = await client.query<IntakeTurnDbRow>(
-          `UPDATE public.conversation_turns
-              SET status = 'committed',
-                  gate_outcome = $2,
-                  charged = true,
-                  canonical_text = $3,
-                  assistant_text = $4,
-                  parts_json = $5::jsonb,
-                  effects_json = $6::jsonb,
-                  usage_event_id = $7::uuid,
-                  cost_microusd = $8::bigint,
-                  committed_at = now()
-            WHERE id = $1::uuid
-              AND status = 'admitted'
-            RETURNING *`,
-          [
-            input.turnId,
-            input.gateOutcome,
-            input.canonicalText,
-            input.assistantText,
-            JSON.stringify(input.parts),
-            JSON.stringify(input.effects),
-            input.usageEventId,
-            input.costMicroUsd,
-          ],
-        );
-
-        await client.query(
-          `UPDATE public.conversations
-              SET updated_at = now(),
-                  last_turn_at = now()
-            WHERE id = $1::uuid`,
-          [updated.rows[0].conversation_id],
-        );
-
-        await client.query("COMMIT");
-        return {
-          kind: "committed",
-          turn: mapIntakeTurnRow(updated.rows[0], input.draftId),
-        };
-      } catch (err) {
-        await client.query("ROLLBACK").catch(() => undefined);
-        throw err;
-      } finally {
-        client.release();
-      }
-    },
-
-    async failOrFallbackTurnAtomic(input) {
-      const pool = resolvePool();
-      const client = await pool.connect();
-      try {
-        await client.query("BEGIN");
-
-        await releaseEntitlement(
-          {
-            accountId: input.accountId,
-            holdId: input.holdId,
-            reason:
-              input.failureReason.replace(/[^a-z0-9_]/gi, "_").slice(0, 64) ||
-              "turn_failed",
-          },
-          { db: client },
-        );
-
-        const updated = await client.query<IntakeTurnDbRow>(
-          `UPDATE public.conversation_turns
-              SET status = $2,
-                  gate_outcome = CASE WHEN $2 = 'fallback' THEN 'fallback' ELSE gate_outcome END,
-                  charged = false,
-                  assistant_text = $3,
-                  parts_json = $4::jsonb,
-                  effects_json = $5::jsonb,
-                  failure_reason = $6,
-                  usage_event_id = $7::uuid,
-                  cost_microusd = $8::bigint,
-                  committed_at = now()
-            WHERE id = $1::uuid
-              AND status = 'admitted'
-            RETURNING *`,
-          [
-            input.turnId,
-            input.targetStatus,
-            input.assistantText,
-            input.parts ? JSON.stringify(input.parts) : null,
-            input.effects ? JSON.stringify(input.effects) : null,
-            input.failureReason,
-            input.usageEventId,
-            input.costMicroUsd,
-          ],
-        );
-
-        await client.query("COMMIT");
-        return updated.rows[0] ? mapIntakeTurnRow(updated.rows[0]) : null;
-      } catch (err) {
-        await client.query("ROLLBACK").catch(() => undefined);
-        throw err;
-      } finally {
-        client.release();
-      }
+    failOrFallbackTurnAtomic(input) {
+      return failOrFallbackTurnTx<IntakeHostEffect, IntakeTurnRecord>(
+        resolvePool(),
+        input,
+        (row) => mapIntakeTurnRow(row),
+      );
     },
 
     async getTourCreditBalance(accountId) {
@@ -1915,16 +1449,8 @@ export function createPgIntakeTurnStore(explicitPool?: Pool): IntakeTurnStore {
       return balances.tour_credit.available;
     },
 
-    async findAccountByAuthUserId(authUserId) {
-      const pool = resolvePool();
-      const res = await pool.query<{
-        id: string;
-        status: "pending" | "verified" | "suspended";
-      }>(
-        `SELECT id, status FROM public.accounts WHERE auth_user_id = $1 LIMIT 1`,
-        [authUserId],
-      );
-      return res.rows[0] ?? null;
+    findAccountByAuthUserId(authUserId) {
+      return findAccountByAuthUserIdRow(resolvePool(), authUserId);
     },
   };
 }
@@ -1997,94 +1523,6 @@ export type ExecuteIntakeTurnResult =
       readonly message: string;
       readonly charged: false;
     };
-
-class BudgetExhaustedMidTurnError extends Error {
-  readonly reason: string;
-  constructor(reason: string) {
-    super(`budget_exhausted:${reason}`);
-    this.name = "BudgetExhaustedMidTurnError";
-    this.reason = reason;
-  }
-}
-
-class ConsentWithdrawnError extends Error {
-  constructor() {
-    super("consent_withdrawn");
-    this.name = "ConsentWithdrawnError";
-  }
-}
-
-class TurnAbortedError extends Error {
-  constructor(message = "turn_aborted") {
-    super(message);
-    this.name = "TurnAbortedError";
-  }
-}
-
-interface PendingBudgetCall {
-  readonly usageId: string;
-  readonly modelRoute: string;
-  readonly reservedMicroUsd: number;
-  actualMicroUsd: number | null;
-  inputTokens: number | null;
-  outputTokens: number | null;
-  unknownCost: boolean;
-  dispatched: boolean;
-  settledOrReleased: boolean;
-}
-
-async function* singleChunkStream(text: string): AsyncIterable<string> {
-  yield text;
-}
-
-async function withStageTimeout<T>(
-  work: (signal: AbortSignal) => Promise<T>,
-  budgetMs: number,
-  parentSignal: AbortSignal,
-): Promise<T> {
-  if (budgetMs <= 0) {
-    throw new Error("stage_timeout");
-  }
-  if (parentSignal.aborted) {
-    throw new TurnAbortedError();
-  }
-
-  const controller = new AbortController();
-  const onParentAbort = () =>
-    controller.abort(parentSignal.reason ?? new TurnAbortedError());
-  parentSignal.addEventListener("abort", onParentAbort, { once: true });
-
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      work(controller.signal),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => {
-          controller.abort(new Error("stage_timeout"));
-          reject(new Error("stage_timeout"));
-        }, budgetMs);
-      }),
-    ]);
-  } finally {
-    if (timer) clearTimeout(timer);
-    parentSignal.removeEventListener("abort", onParentAbort);
-  }
-}
-
-function buildIntakeMessageParts(
-  text: string,
-  effects: readonly IntakeHostEffect[],
-): ChatMessagePart[] {
-  const parts: ChatMessagePart[] = [{ type: "text", text }];
-  for (const eff of effects) {
-    parts.push({
-      type: "host",
-      kind: eff.type,
-      payload: eff,
-    });
-  }
-  return parts;
-}
 
 function deduplicateIntakeEffects(
   effects: readonly IntakeHostEffect[],
@@ -2187,14 +1625,16 @@ export async function executeIntakeTurn(
     (Date.now() - startedAt);
 
   try {
-    // 1. Authorize account + load owned draft via C2 `getDraftDetail`
-    let draftDetail: DraftDetailView;
-    try {
-      draftDetail = await getDraftDetail(
+    // 1 & 2. Authorize account + load owned draft AND check active consent in parallel (§5.1)
+    const [draftSettled, consentSettled] = await Promise.allSettled([
+      getDraftDetail(
         { accountId: input.accountId, draftId: input.draftId },
         { store: intakeStore },
-      );
-    } catch (err) {
+      ),
+      turnStore.checkAccountConsent(input.accountId),
+    ]);
+    if (draftSettled.status === "rejected") {
+      const err = draftSettled.reason;
       if (err instanceof IntakeServiceError) {
         if (err.status === 401) {
           return {
@@ -2233,9 +1673,11 @@ export async function executeIntakeTurn(
       }
       throw err;
     }
-
-    // 2. Check active consent BEFORE replay or admission (§5.1)
-    const initialConsent = await turnStore.checkAccountConsent(input.accountId);
+    if (consentSettled.status === "rejected") {
+      throw consentSettled.reason;
+    }
+    const draftDetail = draftSettled.value;
+    const initialConsent = consentSettled.value;
     if (!initialConsent.active) {
       return {
         kind: "refused",
@@ -2330,7 +1772,7 @@ export async function executeIntakeTurn(
         existing.assistantText ?? getCheckedFallback(existing.locale);
       const savedEffects = existing.effectsJson ?? [];
       const savedParts =
-        existing.partsJson ?? buildIntakeMessageParts(savedText, savedEffects);
+        existing.partsJson ?? buildMessageParts(savedText, savedEffects);
 
       return {
         kind: "replay",
@@ -2405,140 +1847,45 @@ export async function executeIntakeTurn(
     }
 
     const holdId = admission.holdId;
-    const pendingBudgetCalls: PendingBudgetCall[] = [];
-
-    // A failed answer releases the user's message, but dispatched provider
-    // calls still count against the operator's daily spend cap.
-    const finishFailedBudget = async (reason: string): Promise<void> => {
-      for (const call of pendingBudgetCalls) {
-        if (call.settledOrReleased || call.dispatched) continue;
-        await budget.release({ usageId: call.usageId, reason });
-        call.settledOrReleased = true;
-      }
-      await reconcileAllPendingBudgets();
-    };
-
-    const reconcileAllPendingBudgets = async (): Promise<void> => {
-      for (const call of pendingBudgetCalls) {
-        if (call.settledOrReleased) continue;
-        const conservativeFallback = resolveConservativeUnknownCostMicroUsd({
-          modelRoute: call.modelRoute,
-          reservedMicroUsd: call.reservedMicroUsd,
-        });
-        await budget.reconcile({
-          usageId: call.usageId,
-          actualMicroUsd: call.unknownCost ? null : call.actualMicroUsd,
-          conservativeFallbackMicroUsd: call.unknownCost
-            ? conservativeFallback
-            : undefined,
-          inputTokens: call.inputTokens,
-          outputTokens: call.outputTokens,
-          unknownCost: call.unknownCost,
-        });
-        call.settledOrReleased = true;
-      }
-    };
-
-    const assertConsentStillCurrent = async (): Promise<void> => {
-      const check = await turnStore.checkAccountConsent(input.accountId);
-      if (!check.active || check.latestSeq !== initialConsent.latestSeq) {
-        throw new ConsentWithdrawnError();
-      }
-    };
-
-    // Budget-gated, consent-fenced, leak-scanned physical model dispatch
-    const dispatchBudgetedModelCall = async (params: {
-      readonly stage: "writer" | "repair" | "localizer";
-      readonly round: number;
-      readonly model: string;
-      readonly request: OpenRouterChatRequest;
-      readonly maxInputTokens: number;
-      readonly maxOutputTokens: number;
-      readonly signal: AbortSignal;
-    }): Promise<Lc2TransportResponse> => {
-      if (params.signal.aborted || rootController.signal.aborted) {
-        throw new TurnAbortedError();
-      }
-      await assertConsentStillCurrent();
-
-      // Fail-closed egress check BEFORE reserving budget or touching transport!
-      assertIntakeModelRequestClean(params.request, sensitiveUnits);
-
-      const reserveMicroUsd = estimateWorstCaseMicroUsd({
-        modelRoute: params.model,
-        maxInputTokens: params.maxInputTokens,
-        maxOutputTokens: params.maxOutputTokens,
-        maxReasoningTokens: params.stage === "writer" ? 512 : 0,
-      });
-
-      // Intake uses global + account:<accountId> budget scopes (`listingId: null`, §5.1)
-      const budgetTake = await budget.take({
-        idempotencyKey: `turn:${turnId}:${params.stage}:${params.round}`,
-        listingId: null,
-        accountId: input.accountId,
-        turnId,
-        modelRoute: params.model,
-        reserveMicroUsd,
-      });
-
-      if (!budgetTake.ok || !budgetTake.usageId) {
-        throw new BudgetExhaustedMidTurnError(budgetTake.reason);
-      }
-
-      const callRec: PendingBudgetCall = {
-        usageId: budgetTake.usageId,
-        modelRoute: params.model,
-        reservedMicroUsd: reserveMicroUsd,
-        actualMicroUsd: null,
-        inputTokens: null,
-        outputTokens: null,
-        unknownCost: true,
-        dispatched: false,
-        settledOrReleased: false,
-      };
-      pendingBudgetCalls.push(callRec);
-
-      deps.onModelRequest?.(params.request);
-
-      callRec.dispatched = true;
-      const response = await transport.complete(params.request, {
-        stage: params.stage,
-        round: params.round,
-        signal: params.signal,
-      });
-
-      const usage = response.usage;
-      const inTok =
-        typeof usage?.promptTokens === "number" && usage.promptTokens >= 0
-          ? Math.round(usage.promptTokens)
-          : null;
-      const outTok =
-        typeof usage?.completionTokens === "number" &&
-        usage.completionTokens >= 0
-          ? Math.round(usage.completionTokens)
-          : null;
-
-      if (typeof usage?.costUsd === "number" && Number.isFinite(usage.costUsd)) {
-        callRec.actualMicroUsd = usdToMicroUsdCeil(usage.costUsd);
-        callRec.unknownCost = false;
-      } else {
-        const computed = computeActualMicroUsdFromTokens({
-          modelRoute: params.model,
-          inputTokens: inTok,
-          outputTokens: outTok,
-        });
-        if (computed !== null) {
-          callRec.actualMicroUsd = computed;
-          callRec.unknownCost = false;
-        } else {
-          callRec.actualMicroUsd = null;
-          callRec.unknownCost = true;
+    const budgetTracker = createTurnBudgetTracker({
+      budget,
+      turnId,
+      accountId: input.accountId,
+      listingId: null,
+      rootSignal: rootController.signal,
+      assertConsent: async () => {
+        const check = await turnStore.checkAccountConsent(input.accountId);
+        if (!check.active || check.latestSeq !== initialConsent.latestSeq) {
+          throw new ConsentWithdrawnError();
         }
-      }
-      callRec.inputTokens = inTok;
-      callRec.outputTokens = outTok;
+      },
+      // Fail-closed egress check BEFORE reserving budget or touching transport!
+      assertRequestClean: (request) =>
+        assertIntakeModelRequestClean(request, sensitiveUnits),
+      transport,
+      onModelRequest: deps.onModelRequest,
+    });
+    const dispatchBudgetedModelCall = budgetTracker.dispatch;
 
-      return response;
+    const recordFailedTurn = async (
+      reason: string,
+      targetStatus: "failed" | "fallback",
+      fallback?: { text: string; parts: ChatMessagePart[] },
+      usageEventId: string | null = budgetTracker.firstUsageId(),
+    ) => {
+      await budgetTracker.finishFailed(reason);
+      await turnStore.failOrFallbackTurnAtomic({
+        turnId,
+        accountId: input.accountId,
+        holdId,
+        targetStatus,
+        assistantText: fallback?.text ?? null,
+        parts: fallback?.parts ?? null,
+        effects: fallback ? [] : null,
+        failureReason: reason,
+        usageEventId,
+        costMicroUsd: 0,
+      });
     };
 
     // 7. Load scoped intake history and re-scrub against current draft unit strings & PII
@@ -2889,24 +2236,11 @@ export async function executeIntakeTurn(
     } catch (err) {
       if (err instanceof BudgetExhaustedMidTurnError) {
         failureReason = err.reason;
-        if (pendingBudgetCalls.length === 0) {
+        if (budgetTracker.callCount() === 0) {
           firstDispatchBudgetExhausted = true;
         }
       } else if (err instanceof ConsentWithdrawnError) {
-        failureReason = "consent_withdrawn";
-        await finishFailedBudget("consent_withdrawn");
-        await turnStore.failOrFallbackTurnAtomic({
-          turnId,
-          accountId: input.accountId,
-          holdId,
-          targetStatus: "failed",
-          assistantText: null,
-          parts: null,
-          effects: null,
-          failureReason,
-          usageEventId: pendingBudgetCalls[0]?.usageId ?? null,
-          costMicroUsd: 0,
-        });
+        await recordFailedTurn("consent_withdrawn", "failed");
         return {
           kind: "refused",
           code: "consent_required",
@@ -2915,20 +2249,7 @@ export async function executeIntakeTurn(
           charged: false,
         };
       } else if (input.signal?.aborted) {
-        failureReason = "caller_aborted";
-        await finishFailedBudget("caller_aborted");
-        await turnStore.failOrFallbackTurnAtomic({
-          turnId,
-          accountId: input.accountId,
-          holdId,
-          targetStatus: "failed",
-          assistantText: null,
-          parts: null,
-          effects: null,
-          failureReason,
-          usageEventId: pendingBudgetCalls[0]?.usageId ?? null,
-          costMicroUsd: 0,
-        });
+        await recordFailedTurn("caller_aborted", "failed");
         return {
           kind: "refused",
           code: "aborted",
@@ -2947,19 +2268,7 @@ export async function executeIntakeTurn(
     }
 
     if (input.signal?.aborted) {
-      await finishFailedBudget("caller_aborted");
-      await turnStore.failOrFallbackTurnAtomic({
-        turnId,
-        accountId: input.accountId,
-        holdId,
-        targetStatus: "failed",
-        assistantText: null,
-        parts: null,
-        effects: null,
-        failureReason: "caller_aborted",
-        usageEventId: pendingBudgetCalls[0]?.usageId ?? null,
-        costMicroUsd: 0,
-      });
+      await recordFailedTurn("caller_aborted", "failed");
       return {
         kind: "refused",
         code: "aborted",
@@ -2972,20 +2281,13 @@ export async function executeIntakeTurn(
     // 10A. Budget exhausted before any dispatch -> resting notice, release hold, ZERO charge, ZERO model calls!
     if (firstDispatchBudgetExhausted) {
       const restingText = getBudgetRestingNotice(locale);
-      const restingParts = buildIntakeMessageParts(restingText, []);
-      await finishFailedBudget(failureReason);
-      await turnStore.failOrFallbackTurnAtomic({
-        turnId,
-        accountId: input.accountId,
-        holdId,
-        targetStatus: "fallback",
-        assistantText: restingText,
-        parts: restingParts,
-        effects: [],
+      const restingParts = buildMessageParts(restingText, []);
+      await recordFailedTurn(
         failureReason,
-        usageEventId: null,
-        costMicroUsd: 0,
-      });
+        "fallback",
+        { text: restingText, parts: restingParts },
+        null,
+      );
       return {
         kind: "completed",
         turnId,
@@ -3008,10 +2310,7 @@ export async function executeIntakeTurn(
     // 10B. Verified commit path: atomically settle 1 shared chat_message + commit turn + reconcile budget!
     if (commitReady && verifiedFinalText) {
       const finalEffects = deduplicateIntakeEffects(collectedEffects);
-      const finalParts = buildIntakeMessageParts(
-        verifiedFinalText,
-        finalEffects,
-      );
+      const finalParts = buildMessageParts(verifiedFinalText, finalEffects);
 
       const commitRes = await turnStore.commitTurnAtomic({
         turnId,
@@ -3024,13 +2323,12 @@ export async function executeIntakeTurn(
         assistantText: verifiedFinalText,
         parts: finalParts,
         effects: finalEffects,
-        usageEventId:
-          pendingBudgetCalls[pendingBudgetCalls.length - 1]?.usageId ?? null,
+        usageEventId: budgetTracker.lastUsageId(),
         costMicroUsd: null,
       });
 
       if (commitRes.kind === "committed") {
-        await reconcileAllPendingBudgets();
+        await budgetTracker.reconcileAll();
         return {
           kind: "completed",
           turnId,
@@ -3051,19 +2349,7 @@ export async function executeIntakeTurn(
       }
 
       if (commitRes.reason === "consent_withdrawn") {
-        await finishFailedBudget("consent_withdrawn");
-        await turnStore.failOrFallbackTurnAtomic({
-          turnId,
-          accountId: input.accountId,
-          holdId,
-          targetStatus: "failed",
-          assistantText: null,
-          parts: null,
-          effects: null,
-          failureReason: "consent_withdrawn",
-          usageEventId: pendingBudgetCalls[0]?.usageId ?? null,
-          costMicroUsd: 0,
-        });
+        await recordFailedTurn("consent_withdrawn", "failed");
         return {
           kind: "refused",
           code: "consent_required",
@@ -3079,19 +2365,10 @@ export async function executeIntakeTurn(
     // 10C. Fallback path: discard unverified effects, release message hold & LLM budget cleanly, zero charge!
     collectedEffects = [];
     const fallbackText = getCheckedFallback(locale);
-    const fallbackParts = buildIntakeMessageParts(fallbackText, []);
-    await finishFailedBudget(failureReason);
-    await turnStore.failOrFallbackTurnAtomic({
-      turnId,
-      accountId: input.accountId,
-      holdId,
-      targetStatus: "fallback",
-      assistantText: fallbackText,
+    const fallbackParts = buildMessageParts(fallbackText, []);
+    await recordFailedTurn(failureReason, "fallback", {
+      text: fallbackText,
       parts: fallbackParts,
-      effects: [],
-      failureReason,
-      usageEventId: pendingBudgetCalls[0]?.usageId ?? null,
-      costMicroUsd: 0,
     });
 
     return {

@@ -1,5 +1,8 @@
 import { z } from "zod";
 import type { MediaAssetStatus, MediaKind } from "@/lib/uploads";
+import { containsExactUnitToken } from "./unit-token";
+
+export { containsExactUnitToken };
 
 /**
  * Canonical Zod schemas for broker/landlord intake drafts, partial autosave
@@ -21,7 +24,6 @@ export const PROPERTY_SUB_TYPES = [
   "Townhouse",
   "SingleFamilyResidence",
 ] as const;
-export type PropertySubType = (typeof PROPERTY_SUB_TYPES)[number];
 
 export const INTAKE_UNIT_PRECISIONS = [
   "exact",
@@ -96,8 +98,6 @@ export const KNOWN_LISTING_FIELD_KEYS = [
   "sublease_policy",
   "legal_status",
 ] as const;
-
-export type KnownListingFieldKey = (typeof KNOWN_LISTING_FIELD_KEYS)[number];
 
 export const REQUIRED_LOCATION_FIELDS = [
   "address",
@@ -437,28 +437,6 @@ export interface DraftChecklistStatus {
     readonly video: number;
     readonly document: number;
   };
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-/**
- * Checks whether a development/building label accidentally embeds the exact unit
- * identifier (which would leak into `pipeline/intake.py`'s `plan_query`, §5.5).
- */
-export function containsExactUnitToken(
-  label: string | null | undefined,
-  unit: string | null | undefined,
-): boolean {
-  if (!label || !unit) return false;
-  const trimmedUnit = unit.trim();
-  if (trimmedUnit.length < 2) return false;
-  const re = new RegExp(
-    `(?<![A-Za-z0-9])${escapeRegExp(trimmedUnit)}(?![A-Za-z0-9])`,
-    "i",
-  );
-  return re.test(label);
 }
 
 /**

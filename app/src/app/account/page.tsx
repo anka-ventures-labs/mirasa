@@ -29,8 +29,9 @@ export async function generateMetadata({ searchParams }: { searchParams: SearchP
  * `/signin?next=/account`.
  */
 export default async function AccountPage({ searchParams }: { searchParams: SearchParams }) {
-  const locale = resolveLocale((await searchParams).lang);
-  const user = await resolveAuthUserFromHeaders(await headers());
+  const [sp, hdrs] = await Promise.all([searchParams, headers()]);
+  const locale = resolveLocale(sp.lang);
+  const user = await resolveAuthUserFromHeaders(hdrs);
   if (!user) {
     redirect(`/signin?next=${encodeURIComponent("/account")}${locale === "en" ? "&lang=en" : ""}`);
   }

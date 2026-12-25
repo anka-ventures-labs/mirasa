@@ -43,10 +43,13 @@ async function loadSample(locale: Locale): Promise<CreateSample | null> {
 }
 
 export default async function CreatePage({ searchParams }: { searchParams: SearchParams }) {
-  const sp = await searchParams;
+  const [sp, hdrs] = await Promise.all([searchParams, headers()]);
   const locale = resolveLocale(sp.lang);
   const ref = normalizeRefCode(sp.ref);
-  const user = await resolveAuthUserFromHeaders(await headers());
+  const [user, sample] = await Promise.all([
+    resolveAuthUserFromHeaders(hdrs),
+    loadSample(locale),
+  ]);
   const signedIn = Boolean(user?.emailVerified);
 
   return (
@@ -59,7 +62,7 @@ export default async function CreatePage({ searchParams }: { searchParams: Searc
         copy={buildCreateLandingCopy(locale)}
         signedIn={signedIn}
         signInHref={createSignInHref({ ref, locale })}
-        sample={await loadSample(locale)}
+        sample={sample}
         accountHref={locale === "en" ? "/account?lang=en" : "/account"}
       />
     </AccountShell>

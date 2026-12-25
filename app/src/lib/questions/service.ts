@@ -1012,26 +1012,26 @@ export interface QuestionsPostOptions {
   }) => void;
 }
 
+const NO_STORE = { "Cache-Control": "no-store" } as const;
+
+function noStoreJson(body: unknown, status = 200): NextResponse {
+  return NextResponse.json(body, { status, headers: NO_STORE });
+}
+
 export async function handleQuestionsPost(
   request: Request,
   options: QuestionsPostOptions = {},
 ): Promise<NextResponse> {
   const allowedOrigins = options.allowedOrigins ?? resolveTrustedOrigins();
   if (!verifyMutationOrigin(request, allowedOrigins)) {
-    return NextResponse.json(
-      { ok: false, error: "invalid_origin" },
-      { status: 403, headers: { "Cache-Control": "no-store" } },
-    );
+    return noStoreJson({ ok: false, error: "invalid_origin" }, 403);
   }
 
   let rawBody: unknown;
   try {
     rawBody = await request.json();
   } catch {
-    return NextResponse.json(
-      { ok: false, error: "invalid_json" },
-      { status: 400, headers: { "Cache-Control": "no-store" } },
-    );
+    return noStoreJson({ ok: false, error: "invalid_json" }, 400);
   }
 
   const clientIp = extractTrustedClientIp(request);
@@ -1059,20 +1059,20 @@ export async function handleQuestionsPost(
         ? "en"
         : "vi";
     const copy = getLocaleCopy(rawLocale);
-    return NextResponse.json(
+    return noStoreJson(
       {
         ok: false,
         error: "turnstile_failed",
         reason: turnstile.reason,
         message: copy.listing.ask_owner.turnstile_error,
       },
-      { status: 403, headers: { "Cache-Control": "no-store" } },
+      403,
     );
   }
 
   const parsed = questionCreateSchema.safeParse(rawBody);
   if (!parsed.success) {
-    return NextResponse.json(
+    return noStoreJson(
       {
         ok: false,
         error: "validation_error",
@@ -1081,7 +1081,7 @@ export async function handleQuestionsPost(
           message: i.message,
         })),
       },
-      { status: 400, headers: { "Cache-Control": "no-store" } },
+      400,
     );
   }
 
@@ -1089,28 +1089,19 @@ export async function handleQuestionsPost(
   const copy = getLocaleCopy(data.locale);
 
   if (data.field_key && !getFieldDefinition(data.field_key)) {
-    return NextResponse.json(
-      { ok: false, error: "unknown_field_key" },
-      { status: 400, headers: { "Cache-Control": "no-store" } },
-    );
+    return noStoreJson({ ok: false, error: "unknown_field_key" }, 400);
   }
 
   const scrubbed = scrubVisitorText(data.question_text, 500);
   if (!scrubbed) {
-    return NextResponse.json(
-      { ok: false, error: "empty_question" },
-      { status: 400, headers: { "Cache-Control": "no-store" } },
-    );
+    return noStoreJson({ ok: false, error: "empty_question" }, 400);
   }
 
   let notifyEmail: string | null = null;
   if (data.notify_email) {
     notifyEmail = normalizeDeliveryEmail(data.notify_email);
     if (!notifyEmail) {
-      return NextResponse.json(
-        { ok: false, error: "invalid_notify_email" },
-        { status: 400, headers: { "Cache-Control": "no-store" } },
-      );
+      return noStoreJson({ ok: false, error: "invalid_notify_email" }, 400);
     }
   }
 
@@ -1126,13 +1117,9 @@ export async function handleQuestionsPost(
   });
 
   if (!rl.allowed) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: "rate_limited",
-        message: copy.common.rate_limited,
-      },
-      { status: 429, headers: { "Cache-Control": "no-store" } },
+    return noStoreJson(
+      { ok: false, error: "rate_limited", message: copy.common.rate_limited },
+      429,
     );
   }
 
@@ -1168,10 +1155,7 @@ export async function handleQuestionsPost(
   });
 
   if (!result.found) {
-    return NextResponse.json(
-      { ok: false, error: `${result.missing}_not_found` },
-      { status: 404, headers: { "Cache-Control": "no-store" } },
-    );
+    return noStoreJson({ ok: false, error: `${result.missing}_not_found` }, 404);
   }
 
   if (
@@ -1187,19 +1171,16 @@ export async function handleQuestionsPost(
     });
   }
 
-  return NextResponse.json(
-    {
-      ok: true,
-      question_id: result.questionId,
-      field_key: result.fieldKey,
-      notify_subscribed: result.askerSubscribed,
-      title: copy.listing.ask_owner.success_title,
-      message: result.askerSubscribed
-        ? copy.listing.ask_owner.success_with_notify
-        : copy.listing.ask_owner.success_body,
-    },
-    { status: 200, headers: { "Cache-Control": "no-store" } },
-  );
+  return noStoreJson({
+    ok: true,
+    question_id: result.questionId,
+    field_key: result.fieldKey,
+    notify_subscribed: result.askerSubscribed,
+    title: copy.listing.ask_owner.success_title,
+    message: result.askerSubscribed
+      ? copy.listing.ask_owner.success_with_notify
+      : copy.listing.ask_owner.success_body,
+  });
 }
 
 export interface QuestionReplyPostOptions {
@@ -1216,25 +1197,19 @@ export async function handleQuestionReplyPost(
 ): Promise<NextResponse> {
   const allowedOrigins = options.allowedOrigins ?? resolveTrustedOrigins();
   if (!verifyMutationOrigin(request, allowedOrigins)) {
-    return NextResponse.json(
-      { ok: false, error: "invalid_origin" },
-      { status: 403, headers: { "Cache-Control": "no-store" } },
-    );
+    return noStoreJson({ ok: false, error: "invalid_origin" }, 403);
   }
 
   let rawBody: unknown;
   try {
     rawBody = await request.json();
   } catch {
-    return NextResponse.json(
-      { ok: false, error: "invalid_json" },
-      { status: 400, headers: { "Cache-Control": "no-store" } },
-    );
+    return noStoreJson({ ok: false, error: "invalid_json" }, 400);
   }
 
   const parsed = questionReplySchema.safeParse(rawBody);
   if (!parsed.success) {
-    return NextResponse.json(
+    return noStoreJson(
       {
         ok: false,
         error: "validation_error",
@@ -1243,7 +1218,7 @@ export async function handleQuestionReplyPost(
           message: i.message,
         })),
       },
-      { status: 400, headers: { "Cache-Control": "no-store" } },
+      400,
     );
   }
 
@@ -1251,10 +1226,7 @@ export async function handleQuestionReplyPost(
   // Asked before the link is looked at, so a signed-out caller learns nothing about it.
   const session = (await options.resolveSession?.(request)) ?? null;
   if (!session) {
-    return NextResponse.json(
-      { ok: false, error: "signin_required" },
-      { status: 401, headers: { "Cache-Control": "no-store" } },
-    );
+    return noStoreJson({ ok: false, error: "signin_required" }, 401);
   }
   const now = (options.now ?? (() => new Date()))();
 
@@ -1278,26 +1250,20 @@ export async function handleQuestionReplyPost(
   });
 
   if (!result.ok) {
-    return NextResponse.json(
-      { ok: false, error: result.error },
-      { status: result.status, headers: { "Cache-Control": "no-store" } },
-    );
+    return noStoreJson({ ok: false, error: result.error }, result.status);
   }
 
   if (result.action === "preview") {
-    return NextResponse.json(result, { status: 200, headers: { "Cache-Control": "no-store" } });
+    return noStoreJson(result);
   }
 
-  return NextResponse.json(
-    {
-      ok: true,
-      action: result.action,
-      question_id: result.questionId,
-      dossier_version: result.dossierVersion,
-      fact_id: result.factId,
-      faq_id: result.faqId,
-      notified_askers_count: result.notifiedAskersCount,
-    },
-    { status: 200, headers: { "Cache-Control": "no-store" } },
-  );
+  return noStoreJson({
+    ok: true,
+    action: result.action,
+    question_id: result.questionId,
+    dossier_version: result.dossierVersion,
+    fact_id: result.factId,
+    faq_id: result.faqId,
+    notified_askers_count: result.notifiedAskersCount,
+  });
 }
