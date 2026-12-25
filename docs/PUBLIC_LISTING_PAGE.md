@@ -6,6 +6,29 @@ verbatim from `contracts/copy.json` and `contracts/listing-fields.seed.json`.
 The page does not define its own UI strings. The only exceptions are the
 JSON-LD connective phrases listed under "Known gaps".
 
+## What a visitor sees (portal layout, 2026-12-25)
+
+The structure follows what renters know from Vietnamese property portals: search first, then listings with price, area and
+rooms in one line, then a detail page with a contact box beside it. The colours, words and pages are our own. The 3D tour is
+the first thing on both pages.
+
+| Page | Order |
+| --- | --- |
+| `/` | Picture from inside a tour with links to its rooms, search box, listings, three things a tour answers, Mira's example exchange, owner band |
+| `/p/[slug]` | Tour, tabs (3D, photos, video), rooms, title, key numbers, description. Beside it price and contact, and Mira's chat. Below: move-in costs, rooms with photos, video, facts, missing facts, map, FAQ, form |
+
+- **Search** (`lib/listings/search.ts`) is a plain GET form: `deal`, `q`, `type`, `price`, `area`, `beds`, `tour`, `sort`. Every
+  result page is a link that can be shared, and works without JavaScript. Filter links with counts appear from four homes on.
+- **Title and description** (`lib/listings/describe.ts`) are built from confirmed facts only. A fact nobody confirmed is left out,
+  never guessed. Neither names the unit or the exact floor.
+- **Mira's box** (`components/tour/MiraChatBox.tsx`) is a chat window in the page: greeting, suggested questions, message field. The
+  drawer over the tour shows the same conversation, because `MiraRoot` owns it. The floating button hides while the box is visible.
+- **The label "3D"** stands only on `tour-still.jpg`, a picture taken inside the tour (`foundation/tools/still.py`). The bundle's poster
+  is always a real photo, so without a still the page labels it as a photo.
+- **`?view=<id>&enter=1#tour`** starts the tour at a room right away. The visitor asked for it with the click on the page before.
+- **The code of a listing** is its short ID. The first listing's old address has none, so the page shows no code there.
+- All strings are in the `portal` group of `contracts/copy.json`. After a change there, renew `contracts/COPY_SHA256`.
+
 ## Layout of the code
 
 | Path | Role |
@@ -20,10 +43,12 @@ JSON-LD connective phrases listed under "Known gaps".
 | `app/src/lib/listings/view-model.ts` | Dossier → render model (price, fee note, terms, facts by state, photos, video, tour). |
 | `app/src/lib/listings/quick.ts` | Deterministic Tier-0 chip answers precomputed server-side (fallback when `/api/mira/quick` is unavailable). |
 | `app/src/lib/listings/client-api.ts` | Browser calls to `/api/leads`, `/api/questions`, `/api/mira/quick` with outcome → locked-copy mapping. |
-| `app/src/components/tour/*` | `TourStage` (tap-to-enter, WebView/WebGL2/metered gates), `TourBridgeHost` (host side of `mirasa.tour/1`), `MiraRoot`/`MiraDrawer`, dev-only mock tour. |
-| `app/src/components/listing/*` | Hero/price card, gallery + lightbox, video, facts panel, lead form, ask-owner dialog, Turnstile slot, supply CTA. |
+| `app/src/components/tour/*` | `TourStage` (tap-to-enter, WebView/WebGL2/metered gates), `TourBridgeHost` (host side of `mirasa.tour/1`), `MiraRoot`, `MiraChat` (shared thread and field), `MiraChatBox`, `MiraDrawer`, dev-only mock tour. |
+| `app/src/components/listing/*` | Heading and key numbers, price and contact box, room strip and room photos, lightbox, video, facts, lead form, ask-owner dialog, Turnstile slot, supply CTA. |
 | `app/src/app/p/[slug]/page.tsx` | Route: metadata, JSON-LD, page composition, `?view=` / `?photo=` deep links. |
 | `app/src/app/p/[slug]/media/[...path]/route.ts` | Fixture-only SVG placards (`/p/_fixture/media/...`); refuses outside fixture mode. |
+| `app/src/components/home/*`, `app/src/app/page.tsx` | Home page: search box, listing card, filters, order. |
+| `app/tests/portal.test.ts` | Unit tests of the portal layout: search, titles, descriptions, privacy of the list, the still, Mira's box. |
 | `app/tests/listing-projection.test.ts` | Unit tests: copy, JSON-LD, XSS escaping, OG, privacy (broker floor-band), loader, config, bridge. |
 
 ## Behaviour notes
@@ -36,6 +61,10 @@ JSON-LD connective phrases listed under "Known gaps".
   `TOURS_ORIGIN` until the visitor taps Enter. Android/iOS in-app WebViews get
   the copy-link card. Without WebGL2 the visitor gets the unsupported card.
   On metered connections they get a size confirmation first.
+- **The tour is a window of its own.** On every screen size it covers the whole page (`role="dialog"`, a portal in
+  `document.body`). The page keeps its place, does not scroll and takes no focus meanwhile. "Close" or Esc outside the
+  frame ends it, and the focus goes back to what opened it. Esc inside the frame belongs to the tour. A question or a
+  failure (metered data, no WebGL2, lost context) is told under the picture on the page.
 - **Bridge (`contracts/mirasa.tour-bridge-1.md`).** Messages use an exact
   `targetOrigin` and are checked for `origin`, `source` and per-mount nonce
   (the nonce is reused for a retried hello). Schemas are strict, unknown keys
@@ -113,8 +142,8 @@ the visitor's text kept.
    names ("Monthly rent", …) that do not exist in `copy.json`. These are
    kept as constants in `projection.ts` (marked TODO) until the copy owner locks
    `jsonld` templates.
-3. ~~`/signin` page (PR2)~~ (landed in B2, see `docs/ACCOUNT_REFERRAL.md`), fullscreen tour button (no locked copy key yet) and
-   "report listing" link are not implemented.
+3. ~~`/signin` page (PR2)~~ (landed in B2, see `docs/ACCOUNT_REFERRAL.md`), fullscreen tour button (no locked copy key yet) is not
+   implemented.
 
 ## Verification (2026-12-21)
 

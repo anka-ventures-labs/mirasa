@@ -84,14 +84,11 @@ function closedPage(status: 404 | 410, locale: "vi" | "en"): Response {
   const { heading, body, cta_home: home, cta_list: list } = copy.site.not_found;
   const link = (path: string, className: string, label: string) =>
     `<a class="${className}" href="${localizedPath(path, locale)}">${escapeHtml(label)}</a>`;
-  const font = (file: string, range: string) =>
-    `@font-face{font-family:"Source Serif 4";font-weight:500 600;font-display:swap;src:url("/fonts/source-serif-4-${file}.woff2") format("woff2");unicode-range:${range}}`;
   const html = `<!doctype html>
 <html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow"><title>${escapeHtml(`${heading} | ${copy.common.brand}`)}</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
-<style>${font("vietnamese", "U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB")}${font("latin", "U+0000-00FF,U+2000-206F")}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;align-content:center;padding:4rem 1rem;font:1.125rem/1.625 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#fff;color:#2b1c16}main{width:100%;max-width:72rem;margin:0 auto}h1{max-width:36rem;margin:2rem 0 0;font:600 clamp(2.25rem,6vw,3rem)/1.2 "Source Serif 4",Georgia,serif;text-wrap:balance}p{max-width:36rem;margin:1rem 0 0;color:#57463d}nav{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:2rem}a{display:inline-flex;align-items:center;min-height:2.75rem;padding:.5rem 1.125rem;border:1px solid #8f8077;border-radius:.625rem;font-size:.9375rem;font-weight:600;color:#2b1c16;text-decoration:none}a.primary{border-color:#33211a;background:#33211a;color:#fbe6b4}a:focus-visible{outline:3px solid #743923;outline-offset:2px}</style>
+<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;align-content:center;padding:4rem 1rem;font:1.125rem/1.625 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#fff;color:#2b1c16}main{width:100%;max-width:75rem;margin:0 auto}h1{max-width:36rem;margin:2rem 0 0;font-size:clamp(1.75rem,5vw,2.25rem);line-height:1.25;text-wrap:balance}p{max-width:36rem;margin:1rem 0 0;color:#57463d}nav{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:2rem}a{display:inline-flex;align-items:center;min-height:2.75rem;padding:.5rem 1.125rem;border:1px solid #8f8077;border-radius:.5rem;font-size:.9375rem;font-weight:600;color:#2b1c16;text-decoration:none}a.primary{border-color:#a4491c;background:#a4491c;color:#fff}a:focus-visible{outline:3px solid #743923;outline-offset:2px}</style>
 </head><body><main><img src="/brand/icon.svg" alt="" width="72" height="72"><h1>${escapeHtml(heading)}</h1><p>${escapeHtml(body)}</p><nav>${link("/", "primary", home)}${link("/create", "", list)}</nav></main></body></html>`;
   return new Response(html, { status, headers: { ...ERROR_HEADERS, "Content-Type": "text/html; charset=utf-8" } });
 }

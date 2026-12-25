@@ -132,3 +132,8 @@ export function generateOpaqueSlug(input: OpaqueSlugInput): string {
   }
   throw new SlugPrivacyError();
 }
+
+/** The listing number a visitor can quote: the short ID. A name from before short IDs may hold a unit, so it has none. */
+export function listingCode(slug: string): string | null {
+  return GENERATED_SLUG_RE.exec(slug)?.[4]?.toUpperCase() ?? null;
+}

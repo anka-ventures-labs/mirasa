@@ -43,6 +43,7 @@ const read = (p: string) => readFileSync(path.join(ROOT, p));
 const LOCALES = ["vi", "en"] as const;
 const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
 const text = (html: string) => html.replace(/<[^>]+>/g, " ");
+const cells = (html: string) => html.replace(/<[^>]+>/g, "|");
 const cfg = { ...DEFAULT_PROJECTION_CONFIG, toursOrigin: DEFAULT_PROJECTION_CONFIG.assetBase };
 
 function load(raw: unknown, slug: string, precision?: "exact" | "floor_band" | "hidden"): ListingV1 {
@@ -58,7 +59,7 @@ function listingHtml(dossier: ListingV1, locale: Locale): string {
   const page = buildPageModel(dossier, view);
   return [
     createElement(ListingHeading, { page, planSourceLabel: copy.listing.plan_badge.source_label }),
-    createElement(KeyFacts, { page, label: "facts" }),
+    createElement(KeyFacts, { page, copy }),
     createElement(PriceRail, { price: page.price, copy }),
     createElement(RoomBrowser, { rooms: page.rooms, roomsWithoutPhotos: page.roomsWithoutPhotos, tourAvailable: true, renderBadge: copy.listing.media.render_3d_badge, copy }),
     createElement(DetailSections, { page, dimensionCaveat: view.dimensionCaveat, copy }),
@@ -77,12 +78,8 @@ describe("Enfilade brand assets and palette", () => {
     expect(png.readUInt32BE(16)).toBe(180);
   });
 
-  it("self-hosts every declared font as woff2, with a Vietnamese subset", () => {
-    const css = read("src/app/globals.css").toString();
-    const fonts = [...css.matchAll(/url\("(\/fonts\/[^"]+)"\)/g)].map((m) => m[1]!);
-    expect(fonts).toHaveLength(3);
-    for (const f of fonts) expect(read(`public${f}`).subarray(0, 4).toString()).toBe("wOF2");
-    expect(css).toMatch(/vietnamese\.woff2[^}]*U\+1EA0-1EF9/);
+  it("downloads no fonts: the system sans covers Vietnamese on every device", () => {
+    expect(read("src/app/globals.css").toString()).not.toMatch(/@font-face|url\(/);
   });
 
   it("keeps text at 4.5:1 or better, and body text at 7:1", () => {
@@ -102,7 +99,7 @@ describe("Enfilade brand assets and palette", () => {
     };
     for (const surface of ["paper", "paper-2", "paper-3"]) {
       for (const ink of ["ink", "ink-2"]) expect(ratio(ink, surface), `${ink}/${surface}`).toBeGreaterThanOrEqual(7);
-      for (const ink of ["ink-3", "accent", "ok", "warn"]) expect(ratio(ink, surface), `${ink}/${surface}`).toBeGreaterThanOrEqual(4.5);
+      for (const ink of ["ink-3", "accent", "clay", "ok", "warn"]) expect(ratio(ink, surface), `${ink}/${surface}`).toBeGreaterThanOrEqual(4.5);
     }
     expect(ratio("lamp", "walnut")).toBeGreaterThanOrEqual(7);
     expect(ratio("ink-2", "lamp")).toBeGreaterThanOrEqual(4.5);
@@ -233,7 +230,8 @@ describe("listing page", () => {
       expect(seen).not.toMatch(/(Tầng|Floor)\s*16\b/i);
       expect(seen).not.toMatch(/CH\s?15/i);
     }
-    const broker = text(listingHtml(load(brokerRaw, brokerRaw.slug), locale));
+    // Between cells, so that "Mid floor" beside "61.8 m²" does not read as one phrase.
+    const broker = cells(listingHtml(load(brokerRaw, brokerRaw.slug), locale));
     expect(broker).not.toMatch(/(Tầng|Floor)\s*\d+/i);
   });
 });

@@ -1,62 +1,83 @@
-/** Title block: breadcrumb, headline, status, plan verification stamp, update date. */
+/** Title block, and the strip of key numbers under it: price, area, bedrooms, floor. */
+import type { ReactNode } from "react";
+import type { CopyDictionary } from "@/lib/listings/copy";
 import type { PageModel } from "@/lib/listings/page-model";
+import { splitFeeNote } from "./PriceRail";
+
+export function CheckBadge({ children, title }: { children: ReactNode; title?: string }) {
+  return (
+    <span title={title} className="inline-flex items-center gap-1.5 rounded-md bg-ok/10 px-2 py-1 text-sm font-semibold text-ok">
+      <svg aria-hidden viewBox="0 0 24 24" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.500 4.500 4.500L19 7.500" /></svg>
+      {children}
+    </span>
+  );
+}
 
 export function PlanStamp({ stamp, sourceLabel }: { stamp: PageModel["planStamp"]; sourceLabel: string }) {
   const verified = stamp.status === "verified";
   return (
-    <p className={`flex items-start gap-2 text-[15px] leading-snug ${verified ? "text-ok" : "text-warn"}`} data-plan-status={stamp.status} title={stamp.tooltip}>
-      <svg aria-hidden viewBox="0 0 24 24" className="mt-px size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        {verified ? <path d="M4 4h16v16H4zM8 12.5l2.8 2.8L16.5 9" /> : <path d="M4 4h16v16H4zM4 11h7V4M11 15v5" strokeDasharray="3 2.5" />}
-      </svg>
-      <span>
-        <span className="font-semibold">{stamp.label}</span>
-        {stamp.source ? <span className="block text-sm text-ink-3">{sourceLabel}: {stamp.source}</span> : null}
-      </span>
-    </p>
+    <span data-plan-status={stamp.status} className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+      {verified ? (
+        <CheckBadge title={stamp.tooltip}>{stamp.label}</CheckBadge>
+      ) : (
+        <span title={stamp.tooltip} className="rounded-md bg-warn/10 px-2 py-1 text-sm font-semibold text-warn">{stamp.label}</span>
+      )}
+      {stamp.source ? <span className="text-sm text-ink-3">{sourceLabel}: {stamp.source}</span> : null}
+    </span>
+  );
+}
+
+export function Breadcrumb({ items }: { items: Array<{ label: string; href?: string }> }) {
+  return (
+    <ol className="no-scrollbar flex items-center overflow-x-auto py-3 text-sm whitespace-nowrap text-ink-3">
+      {items.map((b, i) => (
+        <li key={`${i}-${b.label}`} className="flex items-center">
+          {i ? <span aria-hidden className="mx-1.5 text-line-strong">/</span> : null}
+          {b.href ? <a href={b.href} className="focus-ring rounded-sm py-1.5 hover:text-ink hover:underline hover:underline-offset-4">{b.label}</a> : b.label}
+        </li>
+      ))}
+    </ol>
   );
 }
 
 export function ListingHeading({ page, planSourceLabel }: { page: PageModel; planSourceLabel: string }) {
   return (
     <div data-testid="listing-heading">
-      {page.breadcrumb.length ? (
-        <ol className="flex flex-wrap items-center text-sm text-ink-3">
-          {page.breadcrumb.map((b, i) => (
-            <li key={b} className="flex items-center">
-              {i ? <span aria-hidden className="mx-1.5 text-line-strong">/</span> : null}
-              {b}
-            </li>
-          ))}
-        </ol>
-      ) : null}
-      <h1 id="listing-title" className="mt-1.5 font-display text-[1.75rem] leading-[1.18] font-semibold text-balance sm:mt-2 sm:text-[2.5rem]">
-        {page.headline}
-      </h1>
-      <div className="mt-3 flex flex-wrap items-start gap-x-6 gap-y-2">
+      <h1 id="listing-title" className="text-[1.5rem] leading-[1.25] font-bold text-balance sm:text-[1.75rem]">{page.headline}</h1>
+      {page.address ? <p className="mt-1.5 text-ink-2">{page.address}</p> : null}
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         <PlanStamp stamp={page.planStamp} sourceLabel={planSourceLabel} />
-        <p className="text-[15px] text-ink-2">
-          <span className="font-semibold text-ink">{page.status}</span>
-          {page.updated ? <span className="block text-sm text-ink-3">{page.updated}</span> : null}
-        </p>
+        <span className="text-sm text-ink-3">{page.updated ?? page.status}</span>
       </div>
     </div>
   );
 }
 
-export function KeyFacts({ page, label }: { page: PageModel; label: string }) {
-  if (!page.keyFacts.length) return null;
+export function KeyFacts({ page, copy, children }: { page: PageModel; copy: CopyDictionary; children?: ReactNode }) {
+  const { price } = page;
+  const fee = price.fees ? splitFeeNote(price.fees.badge, price.fees.text).lead : null;
+  const cell = "min-w-0";
   return (
-    <ul aria-label={label} className="grid grid-cols-2 border-y border-line sm:flex" data-testid="key-facts">
-      {page.keyFacts.map((k, i) => (
-        <li
-          key={k.key}
-          data-fact={k.key}
-          className={`flex min-h-12 flex-col justify-center py-2 sm:flex-1 sm:py-4 sm:pr-4 ${i > 1 ? "border-t border-line sm:border-t-0" : ""} ${i % 2 ? "border-l border-line pl-4" : "sm:[&:not(:first-child)]:border-l sm:[&:not(:first-child)]:border-line sm:[&:not(:first-child)]:pl-4"}`}
-        >
-          <span className="text-[17px] leading-snug font-semibold">{k.value}</span>
-          {k.note ? <span className="text-sm text-ink-3">{k.note}</span> : null}
-        </li>
-      ))}
-    </ul>
+    <div className="border-y border-line pt-4 pb-1" data-testid="key-facts">
+      <dl aria-label={copy.listing.sections.facts_title} className="grid grid-cols-2 gap-x-6 gap-y-4 sm:flex sm:flex-wrap sm:justify-between">
+        <div className={`${cell} col-span-2`} data-key="list_price">
+          <dt className="text-sm text-ink-3">{price.label}</dt>
+          <dd>
+            <span className="text-xl leading-snug font-bold text-clay">{price.headline ?? price.askLabel}{price.suffix}</span>
+            {fee ? <span className={`block max-w-[15rem] text-sm leading-snug ${price.fees!.state === "confirmed" ? "text-ok" : "text-warn"}`}>{fee}</span> : null}
+          </dd>
+        </div>
+        {page.keyFacts.map((k) => (
+          <div key={k.key} className={cell} data-key={k.key}>
+            <dt className="text-sm text-ink-3">{k.label}</dt>
+            <dd>
+              <span className="text-xl leading-snug font-bold">{k.value}</span>
+              {k.note ? <span className="block text-sm text-ink-3">{k.note}</span> : null}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {children ? <div className="mt-2 flex flex-wrap items-center gap-x-6 text-[15px]">{children}</div> : null}
+    </div>
   );
 }

@@ -235,7 +235,7 @@ export function IntakeWorkspace({ draftId, locale, copy, rightsNotice, links }: 
 
   if (load.state === "loading") {
     return (
-      <div className="mx-auto w-full max-w-6xl" role="status" aria-live="polite">
+      <div className="mx-auto w-full max-w-[75rem]" role="status" aria-live="polite">
         <span className="sr-only">{copy.common.loading}</span>
         <div aria-hidden className="h-8 w-2/3 max-w-md animate-pulse rounded-xl bg-paper-2" />
         <div aria-hidden className="mt-3 h-4 w-full max-w-xl animate-pulse rounded bg-paper-2" />
@@ -312,7 +312,7 @@ export function IntakeWorkspace({ draftId, locale, copy, rightsNotice, links }: 
 
   return (
     <div
-      className="mx-auto w-full max-w-6xl"
+      className="mx-auto w-full max-w-[75rem]"
       data-testid="intake-workspace"
       onKeyDown={(e) => {
         if (e.key === "Escape" && highlight) setHighlight(null);

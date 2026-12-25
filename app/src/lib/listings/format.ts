@@ -34,6 +34,13 @@ export function factDisplay(fact: FactEntry | undefined, locale: Locale): string
   return fact.display ? fact.display[locale] : null;
 }
 
+/** Names of places are the same in both languages, so a fact without `display` is still a name. */
+export const PLACE_KEYS = ["building_name", "subdivision_name", "ward", "district", "city"];
+
+export function placeName(fact: FactEntry | undefined, locale: Locale): string | null {
+  return factDisplay(fact, locale) ?? (fact?.state === "confirmed" && typeof fact.value === "string" ? fact.value : null);
+}
+
 export function factNote(fact: FactEntry | undefined, locale: Locale): string | null {
   if (!fact || (fact.state !== "confirmed" && fact.state !== "excluded") || !fact.note) return null;
   return typeof fact.note === "string" ? fact.note : fact.note[locale];

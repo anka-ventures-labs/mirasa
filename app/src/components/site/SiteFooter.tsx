@@ -47,7 +47,7 @@ export function SiteFooter({
   ];
   return (
     <footer className="border-t border-line bg-paper-2" data-testid="site-footer">
-      <div className="mx-auto grid max-w-6xl gap-x-8 gap-y-8 px-4 pt-12 pb-8 sm:px-6 md:grid-cols-[1.4fr_2fr]">
+      <div className="mx-auto grid max-w-[75rem] gap-x-8 gap-y-8 px-4 pt-12 pb-8 sm:px-6 md:grid-cols-[1.4fr_2fr]">
         <div>
           <a href={at("/")} aria-label={copy.site.header.brand_aria} className="focus-ring inline-flex min-h-11 items-center rounded-md">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -72,7 +72,7 @@ export function SiteFooter({
           ))}
         </div>
       </div>
-      <div className={`mx-auto max-w-6xl px-4 sm:px-6 ${actionBarSpace ? "pb-28 lg:pb-8" : "pb-[max(2rem,env(safe-area-inset-bottom))]"}`}>
+      <div className={`mx-auto max-w-[75rem] px-4 sm:px-6 ${actionBarSpace ? "pb-28 lg:pb-8" : "pb-[max(2rem,env(safe-area-inset-bottom))]"}`}>
         <div className="flex flex-col gap-x-6 gap-y-1.5 border-t border-line pt-5 text-sm text-ink-3 sm:flex-row sm:flex-wrap sm:justify-between">
           <p>{F.copyright}</p>
           <p>{F.platform_note}</p>

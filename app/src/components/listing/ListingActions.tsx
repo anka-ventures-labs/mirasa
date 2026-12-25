@@ -85,22 +85,6 @@ export function JumpToRoomButton({
   );
 }
 
-export function OpenMiraChip({ chip, children }: { chip: string; children: ReactNode }) {
-  return (
-    <button type="button" onClick={() => emitListingEvent("mirasa:open-mira", { chip })} className="btn btn-secondary !font-medium">
-      {children}
-    </button>
-  );
-}
-
-export function OpenMiraButton({ children, className = "btn btn-secondary w-full" }: { children: ReactNode; className?: string }) {
-  return (
-    <button type="button" onClick={() => emitListingEvent("mirasa:open-mira", {})} className={className}>
-      {children}
-    </button>
-  );
-}
-
 /** A photograph that links to its original file and opens the lightbox when scripts run. */
 export function PhotoLink({ photoId, href, ariaLabel, className, children }: { photoId: string; href: string; ariaLabel: string; className?: string; children: ReactNode }) {
   return (

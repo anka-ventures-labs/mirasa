@@ -13,8 +13,10 @@ import {
   formatMoney,
   formatMoneyCompact,
   formatNumber,
+  PLACE_KEYS,
+  placeName,
 } from "./format";
-import { bundleUrl, mediaLabel, photoId, posterUrl, sortedMedia, videoPosterUrl } from "./media";
+import { bundleUrl, mediaLabel, photoId, posterUrl, sortedMedia, stillUrl, videoPosterUrl } from "./media";
 import { listingDisplayTitle } from "./projection";
 import type { FactEntry, ListingV1, Locale } from "./schema";
 
@@ -68,7 +70,10 @@ export type ListingView = {
     src: string;
     sizeMb: number | null;
     views: TourView[];
+    /** A real photo. */
     poster: string | null;
+    /** A picture taken inside the tour; the only one that may be labelled 3D. */
+    still: string | null;
     bundleSha: string;
   } | null;
   faq: Array<{ id: string; question: string; answer: string }>;
@@ -159,6 +164,7 @@ export function factValueText(key: string, fact: FactEntry, locale: Locale): str
   const v = fact.value;
   if (Array.isArray(v)) return itemListText(v, locale);
   if (typeof v === "string") {
+    if (PLACE_KEYS.includes(key)) return v;
     const table = enumLabelTable(key, getCopy(locale));
     return table?.[v] ?? null;
   }
@@ -188,7 +194,7 @@ export function buildListingView(
 
   // Location line: project · district · city (building is part of the title).
   const location = ["subdivision_name", "district", "city"]
-    .map((k) => factDisplay(f[k], locale))
+    .map((k) => placeName(f[k], locale))
     .filter((s): s is string => Boolean(s))
     .join(" · ");
 
@@ -337,6 +343,7 @@ export function buildListingView(
           sizeMb: bytesToMb(dossier.tour.initial_bytes),
           views: views.map((v) => ({ id: v.id, label: viewLabels.get(v.id)! })),
           poster: posterUrl(dossier, config.assetBase),
+          still: stillUrl(dossier, config.assetBase),
           bundleSha: dossier.tour.bundle_sha256,
         }
       : null;

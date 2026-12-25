@@ -86,7 +86,7 @@ describe("locked copy loader", () => {
         }),
       );
       expect(html).toContain('data-testid="top-bar-supply-cta"');
-      expect(html).toContain(copy.site.header.nav_list_property);
+      expect(html).toContain(copy.portal.nav_post);
       expect(html).toContain(supplyHref.replaceAll("&", "&amp;"));
     }
   });
@@ -205,7 +205,7 @@ describe("unit-precision privacy guard", () => {
     return [
       JSON.stringify(page),
       renderToStaticMarkup(createElement(ListingHeading, { page, planSourceLabel: copy.listing.plan_badge.source_label })),
-      renderToStaticMarkup(createElement(KeyFacts, { page, label: "facts" })),
+      renderToStaticMarkup(createElement(KeyFacts, { page, copy })),
       renderToStaticMarkup(createElement(PriceRail, { price: page.price, copy })),
       renderToStaticMarkup(createElement(DetailSections, { page, dimensionCaveat: view.dimensionCaveat, copy })),
       renderToStaticMarkup(

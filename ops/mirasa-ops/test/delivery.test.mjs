@@ -108,6 +108,32 @@ test("a standalone export verifies and bundles as before", () => {
   assert.throws(() => buildTourBundle(root), /listingKey/, "no bundle may borrow a listing");
 });
 
+test("a picture from inside the tour is listed as one, and is never a copy of a photo", async (t) => {
+  const { root } = build("standalone");
+  assert.equal(buildTourBundle(root, { listingKey: KEY }).manifest.still, undefined);
+  const still = path.join(root, "tour-still.jpg");
+  writeFileSync(still, jpeg(1600, 900));
+  assert.deepEqual(verifyExport(root).errors, []);
+  const { manifest } = buildTourBundle(root, { listingKey: KEY });
+  assert.deepEqual(manifest.still, { path: "tour-still.jpg", sha256: sha(jpeg(1600, 900)), bytes: jpeg(1600, 900).length, width: 1600, height: 900 });
+  assert(manifest.files.some((f) => f.path === "tour-still.jpg"));
+  // The poster, the picture for shared links and a gallery photo.
+  for (const photo of [jpeg(1280, 720), jpeg(1200, 630)]) {
+    writeFileSync(still, photo);
+    assert.throws(() => buildTourBundle(root, { listingKey: KEY }), /copy of a real photo/);
+  }
+  writeFileSync(still, jpeg(640, 360));
+  assert.throws(() => buildTourBundle(root, { listingKey: KEY }), /960x540/);
+
+  const read = await readManifest();
+  if (typeof read === "string") return t.skip(read);
+  assert.deepEqual(read(manifest).issues, [], "the site publishes what this tool makes");
+  assert(read({ ...manifest, still: undefined }).issues.length > 0, "a still nobody declared");
+  const poster = { sha256: manifest.poster.sha256, bytes: manifest.poster.bytes };
+  const files = manifest.files.map((f) => (f.path === "tour-still.jpg" ? { ...f, ...poster } : f));
+  assert.match(read({ ...manifest, files, still: { ...manifest.still, ...poster } }).issues.join(), /copy of a real photo/);
+});
+
 test("a delivery export lists its four sidecars, never the engine's, and matches the v1 schema", () => {
   const { root, godot } = build("delivery");
   assert.deepEqual(verifyExport(root).errors, []);

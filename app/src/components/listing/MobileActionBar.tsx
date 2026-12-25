@@ -7,6 +7,7 @@
  */
 import { useEffect, useState } from "react";
 import { useOptionalMira } from "@/components/tour/MiraContext";
+import { ChatIcon } from "@/components/tour/MiraDrawer";
 import { emitListingEvent, onListingEvent } from "@/lib/listings/events";
 
 export function MobileActionBar({
@@ -34,13 +35,13 @@ export function MobileActionBar({
   const hidden = tourActive || formVisible || (mira ? mira.drawer !== "closed" : false);
   return (
     <div hidden={hidden} className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper pb-[env(safe-area-inset-bottom)] lg:hidden" data-testid="mobile-action-bar">
-      <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2.5 sm:px-6">
+      <div className="mx-auto flex max-w-[75rem] items-center gap-2 px-4 py-2.5 sm:px-6">
         <p className="mr-auto min-w-0 leading-tight">
-          <span className="font-semibold">{price.headline}</span>
-          {price.suffix ? <span className="text-sm text-ink-2">{price.suffix}</span> : null}
+          <span className="font-bold text-clay">{price.headline}{price.suffix}</span>
           {note ? <span className="block text-xs text-warn">{note}</span> : null}
         </p>
-        <button type="button" onClick={() => (mira ? mira.openDrawer() : emitListingEvent("mirasa:open-mira", {}))} aria-label={copy.miraAria} className="btn btn-secondary !px-3.5" data-testid="mobile-mira">
+        <button type="button" onClick={() => (mira ? mira.openDrawer() : emitListingEvent("mirasa:open-mira", {}))} aria-label={copy.miraAria} className="btn btn-secondary !px-3" data-testid="mobile-mira">
+          <ChatIcon />
           {copy.mira}
         </button>
         <a href="#contact" onClick={() => emitListingEvent("mirasa:open-lead", {})} className="btn btn-primary !px-4 whitespace-nowrap" data-testid="mobile-book">

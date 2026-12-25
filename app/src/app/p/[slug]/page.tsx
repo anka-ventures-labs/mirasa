@@ -6,31 +6,34 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AskOwnerDialog } from "@/components/listing/AskOwnerDialog";
-import { DetailSections } from "@/components/listing/DetailSections";
+import { Description, DetailSections, H2 } from "@/components/listing/DetailSections";
 import { HeroMedia } from "@/components/listing/HeroMedia";
 import { LeadForm } from "@/components/listing/LeadForm";
-import { OpenMiraChip } from "@/components/listing/ListingActions";
-import { KeyFacts, ListingHeading } from "@/components/listing/ListingHeading";
+import { Breadcrumb, KeyFacts, ListingHeading } from "@/components/listing/ListingHeading";
 import { MobileActionBar } from "@/components/listing/MobileActionBar";
 import { OwnerBar } from "@/components/listing/OwnerBar";
 import { PhotoLightbox } from "@/components/listing/PhotoLightbox";
-import { PriceRail } from "@/components/listing/PriceRail";
+import { MoveInCosts, PriceRail } from "@/components/listing/PriceRail";
 import { RoomBrowser } from "@/components/listing/RoomBrowser";
+import { RoomStrip } from "@/components/listing/RoomStrip";
 import { ShareButton } from "@/components/listing/ShareButton";
 import { SupplyCtaBanner } from "@/components/listing/SupplyCtaBanner";
 import { VideoSection } from "@/components/listing/VideoSection";
 import { normalizeRefCode, resolveSupplyCtaHref } from "@/components/intake/supply-cta";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { SiteHeader } from "@/components/site/SiteHeader";
+import { MiraChatBox } from "@/components/tour/MiraChatBox";
 import { MiraRoot } from "@/components/tour/MiraContext";
 import { TourStage } from "@/components/tour/TourStage";
 import { getListingPageConfig } from "@/lib/listings/config";
 import { COPY_VERSION, getCopy, resolveLocale } from "@/lib/listings/copy";
+import { formatListingDate } from "@/lib/listings/format";
 import { interpolate } from "@/lib/listings/interpolate";
 import { getPublishedListing } from "@/lib/listings/loader";
 import { buildPageModel } from "@/lib/listings/page-model";
 import { buildJsonLd, buildShareMetadata, canonicalUrl, serializeJsonLd, toNextMetadata } from "@/lib/listings/projection";
 import { buildQuickChips, prioritizeChips } from "@/lib/listings/quick";
+import { listingCode } from "@/lib/listings/slug";
 import { buildListingView } from "@/lib/listings/view-model";
 import { localizedPath } from "@/lib/site/locale";
 
@@ -87,13 +90,18 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
   const localeHref = (target: "vi" | "en") => localizedPath(`/p/${dossier.slug}${ref ? `?ref=${encodeURIComponent(ref)}` : ""}`, target);
   const support = copy.site.footer.support_email;
   const reportHref = `mailto:${support}?subject=${encodeURIComponent(`${L.report.link_label}: ${dossier.slug}`)}`;
-  const heroActions = (
-    <>
-      {view.photos.length ? <a href="#photos" className="btn btn-secondary min-h-[3.25rem] sm:min-h-11">{interpolate(L.media.tab_photos, { count: view.photos.length })}</a> : null}
-      {view.video ? <a href="#video" className="btn btn-secondary hidden sm:inline-flex">{L.media.watch_video_cta}</a> : null}
-      <ShareButton url={shareUrl} title={view.shareTitle} label={L.media.share_cta} copiedLabel={copy.common.copied} className="btn btn-secondary hidden sm:inline-flex" />
-    </>
-  );
+  const P = copy.portal;
+  const deal = dossier.property_type === "ResidentialLease" ? "rent" : "sale";
+  const listHref = localizedPath(deal === "rent" ? "/#homes" : "/?deal=sale#homes", locale);
+  const postedAt = formatListingDate(dossier.published_at, locale);
+  const tabs = [
+    view.tour ? { href: "#tour", label: P.detail_tab_3d } : null,
+    view.photos.length ? { href: "#photos", label: interpolate(P.detail_tab_photos, { n: view.photos.length }) } : null,
+    view.video ? { href: "#video", label: P.detail_tab_video } : null,
+  ].filter((t): t is { href: string; label: string } => t !== null);
+  const strip = page.rooms
+    .slice(0, 7)
+    .map((r) => ({ id: r.id, label: r.label, viewId: view.tour ? r.viewId : null, photo: { id: r.photos[0]!.id, src: r.photos[0]!.src } }));
 
   return (
     <MiraRoot
@@ -109,7 +117,15 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
           network_error: copy.common.network_error,
           retry: copy.common.retry,
         },
-        quick: { section_title: L.quick_answers.section_title },
+        chat: {
+          mira_name: P.mira_name,
+          mira_role: P.mira_role,
+          mira_greeting: P.mira_greeting,
+          mira_suggest_label: P.mira_suggest_label,
+          mira_placeholder: P.mira_placeholder,
+          mira_send: P.mira_send,
+          mira_expand: P.mira_expand,
+        },
         askOwnerChip: L.fact_states.ask_owner_chip,
         contactChip: L.fact_states.contact_for_detail_chip,
       }}
@@ -125,52 +141,70 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
         <SiteHeader locale={locale} copy={copy} localeHref={localeHref} supplyHref={supplyHref} sticky />
         <OwnerBar slug={dossier.slug} locale={locale} shareUrl={shareUrl} copied={copy.common.copied} copy={L.price_panel} />
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-20 sm:px-6 sm:pt-6">
-          <section aria-label={view.tour ? L.hero.tour_ready_badge : L.sections.gallery_title} data-testid="tour-section">
-            {view.tour ? (
-              <TourStage
-                locale={locale}
-                tour={view.tour}
-                photos={view.photos.map((p) => ({ id: p.id, label: p.label, view: p.viewId }))}
-                toursOrigin={config.toursOrigin}
-                tourMode={config.tourMode}
-                initialView={initialView}
-                title={page.headline}
-                supplyCtaHref={supplyHref}
-                heroPhotos={heroPhotos}
-                photoCount={view.photos.length}
-                actions={heroActions}
-                copy={{
-                  enterWithoutSize: copy.landing.hero.enter_3d_cta,
-                  media: L.media,
-                  renderCaption: page.renderCaption,
-                  openPhoto: copy.hud.open_photo_chip,
-                  tourCard: L.tour_card,
-                  hud: { eyebrow: copy.hud.eyebrow, jump_to_room_chip: copy.hud.jump_to_room_chip, mira_button_label: copy.hud.mira_button_label },
-                  common: { close: copy.common.close, copied: copy.common.copied, cancel: copy.common.cancel },
-                  tourReady: L.hero.tour_ready_badge,
-                }}
-              />
-            ) : (
-              <>
-                <HeroMedia photos={heroPhotos} photoCount={view.photos.length} render={null} copy={{ openPhoto: copy.hud.open_photo_chip, realCaption: L.media.real_photo_caption, viewAll: L.media.view_all_photos }} />
-                <div className="mt-3 flex flex-wrap gap-2 sm:mt-4">{heroActions}</div>
-              </>
-            )}
-          </section>
+        <main className="mx-auto w-full max-w-[75rem] flex-1 px-4 pb-20 sm:px-6">
+          <nav aria-label={copy.site.header.nav_explore}>
+            <Breadcrumb items={[{ label: deal === "rent" ? P.nav_rent : P.nav_buy, href: listHref }, ...page.breadcrumb.map((label) => ({ label }))]} />
+          </nav>
+          {/* Phones read: 3D, title, price, description, Mira, details. Desktop keeps contact and Mira beside it all. */}
+          <div className="grid gap-x-8 lg:grid-cols-[minmax(0,1fr)_21.5rem]">
+            <div className="min-w-0 lg:col-start-1">
+              <section aria-label={view.tour ? L.hero.tour_ready_badge : L.sections.gallery_title} className="max-sm:-mx-4" data-testid="tour-section">
+                {view.tour ? (
+                  <TourStage
+                    locale={locale}
+                    tour={view.tour}
+                    photos={view.photos.map((p) => ({ id: p.id, label: p.label, view: p.viewId }))}
+                    toursOrigin={config.toursOrigin}
+                    tourMode={config.tourMode}
+                    initialView={initialView}
+                    autoEnter={first(sp.enter) === "1"}
+                    title={page.headline}
+                    supplyCtaHref={supplyHref}
+                    copy={{
+                      stage: { title: P.detail_stage_title, note: P.detail_stage_note, enter: P.detail_enter },
+                      media: L.media,
+                      renderCaption: page.renderCaption,
+                      tourCard: L.tour_card,
+                      hud: { eyebrow: copy.hud.eyebrow, jump_to_room_chip: copy.hud.jump_to_room_chip, mira_button_label: copy.hud.mira_button_label },
+                      common: { close: copy.common.close, copied: copy.common.copied, cancel: copy.common.cancel },
+                      tourReady: L.hero.tour_ready_badge,
+                    }}
+                  />
+                ) : (
+                  <>
+                    <HeroMedia photos={heroPhotos} photoCount={view.photos.length} copy={{ openPhoto: copy.hud.open_photo_chip, realCaption: L.media.real_photo_caption, viewAll: L.media.view_all_photos }} />
+                    <p className="px-4 py-2.5 text-[15px] text-ink-2 sm:px-0">{P.detail_3d_none}</p>
+                  </>
+                )}
+                {tabs.length > 1 ? (
+                  <nav aria-label={L.sections.gallery_title} className="flex border-y border-line sm:rounded-b-lg sm:border-x" data-testid="media-tabs">
+                    {tabs.map((t, i) => (
+                      <a key={t.href} href={t.href} className={`focus-ring flex min-h-12 flex-auto items-center justify-center px-2 text-center text-sm whitespace-nowrap sm:flex-1 sm:text-[15px] font-semibold -outline-offset-2 ${i ? "border-l border-line text-ink-2 hover:bg-paper-2 hover:text-ink" : "bg-walnut text-paper sm:rounded-bl-lg"}`}>{t.label}</a>
+                    ))}
+                  </nav>
+                ) : null}
+                <RoomStrip rooms={strip} label={P.detail_rooms_title} hint={P.detail_rooms_link} />
+              </section>
 
-          <div className="mt-6 grid gap-x-14 sm:mt-10 lg:grid-cols-[minmax(0,1fr)_21.5rem]">
-            <div className="min-w-0 space-y-5 lg:space-y-7">
-              <ListingHeading page={page} planSourceLabel={L.plan_badge.source_label} />
-              <KeyFacts page={page} label={L.sections.facts_title} />
-            </div>
-            <div className="mt-5 min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0">
-              <div className="lg:sticky lg:top-[5.5rem]">
-                <PriceRail price={page.price} copy={copy} />
+              <div className="mt-5 space-y-5 sm:mt-6">
+                <ListingHeading page={page} planSourceLabel={L.plan_badge.source_label} />
+                <KeyFacts page={page} copy={copy}>
+                  <ShareButton url={shareUrl} title={view.shareTitle} label={P.detail_share} copiedLabel={copy.common.copied} className="text-link gap-1.5 !text-ink-2 !no-underline hover:!underline" />
+                  <a href={reportHref} className="text-link !text-ink-2 !no-underline hover:!underline" data-testid="report-listing">{P.detail_report}</a>
+                </KeyFacts>
+                <Description page={page} copy={copy} />
               </div>
             </div>
 
-            <div className="mt-12 min-w-0 space-y-14 lg:col-start-1">
+            <aside aria-label={P.contact_title} className="mt-8 min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0">
+              <div className="flex flex-col gap-4 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)]">
+                <PriceRail price={page.price} copy={copy} className="shrink-0 max-lg:hidden" />
+                <MiraChatBox className="h-[29rem] lg:h-[27rem] lg:min-h-[19rem] lg:shrink" />
+              </div>
+            </aside>
+
+            <div className="mt-10 min-w-0 space-y-10 lg:col-start-1">
+              <MoveInCosts moveIn={page.price.moveIn} copy={copy} />
               <RoomBrowser rooms={page.rooms} roomsWithoutPhotos={page.roomsWithoutPhotos} tourAvailable={Boolean(view.tour)} renderBadge={L.media.render_3d_badge} copy={copy} />
 
               {view.video ? (
@@ -182,20 +216,9 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
 
               <DetailSections page={page} dimensionCaveat={view.dimensionCaveat} copy={copy} />
 
-              <section aria-labelledby="quick-title" className="rounded-xl bg-paper-2 p-5 sm:p-6" data-testid="quick-answers">
-                <h2 id="quick-title" className="font-display text-2xl leading-tight font-semibold">{L.quick_answers.section_title}</h2>
-                <p className="mt-1.5 text-[15px] leading-relaxed text-ink-2">{copy.mira.drawer_subtitle}</p>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {chips.map((c) => (
-                    <OpenMiraChip key={c.key} chip={c.key}>{c.label}</OpenMiraChip>
-                  ))}
-                </div>
-                <p className="mt-3 text-sm text-ink-3">{copy.mira.quota.free_quick_note}</p>
-              </section>
-
               {view.faq.length ? (
                 <section aria-labelledby="faq-title">
-                  <h2 id="faq-title" className="font-display text-[1.75rem] leading-tight font-semibold">{L.sections.faq_title}</h2>
+                  <h2 id="faq-title" className={H2}>{L.sections.faq_title}</h2>
                   <dl className="mt-3 border-b border-line">
                     {view.faq.map((q) => (
                       <div key={q.id} className="border-t border-line py-4">
@@ -221,9 +244,7 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
                   termsHref: localizedPath("/terms", locale),
                   termsLabel: copy.auth_account.signin.terms_link_label,
                 }}
-                reportHref={reportHref}
                 copy={{
-                  report: L.report.link_label,
                   form: L.lead_form,
                   common: {
                     unknown_error: copy.common.unknown_error,
@@ -232,6 +253,20 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
                   },
                 }}
               />
+
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-y border-line py-4 sm:grid-cols-4" data-testid="listing-meta">
+                {[
+                  [P.detail_meta_posted, postedAt],
+                  [P.detail_meta_updated, formatListingDate(dossier.modification_timestamp, locale)],
+                  [P.detail_meta_type, deal === "rent" ? P.nav_rent : P.nav_buy],
+                  [P.detail_meta_id, listingCode(dossier.slug)],
+                ].map(([label, value]) => value ? (
+                  <div key={label}>
+                    <dt className="text-sm text-ink-3">{label}</dt>
+                    <dd className="font-semibold">{value}</dd>
+                  </div>
+                ) : null)}
+              </dl>
             </div>
           </div>
 
