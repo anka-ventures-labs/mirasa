@@ -127,7 +127,7 @@ export function MiraRoot({ children, ...chatProps }: MiraRootProps) {
   const applyPause = useCallback((host: TourBridgeHost | null, state: DrawerState, focused: boolean) => {
     if (!host) return;
     void host.setPause("host", state !== "closed");
-    void host.setPause("chat-input", state !== "closed" && focused);
+    void host.setPause("chat-input", focused);
   }, []);
 
   useEffect(() => {

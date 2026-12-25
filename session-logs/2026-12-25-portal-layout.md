@@ -33,3 +33,19 @@ listings. Not shown, because we do not have them: number of views, similar listi
   hides the unit and kills old links. Before that, every public photo, the plan, the video and the tour have to be looked at for
   the unit, floor and stack. The owner decides.
 - The live bundle has no still yet. The next publication of ZR3-1615 brings it.
+
+## Review by Codex Astra, and what came of it
+
+Two findings blocked, both fixed: an owner's note could name the exact floor of a home that only shows its band (`privacy.ts` knows
+floors now, in both languages), and every bundle with `tour-still.jpg` failed publication, because the site's list of allowed files
+did not have it. The tool's own test had not asked the site. It does now.
+
+Also fixed: a copy of a gallery photo passing as a still, places without a display text missing from search and titles, houses called
+flats, square feet and dollars compared with metres and dong, a tour that ran on while somebody typed, an old room wish overruling a
+newer one, and in the chat two questions at once, a retry that could be charged twice, and a question lost with an expired sign-in.
+The last five are test T9 in `foundation/acceptance/bridge.mjs`. All new tests fail on the code before.
+
+- A house gets the names of its place as title and no opening sentence, until there is copy for houses.
+- A home priced in another currency matches no price band and sorts last.
+- Not done: decoding a JPEG on the server before publication. It applies to every photo, not only the still, and all of them come from our own tool.
+- The exporter does not know the still yet. That belongs to `foundation/tools/still.py`, on the branch of pull request 9.

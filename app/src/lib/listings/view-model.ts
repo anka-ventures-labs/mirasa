@@ -13,6 +13,8 @@ import {
   formatMoney,
   formatMoneyCompact,
   formatNumber,
+  PLACE_KEYS,
+  placeName,
 } from "./format";
 import { bundleUrl, mediaLabel, photoId, posterUrl, sortedMedia, stillUrl, videoPosterUrl } from "./media";
 import { listingDisplayTitle } from "./projection";
@@ -162,6 +164,7 @@ export function factValueText(key: string, fact: FactEntry, locale: Locale): str
   const v = fact.value;
   if (Array.isArray(v)) return itemListText(v, locale);
   if (typeof v === "string") {
+    if (PLACE_KEYS.includes(key)) return v;
     const table = enumLabelTable(key, getCopy(locale));
     return table?.[v] ?? null;
   }
@@ -191,7 +194,7 @@ export function buildListingView(
 
   // Location line: project · district · city (building is part of the title).
   const location = ["subdivision_name", "district", "city"]
-    .map((k) => factDisplay(f[k], locale))
+    .map((k) => placeName(f[k], locale))
     .filter((s): s is string => Boolean(s))
     .join(" · ");
 

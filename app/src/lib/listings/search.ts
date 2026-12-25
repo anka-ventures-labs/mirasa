@@ -5,7 +5,7 @@
  * filter on that fact: the page must not hint at what the owner chose not to say.
  */
 import { interpolate, type CopyDictionary } from "./copy";
-import { confirmedNumber, factDisplay } from "./format";
+import { confirmedNumber, PLACE_KEYS, placeName } from "./format";
 import type { ListingV1 } from "./schema";
 
 type PortalCopy = CopyDictionary["portal"];
@@ -104,20 +104,30 @@ function inBand(value: number | null, band: string, unit = 1): boolean {
   return value >= Number(a) * unit && (!b || value < Number(b) * unit);
 }
 
-const PLACE_KEYS = ["building_name", "subdivision_name", "ward", "district", "city"];
+/** The price in VND, which the bands are in. Another currency is no answer to a band in millions. */
+function priceVnd(d: ListingV1): number | null {
+  const fact = d.fields.list_price;
+  return fact?.state === "confirmed" && (fact.currency ?? "VND") === "VND" ? confirmedNumber(d, "list_price") : null;
+}
+
+function areaSqm(d: ListingV1): number | null {
+  const fact = d.fields.living_area;
+  const area = confirmedNumber(d, "living_area");
+  return area !== null && fact?.state === "confirmed" && fact.units === "SquareFeet" ? area * 0.09290304 : area;
+}
 
 export function matches(d: ListingV1, s: SearchQuery): boolean {
   if (dealOf(d) !== s.deal) return false;
   if (s.type && d.property_sub_type !== s.type) return false;
   if (s.tour && !d.tour) return false;
-  if (!inBand(confirmedNumber(d, "list_price"), s.price, PRICE_UNIT[s.deal])) return false;
-  if (!inBand(confirmedNumber(d, "living_area"), s.area)) return false;
+  if (!inBand(priceVnd(d), s.price, PRICE_UNIT[s.deal])) return false;
+  if (!inBand(areaSqm(d), s.area)) return false;
   if (s.beds) {
     const beds = confirmedNumber(d, "bedrooms_total");
     if (beds === null || (s.beds.endsWith("+") ? beds < parseInt(s.beds, 10) : beds !== Number(s.beds))) return false;
   }
   if (s.q) {
-    const place = plain(PLACE_KEYS.flatMap((k) => [factDisplay(d.fields[k], "vi"), factDisplay(d.fields[k], "en")]).filter(Boolean).join(" "));
+    const place = plain(PLACE_KEYS.flatMap((k) => [placeName(d.fields[k], "vi"), placeName(d.fields[k], "en")]).filter(Boolean).join(" "));
     if (!plain(s.q).split(/[\s,.]+/).filter(Boolean).every((word) => place.includes(word))) return false;
   }
   return true;
@@ -127,10 +137,9 @@ export function searchListings(all: readonly ListingV1[], s: SearchQuery): Listi
   const found = all.filter((d) => matches(d, s));
   if (s.sort === "newest") return found; // The catalogue is already newest first.
   const dir = s.sort === "price_low" ? 1 : -1;
-  const price = (d: ListingV1) => confirmedNumber(d, "list_price");
-  // A home without a stated price goes last either way.
+  // A home without a stated price in VND goes last either way.
   return [...found].sort((a, b) => {
-    const [x, y] = [price(a), price(b)];
+    const [x, y] = [priceVnd(a), priceVnd(b)];
     if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
     return (x - y) * dir;
   });

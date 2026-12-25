@@ -1,7 +1,7 @@
 /** One home in the results. The 3D still is the large picture: it is what no other portal has. */
 import { CubeIcon } from "@/components/listing/ListingActions";
 import { CheckBadge } from "@/components/listing/ListingHeading";
-import { confirmedNumber, factDisplay, formatListingDate } from "@/lib/listings/format";
+import { confirmedNumber, factDisplay, formatListingDate, placeName } from "@/lib/listings/format";
 import { interpolate, type CopyDictionary } from "@/lib/listings/copy";
 import type { PageModel } from "@/lib/listings/page-model";
 import type { ListingV1, Locale } from "@/lib/listings/schema";
@@ -30,7 +30,7 @@ export function ListingCard({ home, locale, copy }: { home: Home; locale: Locale
   const baths = confirmedNumber(dossier, "bathrooms_total_integer");
   const floor = f.floor_level?.state === "confirmed" ? factValueText("floor_level", f.floor_level, locale) : f.floor_band?.state === "confirmed" ? factValueText("floor_band", f.floor_band, locale) : null;
   const numbers = [factDisplay(f.living_area, locale), beds === null ? null : interpolate(P.beds_short, { n: beds }), baths === null ? null : interpolate(P.baths_short, { n: baths }), floor].filter(Boolean);
-  const place = [factDisplay(f.district, locale), factDisplay(f.city, locale)].filter(Boolean).join(", ");
+  const place = [placeName(f.district, locale), placeName(f.city, locale)].filter(Boolean).join(", ");
   const posted = formatListingDate(dossier.published_at, locale);
   return (
     <article className="overflow-hidden rounded-xl border border-line" data-testid="listing-card">

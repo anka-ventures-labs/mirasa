@@ -10,7 +10,7 @@
  */
 import { fieldApplies, fieldLabel, getCopy, interpolate } from "./copy";
 import { describeListing, listingHeadline } from "./describe";
-import { confirmedNumber, factDisplay, factNote, formatListingDate, formatMoney } from "./format";
+import { confirmedNumber, factNote, formatListingDate, formatMoney, placeName } from "./format";
 import type { FactEntry, ListingV1, Locale } from "./schema";
 import { factValueText, roomLabel, type ListingView, type PhotoView } from "./view-model";
 
@@ -206,9 +206,9 @@ export function buildPageModel(dossier: ListingV1, view: ListingView): PageModel
   };
   const rows = (keys: string[]) => keys.map(row).filter((r): r is DetailRow => r !== null && (r.value !== null || r.state === "unknown"));
 
-  const building = factDisplay(f.building_name, locale) ?? "";
-  const subdivision = factDisplay(f.subdivision_name, locale) ?? "";
-  const breadcrumb = [factDisplay(f.city, locale), factDisplay(f.district, locale), subdivision, building].filter((s): s is string => Boolean(s));
+  const building = placeName(f.building_name, locale) ?? "";
+  const subdivision = placeName(f.subdivision_name, locale) ?? "";
+  const breadcrumb = [placeName(f.city, locale), placeName(f.district, locale), subdivision, building].filter((s): s is string => Boolean(s));
 
   // Key facts strip. The label is beside it, so "2 bedrooms" is just "2".
   const compact = (key: string, value: string) => (key === "living_area" ? value : String(confirmedNumber(dossier, key) ?? value));
@@ -270,7 +270,7 @@ export function buildPageModel(dossier: ListingV1, view: ListingView): PageModel
   }
   const costs = [...missingTerms, ...rows(COST_KEYS)];
 
-  const areaText = ["ward", "district", "city"].map((k) => factDisplay(f[k], locale)).filter(Boolean).join(", ");
+  const areaText = ["ward", "district", "city"].map((k) => placeName(f[k], locale)).filter(Boolean).join(", ");
   const buildingRows: DetailRow[] = [];
   for (const key of ["subdivision_name", "building_name"]) {
     const r = row(key);
@@ -292,7 +292,7 @@ export function buildPageModel(dossier: ListingV1, view: ListingView): PageModel
   }
 
   const updated = formatListingDate(dossier.modification_timestamp, locale);
-  const place = [building, subdivision, factDisplay(f.district, locale), factDisplay(f.city, locale)].filter(Boolean).join(", ");
+  const place = [building, subdivision, placeName(f.district, locale), placeName(f.city, locale)].filter(Boolean).join(", ");
 
   const known = (r: DetailRow | null): r is DetailRow => r !== null && r.state !== "unknown" && r.value !== null;
   const feeRow = row("taxes_and_fees_included");

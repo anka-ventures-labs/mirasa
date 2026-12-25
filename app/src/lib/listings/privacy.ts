@@ -19,7 +19,7 @@ export function stricterPrecision(a: UnitPrecision, b: UnitPrecision | null | un
   return rank[a] >= rank[b] ? a : b;
 }
 
-function secretStrings(dossier: ListingV1): string[] {
+function secretStrings(dossier: ListingV1): Secrets {
   const out = new Set<string>();
   const unit = dossier.fields.unit_number;
   if (unit && unit.state === "confirmed") {
@@ -33,16 +33,34 @@ function secretStrings(dossier: ListingV1): string[] {
   if (plan && plan.state === "confirmed" && plan.stack) out.add(plan.stack);
   // Very short tokens (e.g. "7") cannot be scrubbed safely from prose; they are
   // still withheld as facts, which is where they would otherwise be rendered.
-  return [...out].map((s) => s.trim()).filter((s) => s.length >= 2);
+  const words = [...out].map((s) => s.trim()).filter((s) => s.length >= 2);
+  return { words, floor: floorPattern(dossier) };
 }
 
-function containsAny(text: string | undefined, secrets: string[]): boolean {
+type Secrets = { words: string[]; floor: RegExp };
+
+/**
+ * A sentence that names the floor: `tầng 16`, `lầu 16`, `floor 16`, `16th floor`. With the floor
+ * known only that number counts, so a shop on the ground floor may stay. When an upstream writer
+ * already took the floor out, nobody can tell, and any single floor counts. A range is a band.
+ */
+function floorPattern(dossier: ListingV1): RegExp {
+  const fact = dossier.fields.floor_level;
+  const known = fact?.state === "confirmed" ? /\d{1,3}[a-z]?/i.exec(String(fact.value))?.[0] : undefined;
+  const n = known ?? "\\d{1,3}[a-z]?";
+  const range = "\\s*(?:[-–—]|đến|tới|to)\\s*\\d";
+  const before = `(?:tầng|tang|lầu|lau|floor|level|storey|fl\\.?)\\s*(?:thứ|số|no\\.?|number|:|#)?\\s*${n}(?![\\p{L}\\p{N}])(?!${range})`;
+  const after = `(?<!\\d\\s*(?:[-–—]|to)\\s*)(?<![\\p{L}\\p{N}])${n}(?:st|nd|rd|th)[\\s-]*(?:floor|level|storey)`;
+  return new RegExp(`(?<![\\p{L}\\p{N}])${before}|${after}`, "iu");
+}
+
+function containsAny(text: string | undefined, secrets: Secrets): boolean {
   if (!text) return false;
-  const lower = text.toLowerCase();
-  return secrets.some((s) => lower.includes(s.toLowerCase()));
+  const lower = text.normalize("NFC").toLowerCase();
+  return secrets.words.some((s) => lower.includes(s.toLowerCase())) || secrets.floor.test(lower);
 }
 
-function i18nContains(value: { vi: string; en: string } | undefined, secrets: string[]) {
+function i18nContains(value: { vi: string; en: string } | undefined, secrets: Secrets) {
   return Boolean(value) && (containsAny(value!.vi, secrets) || containsAny(value!.en, secrets));
 }
 

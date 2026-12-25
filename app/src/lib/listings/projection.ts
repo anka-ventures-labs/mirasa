@@ -9,7 +9,7 @@
 import type { Metadata } from "next";
 import { getCopy, interpolate } from "./copy";
 import { DEFAULT_PROJECTION_CONFIG, type ProjectionConfig } from "./config";
-import { confirmedNumber, confirmedString, factDisplay, formatMoney, formatNumber, isoDatePart } from "./format";
+import { confirmedNumber, confirmedString, factDisplay, formatMoney, formatNumber, isoDatePart, placeName } from "./format";
 import { ogImageUrl } from "./media";
 import type { ListingV1, Locale } from "./schema";
 
@@ -92,7 +92,7 @@ export function buildJsonLd(
 
   // name
   let name: string;
-  const subdivisionDisplay = factDisplay(f.subdivision_name, "vi") ?? subdivision ?? "";
+  const subdivisionDisplay = placeName(f.subdivision_name, "vi") ?? subdivision ?? "";
   if (beds !== null && hasExactUnit(dossier)) {
     name = interpolate(lease ? JSONLD_VI.leaseName : JSONLD_VI.saleName, {
       beds,
@@ -103,7 +103,7 @@ export function buildJsonLd(
     const og = getCopy("vi").listing.og_templates;
     name = interpolate(lease ? og.lease_title_no_unit : og.sale_title_no_unit, {
       beds,
-      building: factDisplay(f.building_name, "vi") ?? "",
+      building: placeName(f.building_name, "vi") ?? "",
       subdivision: subdivisionDisplay,
     });
   } else {
@@ -264,8 +264,8 @@ export function listingDisplayTitle(dossier: ListingV1, locale: Locale): string 
   const f = dossier.fields;
   const beds = confirmedNumber(dossier, "bedrooms_total");
   const lease = isLease(dossier);
-  const subdivision = factDisplay(f.subdivision_name, locale) ?? "";
-  const building = factDisplay(f.building_name, locale) ?? "";
+  const subdivision = placeName(f.subdivision_name, locale) ?? "";
+  const building = placeName(f.building_name, locale) ?? "";
   if (beds === null) {
     return (hasExactUnit(dossier) ? dossier.title![locale] : null) ?? [building, subdivision].filter(Boolean).join(", ");
   }

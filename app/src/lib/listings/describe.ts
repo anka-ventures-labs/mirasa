@@ -4,9 +4,12 @@
  * and the unit number is never part of either.
  */
 import { getCopy, interpolate } from "./copy";
-import { confirmedNumber, factDisplay, formatListingDate, formatMoneyCompact } from "./format";
+import { confirmedNumber, formatListingDate, formatMoneyCompact, placeName } from "./format";
 import type { ListingV1 } from "./schema";
 import { factValueText, type ListingView } from "./view-model";
+
+/** The sentences say "căn hộ" and "flat". A house gets those that do not. */
+const isFlat = (d: ListingV1) => d.property_sub_type === "Apartment" || d.property_sub_type === "Condominium";
 
 /** When the building or the project is withheld, the title names the area instead. */
 export function listingHeadline(dossier: ListingV1, view: ListingView): string {
@@ -14,10 +17,10 @@ export function listingHeadline(dossier: ListingV1, view: ListingView): string {
   const f = dossier.fields;
   const lease = dossier.property_type === "ResidentialLease";
   const beds = confirmedNumber(dossier, "bedrooms_total");
-  const building = factDisplay(f.building_name, view.locale);
-  const project = factDisplay(f.subdivision_name, view.locale);
-  if (!building || !project) {
-    return [building ?? project, factDisplay(f.district, view.locale), factDisplay(f.city, view.locale)].filter(Boolean).join(", ") || view.shareTitle;
+  const building = placeName(f.building_name, view.locale);
+  const project = placeName(f.subdivision_name, view.locale);
+  if (!building || !project || !isFlat(dossier)) {
+    return [building, project, placeName(f.district, view.locale), placeName(f.city, view.locale)].filter(Boolean).join(", ") || view.shareTitle;
   }
   if (beds === null) return interpolate(lease ? P.title_lease_basic : P.title_sale_basic, { building, project });
   return interpolate(lease ? P.title_lease : P.title_sale, { beds, building, project });
@@ -35,7 +38,7 @@ export function describeListing(dossier: ListingV1, view: ListingView): string[]
     if (Object.values(values).every((v) => v !== null && v !== "")) out.push(interpolate(template, values as Record<string, string | number>));
   };
 
-  say(P.d_intro, {
+  if (isFlat(dossier)) say(P.d_intro, {
     beds: number("bedrooms_total"),
     baths: number("bathrooms_total_integer"),
     building: text("building_name"),

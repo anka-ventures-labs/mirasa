@@ -199,7 +199,7 @@ export const TourBundleManifestSchema = z
     for (let i = 0; i < bundle.files.length; i += 1) {
       const f = bundle.files[i];
       if (!isApprovedExportPath(f.path) &&
-          f.path !== "poster.jpg" && f.path !== "og.jpg" && f.path !== bundle.video?.path) {
+          f.path !== "poster.jpg" && f.path !== "og.jpg" && f.path !== bundle.still?.path && f.path !== bundle.video?.path) {
         ctx.addIssue({ code: "custom", path: ["files", i, "path"], message: "Unexpected export file" });
       }
       if (fileMap.has(f.path)) {
@@ -312,6 +312,9 @@ export const TourBundleManifestSchema = z
           message: "tour-still.jpg missing or mismatched in manifest.files",
           path: ["still"],
         });
+      }
+      if (bundle.files.some((f) => f.path !== bundle.still!.path && f.sha256 === bundle.still!.sha256)) {
+        ctx.addIssue({ code: "custom", path: ["still"], message: "tour-still.jpg is a copy of a real photo" });
       }
     }
 

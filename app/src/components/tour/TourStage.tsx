@@ -175,6 +175,7 @@ export function TourStage({ locale, tour, photos, toursOrigin, tourMode, initial
         if (!viewIds.includes(viewId)) return;
         const host = hostRef.current;
         if (host && (phase === "running" || phase === "loading")) {
+          pendingViewRef.current = null; // This is the newer wish. The bridge keeps it until the tour is ready.
           void host.jump(viewId);
           return;
         }

@@ -116,6 +116,37 @@ describe("search", () => {
   });
 });
 
+describe("facts as an owner leaves them", () => {
+  it("finds and names a place without a display text", () => {
+    const d = home("a-home");
+    for (const key of ["building_name", "subdivision_name", "district", "city"]) delete (d.fields[key] as { display?: unknown }).display;
+    (d.fields.district as { value: unknown }).value = "Gia Lâm";
+    expect(find([d], { q: "gia lam" })).toEqual(["a-home"]);
+    expect(model(d, "vi").page.description.join(" ")).toContain("Gia Lâm");
+    expect(model(d, "en").page.address).toContain("Gia Lâm");
+  });
+
+  it("compares areas in square metres and prices in dong", () => {
+    const feet = home("feet", { living_area: 750 });
+    Object.assign(feet.fields.living_area!, { units: "SquareFeet" });
+    expect(find([feet], { area: "100-" })).toEqual([]);
+    expect(find([feet], { area: "50-80" })).toEqual(["feet"]);
+    const dollars = home("dollars", { list_price: 900 });
+    Object.assign(dollars.fields.list_price!, { currency: "USD" });
+    expect(find([dollars], { price: "0-10" })).toEqual([]);
+    expect(find([dollars, home("dong", { list_price: 15_000_000 })], { sort: "price_low" })).toEqual(["dong", "dollars"]);
+  });
+
+  it.each(LOCALES)("calls only a flat a flat (%s)", (locale) => {
+    const text = (d: ListingV1) => {
+      const { page } = model(d, locale);
+      return `${page.headline} ${page.description.join(" ")}`;
+    };
+    expect(text(pilot())).toMatch(/căn hộ|flat/i);
+    for (const type of ["Townhouse", "SingleFamilyResidence"]) expect(text(home("house", {}, { property_sub_type: type }))).not.toMatch(/căn hộ|flat/i);
+  });
+});
+
 describe("text written from facts", () => {
   it.each(LOCALES)("never names the unit, and leaves out what is unknown (%s)", (locale) => {
     const { dossier, view } = model(pilot(), locale);
@@ -132,6 +163,23 @@ describe("text written from facts", () => {
       const { page } = model(load(structuredClone(zr3Raw), precision), locale);
       expect(`${page.headline} ${page.address} ${page.description.join(" ")}`).not.toMatch(/\b16\b|1615/);
     }
+  });
+
+  it("drops a sentence that names the floor, and keeps one that does not", () => {
+    const say = (vi: string, en: string, floor: unknown = 16) => {
+      const raw = structuredClone(zr3Raw) as unknown as { unit_precision: string; fields: Record<string, unknown>; caveats: unknown; faq: unknown[] };
+      raw.unit_precision = "floor_band";
+      raw.fields.floor_level = floor === null ? { state: "withheld" } : { state: "confirmed", value: floor, provenance: "owner_intake" };
+      raw.fields.taxes_and_fees_included = { state: "excluded", provenance: "owner_intake", note: { vi, en } };
+      const d = load(raw);
+      return LOCALES.map((l) => model(d, l).page.description.join(" ")).join(" ");
+    };
+    for (const [vi, en] of [
+      ["Phí quản lý cho căn hộ tầng 16", "Fees"], ["Phí ở Tầng: 16.", "Fees"], ["Phí lầu 16", "Fees"], ["Phí", "Management fee for the apartment on floor 16"],
+      ["Phí", "The 16th floor pays its own fees"], ["Phí", "Level 16 fees"], ["Phí tầng 16".normalize("NFD"), "Fees"],
+    ] as const) for (const floor of [16, "16", null]) expect(say(vi, en, floor), `${vi} / ${en} / ${floor}`).not.toMatch(/16(?!\d)/);
+    expect(say("Phí của tòa nhà 25 tầng, trả ở tầng 1", "Paid on floor 1 of 25 floors")).toMatch(/trả ở tầng 1.*Paid on floor 1/s);
+    expect(say("Phí cho tầng 10-20", "Fees for floors 10-20", null)).toContain("tầng 10-20");
   });
 
   it("gives a home a number only when its address has one", () => {

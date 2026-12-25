@@ -73,8 +73,8 @@ export type Turn = {
   notice?: "limit" | "resting" | null;
   /** LC2 transport/refusal message (locked copy). */
   error?: string | null;
-  /** LC2: retry the same message with the same idempotency key. */
-  retry?: { clientTurnId: string; text: string } | null;
+  /** LC2: retry the same message with the same idempotency key, which the conversation is part of. */
+  retry?: { clientTurnId: string; text: string; conversationId: string | null } | null;
   /** LC2: ask-the-owner / contact offers carried by the turn's effects. */
   askOwner?: { fieldKey: string | null; label: string } | null;
   contact?: boolean;
@@ -104,10 +104,12 @@ let turnSeq = 0;
 
 export function useMiraChat({ slug, locale, copy }: MiraChatProps, conversation: MiraConversation) {
   const { closeDrawer, tourActive, returnToTour } = useMira();
-  const { setTurns, text, setText, setDraftSaved, session, setSession, chatRemaining, setChatRemaining, conversationId, setConversationId } = conversation;
+  const { turns, setTurns, text, setText, setDraftSaved, session, setSession, chatRemaining, setChatRemaining, conversationId, setConversationId } = conversation;
   const signedIn = session?.kind === "signed_in";
   const outOfMessages = signedIn && chatRemaining !== null && chatRemaining <= 0;
   const canChat = signedIn && !outOfMessages;
+  // One question at a time, in the box and the drawer alike: the first answer names the conversation the next belongs to.
+  const busy = turns.some((t) => t.status === "pending");
   const M = copy.mira;
 
   // Restore a draft retained for explicit resubmission after sign-in (§4.8).
@@ -117,11 +119,11 @@ export function useMiraChat({ slug, locale, copy }: MiraChatProps, conversation:
   }, [slug, setText]);
 
   const ask = useCallback(
-    async (input: { chip?: QuickChip; text?: string; notice?: Turn["notice"] }) => {
+    async (input: { chip?: QuickChip; text?: string; notice?: Turn["notice"]; signedOut?: boolean }) => {
       const id = `t${++turnSeq}`;
       const question = input.chip ? input.chip.label : input.text ?? "";
       // Out of LC2 messages (signed in): Tier 0 still answers, never a sign-in prompt.
-      const offerSignIn = !signedIn;
+      const offerSignIn = !signedIn || input.signedOut === true;
       setTurns((ts) => [
         ...ts,
         { id, question, status: "pending", answers: [], effects: [], signIn: false, notice: input.notice ?? null },
@@ -161,9 +163,11 @@ export function useMiraChat({ slug, locale, copy }: MiraChatProps, conversation:
 
   /** Signed-in free text → B3 LC2 turn. `retry` reuses the same idempotency key. */
   const askMira = useCallback(
-    async (value: string, retry?: { turnId: string; clientTurnId: string }) => {
+    async (value: string, retry?: { turnId: string; clientTurnId: string; conversationId: string | null }) => {
       const id = retry?.turnId ?? `t${++turnSeq}`;
       const clientTurnId = retry?.clientTurnId ?? newClientTurnId();
+      const inConversation = retry ? retry.conversationId : conversationId;
+      const again = { clientTurnId, text: value, conversationId: inConversation };
       const pending: Turn = { id, question: value, status: "pending", answers: [], effects: [], signIn: false };
       setTurns((ts) => (retry ? ts.map((t) => (t.id === id ? pending : t)) : [...ts, pending]));
       storageSet(DRAFT_KEY(slug), null);
@@ -180,13 +184,14 @@ export function useMiraChat({ slug, locale, copy }: MiraChatProps, conversation:
         }
       }
 
-      const result = await sendMiraTurn({ slug, locale, text: value, clientTurnId, conversationId }, M.responses);
+      const result = await sendMiraTurn({ slug, locale, text: value, clientTurnId, conversationId: inConversation }, M.responses);
       const done = (patch: Partial<Turn>) =>
         setTurns((ts) => ts.map((t) => (t.id === id ? { ...t, status: "done", ...patch } : t)));
 
       switch (result.kind) {
         case "answered": {
-          setConversationId(result.conversationId);
+          // A late retry must not pull newer questions back into an older conversation.
+          setConversationId((now) => (retry && now ? now : result.conversationId));
           if (result.messagesRemaining !== null) setChatRemaining(result.messagesRemaining);
           else if (result.charged && !result.replayed) setChatRemaining((n) => (n === null ? n : Math.max(0, n - 1)));
           done({
@@ -209,17 +214,17 @@ export function useMiraChat({ slug, locale, copy }: MiraChatProps, conversation:
         case "unauthenticated": {
           setSession({ kind: "signed_out" });
           setTurns((ts) => ts.filter((t) => t.id !== id));
-          await ask({ text: value });
+          await ask({ text: value, signedOut: true });
           return;
         }
         case "rate_limited":
-          done({ error: copy.common.rate_limited ?? copy.common.unknown_error, retry: { clientTurnId, text: value } });
+          done({ error: copy.common.rate_limited ?? copy.common.unknown_error, retry: again });
           return;
         case "network":
-          done({ error: copy.common.network_error ?? copy.common.unknown_error, retry: { clientTurnId, text: value } });
+          done({ error: copy.common.network_error ?? copy.common.unknown_error, retry: again });
           return;
         case "in_progress":
-          done({ error: copy.common.unknown_error, retry: { clientTurnId, text: value } });
+          done({ error: copy.common.unknown_error, retry: again });
           return;
         default:
           done({ error: copy.common.unknown_error, retry: null });
@@ -231,7 +236,7 @@ export function useMiraChat({ slug, locale, copy }: MiraChatProps, conversation:
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     const value = text.trim();
-    if (!value) return;
+    if (!value || busy) return;
     setText("");
     if (canChat) void askMira(value.slice(0, 1000));
     else void ask({ text: value.slice(0, 500), notice: outOfMessages ? "limit" : null });
@@ -260,7 +265,7 @@ export function useMiraChat({ slug, locale, copy }: MiraChatProps, conversation:
     emitListingEvent("mirasa:open-lead", {});
   };
 
-  return { ask, askMira, onSubmit, runEffect, askOwner, toContact, signedIn, outOfMessages, canChat };
+  return { ask, askMira, onSubmit, runEffect, askOwner, toContact, signedIn, outOfMessages, canChat, busy };
 }
 
 export type MiraChat = ReturnType<typeof useMiraChat>;
@@ -280,14 +285,13 @@ export function MiraAvatar({ className = "size-7" }: { className?: string }) {
 export function MiraThread({ props, conversation, chat, maxChips, className = "" }: { props: MiraChatProps; conversation: MiraConversation; chat: MiraChat; maxChips?: number; className?: string }) {
   const { slug, locale, copy, chips, views, photos, signInUrl } = props;
   const { turns, draftSaved } = conversation;
-  const { ask, askMira, runEffect, askOwner, toContact } = chat;
+  const { ask, askMira, runEffect, askOwner, toContact, busy } = chat;
   const M = copy.mira;
   const logRef = useRef<HTMLDivElement>(null);
   const viewLabel = (id: string) => views.find((v) => v.id === id)?.label ?? null;
   const photoLabel = (id: string) => photos.find((p) => p.id === id)?.label ?? null;
   const asked = new Set(turns.map((t) => t.question));
   const open = chips.filter((c) => !asked.has(c.label)).slice(0, maxChips);
-  const busy = turns.at(-1)?.status === "pending";
 
   // The newest question goes to the top with its answer under it, so a long answer reads from its first line.
   useEffect(() => {
@@ -336,7 +340,8 @@ export function MiraThread({ props, conversation, chat, maxChips, className = ""
                         {turn.retry ? (
                           <button
                             type="button"
-                            onClick={() => turn.retry && void askMira(turn.retry.text, { turnId: turn.id, clientTurnId: turn.retry.clientTurnId })}
+                            aria-disabled={busy}
+                            onClick={() => !busy && turn.retry && void askMira(turn.retry.text, { turnId: turn.id, ...turn.retry })}
                             className="mt-2 rounded-full border border-line bg-paper min-h-11 px-3.5 py-1 text-sm font-semibold text-ink-2 hover:bg-paper-2 focus-visible:outline-2 focus-visible:outline-accent"
                           >
                             {copy.common.retry ?? M.send_cta}
@@ -445,7 +450,7 @@ export function MiraComposer({ props, conversation, chat }: { props: MiraChatPro
   const { setChatFocus } = useMira();
   const { slug, copy } = props;
   const { text, setText, draftSaved, session, refreshSession } = conversation;
-  const { canChat, outOfMessages, onSubmit } = chat;
+  const { canChat, outOfMessages, onSubmit, busy } = chat;
   const M = copy.mira;
   return (
     <form onSubmit={onSubmit} className="shrink-0 border-t border-line bg-paper px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
@@ -478,10 +483,11 @@ export function MiraComposer({ props, conversation, chat }: { props: MiraChatPro
         <button
           type="submit"
           aria-label={copy.chat.mira_send}
+          aria-disabled={busy}
           data-testid="mira-send"
           className="focus-ring grid size-11 shrink-0 cursor-pointer place-items-center rounded-full"
         >
-          <span className="grid size-9 place-items-center rounded-full bg-clay text-paper">
+          <span className="grid size-9 place-items-center rounded-full bg-clay text-paper in-aria-disabled:opacity-45">
             <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
           </span>
         </button>

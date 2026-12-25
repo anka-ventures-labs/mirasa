@@ -293,7 +293,6 @@ export function buildTourBundle(buildDir, options = {}) {
       throw new Error(`tour-still.jpg must be a clean JPEG of at least 960x540 (got ${meta.width}x${meta.height})`);
     }
     const sha256 = sha256Hex(buf);
-    if (sha256 === posterSha) throw new Error("tour-still.jpg is the poster, which is a real photo");
     still = { path: "tour-still.jpg", sha256, bytes: buf.byteLength, width: meta.width, height: meta.height };
     files.push({ path: "tour-still.jpg", bytes: buf.byteLength, sha256, content_type: "image/jpeg" });
     filePathsMap.set("tour-still.jpg", stillFull);
@@ -316,6 +315,9 @@ export function buildTourBundle(buildDir, options = {}) {
     );
   }
   const ogSha = sha256Hex(ogBuf);
+  if (still && (still.sha256 === ogSha || files.some((f) => f.path !== still.path && f.sha256 === still.sha256))) {
+    throw new Error("tour-still.jpg is a copy of a real photo");
+  }
   const og_image = {
     path: "og.jpg",
     sha256: ogSha,

@@ -2,7 +2,7 @@
 //
 //   node foundation/acceptance/bridge.mjs
 //
-// T1 to T7 need nothing but web/. T8 mounts the listing page's real React stage and needs
+// T1 to T7 need nothing but web/. T8 and T9 mount the listing page's real React stage and need
 // the packages of app/ (npm ci in app/). MIRASA_HUD_EXPORT names a BUILD/godot folder to
 // replay T8 with a real engine, and MIRASA_HUD_SHOTS a folder for its pictures.
 import assert from 'node:assert/strict'
@@ -119,17 +119,20 @@ async function stageFixture(root, tourOrigin, src) {
       import {createRoot} from 'react-dom/client'
       import {MiraRoot} from './src/components/tour/MiraContext'
       import {TourStage} from './src/components/tour/TourStage'
+      import {MiraChatBox} from './src/components/tour/MiraChatBox'
       import {locales} from '../contracts/copy.json'
       const {listing:L, portal:P, mira, hud, common} = locales.en
       const chips = Object.entries(L.quick_answers.chips).map(([key,label]) => ({key,label}))
-      const views = [{id:'living',label:'Living'}]
+      const box = location.search === '?box'
+      const views = [{id:'living',label:'Living'},{id:'kitchen',label:'Kitchen'}]
       createRoot(document.querySelector('main')).render(
         <MiraRoot slug="fixture" locale="en" chips={chips} views={views} photos={[]} signInUrl="/signin"
           copy={{mira,hud,common,chat:P,askOwnerChip:L.fact_states.ask_owner_chip,contactChip:L.fact_states.contact_for_detail_chip}}>
           <TourStage locale="en" tour={{src:${JSON.stringify(src)},views,sizeMb:80,poster:null,still:null}}
-            photos={[]} toursOrigin=${JSON.stringify(tourOrigin)} tourMode="live" initialView={null} title={hud.eyebrow}
+            photos={[]} toursOrigin=${JSON.stringify(tourOrigin)} tourMode="live" initialView={box ? 'living' : null} title={hud.eyebrow}
             copy={{stage:{title:P.detail_stage_title,note:P.detail_stage_note,enter:P.detail_enter},media:L.media,renderCaption:'',
               tourCard:L.tour_card,hud,common,tourReady:L.hero.tour_ready_badge}}/>
+          {box ? <MiraChatBox/> : null}
         </MiraRoot>)
     ` },
   })
@@ -241,6 +244,60 @@ async function testStage(page, frame, mobile, shots) {
     await page.keyboard.press('Escape')
     assert.equal(await frame.evaluate(() => document.activeElement.id), 'canvas')
   }
+}
+
+// The chat window beside a running tour, for a visitor who is signed in.
+async function testChatBox(page, origin) {
+  const sent = [], replies = []
+  let release
+  const answer = (conversation_id, text) => ({ json:{ ok:true, turn_id:text, conversation_id, text, charged:true, messages_remaining:5 } })
+  const balance = { available:5, reserved:0, consumed:0 }
+  await page.route(origin + '/api/account/summary', r => r.fulfill({ json:{ authenticated:true, completed:true, balances:{ tour_credit:balance, chat_message:balance }, referral:{} } }))
+  await page.route(origin + '/api/mira/quick', r => r.fulfill({ status:503, json:{} }))
+  await page.route(origin + '/api/mira/turn', async r => {
+    sent.push(r.request().postDataJSON())
+    const reply = replies.shift()
+    if (reply === 'hold') { await new Promise(done => { release = done }); return r.fulfill(answer('conversation-a', 'first')) }
+    return reply ? r.fulfill(reply) : r.abort()
+  })
+  // The frame is slow, so the second wish comes before the tour can take the first.
+  await page.route('**/tour.html*', async r => { await new Promise(done => setTimeout(done, 700)); await r.continue() })
+  await page.goto(origin + '/stage?box')
+  await page.getByTestId('tour-enter').click()
+  await page.getByTestId('tour-iframe').waitFor()
+  await page.evaluate(() => dispatchEvent(new CustomEvent('mirasa:tour-jump', { detail:{ viewId:'kitchen' } })))
+  await page.waitForFunction(() => window.lastState)
+  await page.waitForTimeout(500)
+  assert.equal(await page.evaluate(() => window.lastState.view_id), 'kitchen', 'the newer wish wins')
+
+  const input = page.getByTestId('mira-input'), send = page.getByTestId('mira-send'), log = page.getByRole('log')
+  await input.focus()
+  await page.waitForFunction(() => window.lastState.pause_reasons.includes('chat-input'))
+  await input.evaluate(el => el.blur())
+  await page.waitForFunction(() => window.lastState.paused === false)
+
+  const until = async n => { for (let i = 0; sent.length < n; i++) { assert(i < 200, 'nothing sent'); await page.waitForTimeout(25) } }
+  // Lost on the way, then a question in a conversation, then the lost one again.
+  await input.fill('one'); await send.click()
+  await log.getByRole('button', { name:/retry|try again/i }).waitFor()
+  replies.push('hold')
+  await input.fill('two'); await send.click()
+  await until(2)
+  await input.fill('three'); await input.press('Enter')
+  await page.waitForTimeout(200)
+  assert.equal(sent.length, 2, 'one question at a time')
+  assert.equal(await input.inputValue(), 'three', 'what waits is kept')
+  release()
+  await log.getByText('first', { exact:true }).waitFor()
+  replies.push(answer('conversation-b', 'late'))
+  await log.getByRole('button', { name:/retry|try again/i }).click()
+  await log.getByText('late', { exact:true }).waitFor()
+  assert.deepEqual(sent[2], sent[0], 'a retry is the same request, or it is paid twice')
+  replies.push({ status:401, json:{ ok:false, error:'unauthenticated' } })
+  await send.click()
+  await log.locator('a[href*="signin"]').waitFor()
+  assert.equal(sent[3].conversation_id, 'conversation-a', 'a late retry does not move the conversation')
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('mirasa:mira-draft:fixture')), 'three', 'the question outlives signing in')
 }
 
 async function runBridgeSuite() {
@@ -1059,6 +1116,19 @@ ${hudCss}
         await page.close()
         console.log('[PASS] T8 React stage, controls, Mira pause and canvas return', mobile ? 'mobile' : 'desktop', live ? 'local export' : 'mock engine')
       }
+    }
+
+    // 9. No error hooks: one request is meant to fail.
+    {
+      const page = await browser.newPage({ viewport:{ width:1280, height:1400 } })
+      await page.addInitScript(() => {
+        localStorage.setItem('mirasa.hud.hinted', '1')
+        window.addEventListener('message', e => { if (e.data?.t === 'tour.state') window.lastState = e.data })
+      })
+      fixture = await stageFixture(root, tourOrigin, tourOrigin + '/tour.html?nativeLook')
+      await testChatBox(page, hostOrigin)
+      await page.close()
+      console.log('[PASS] T9 Chat window: pause while typing, newest room wins, one question at a time, retry and expired sign-in')
     }
 
     assert.deepEqual(errors, [], `Unexpected browser errors: ${errors.join('; ')}`)
