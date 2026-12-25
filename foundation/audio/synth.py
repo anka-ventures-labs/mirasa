@@ -21,8 +21,10 @@ can play, and is refused.
 import argparse
 import io
 import json
+import os
 import subprocess
 import wave
+from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from pathlib import Path
 from zlib import crc32
@@ -265,6 +267,22 @@ def vorbis(x, rate):
     return run.stdout
 
 
+def _render_loop(entry):
+    name, (_, seconds, rate, short, small, level) = entry
+    x, y = make_loop(name, seconds, rate), make_loop(name, short, small)
+    item = dict(
+        loop=dict(ogg=[MARGIN, MARGIN + seconds], wav=[MARGIN, MARGIN + short]),
+        gain_db=gain(name, x, rate, level),
+    )
+    return name, item, vorbis(x, rate), pcm(y, small)
+
+
+def _render_shot(entry):
+    name, (_, _, rate, small, _, level) = entry
+    x = make_shot(name, rate)
+    return name, dict(gain_db=gain(name, x, rate, level)), vorbis(x, rate), pcm(make_shot(name, small), small)
+
+
 def render():
     """Return the manifest and the two containers."""
     clips, ogg, wav = {}, bytearray(), bytearray()
@@ -275,16 +293,12 @@ def render():
             blob.extend(data)
         clips[name] = item
 
-    for name, (_, seconds, rate, short, small, level) in LOOPS.items():
-        x, y = make_loop(name, seconds, rate), make_loop(name, short, small)
-        item = dict(
-            loop=dict(ogg=[MARGIN, MARGIN + seconds], wav=[MARGIN, MARGIN + short]),
-            gain_db=gain(name, x, rate, level),
-        )
-        store(name, item, vorbis(x, rate), pcm(y, small))
-    for name, (_, _, rate, small, _, level) in SHOTS.items():
-        x = make_shot(name, rate)
-        store(name, dict(gain_db=gain(name, x, rate, level)), vorbis(x, rate), pcm(make_shot(name, small), small))
+    workers = min(4, os.cpu_count() or 2)
+    with ThreadPoolExecutor(workers) as pool:
+        loop_rows = list(pool.map(_render_loop, LOOPS.items()))
+        shot_rows = list(pool.map(_render_shot, SHOTS.items()))
+    for row in (*loop_rows, *shot_rows):
+        store(*row)
     manifest = dict(
         schema=SCHEMA,
         files={
@@ -300,9 +314,44 @@ def render():
     return manifest, bytes(ogg), bytes(wav)
 
 
+def _audio_cache_key():
+    ff = subprocess.run(["ffmpeg", "-version"], capture_output=True, text=True).stdout.splitlines()
+    code = sha256(Path(__file__).read_bytes()).hexdigest()
+    return sha256(f"{code}:{ff[0] if ff else ''}:{np.__version__}".encode()).hexdigest()[:24]
+
+
 def stage(folder):
     """Write the three files into a Godot project folder. Return the manifest."""
-    manifest, ogg, wav = render()
+    base = os.environ.get("XDG_CACHE_HOME") or "~/.cache"
+    cache_dir = Path(base).expanduser() / "mirasa/audio" / _audio_cache_key()
+    manifest = ogg = wav = None
+    if (cache_dir / "audio.json").is_file():
+        try:
+            cand = json.loads((cache_dir / "audio.json").read_text())
+            o = (cache_dir / "audio_ogg.bin").read_bytes()
+            w = (cache_dir / "audio_wav.bin").read_bytes()
+            if (
+                cand.get("schema") == SCHEMA
+                and sha256(o).hexdigest() == cand["files"]["ogg"]["sha256"]
+                and sha256(w).hexdigest() == cand["files"]["wav"]["sha256"]
+            ):
+                manifest, ogg, wav = cand, o, w
+        except (OSError, ValueError, KeyError):
+            pass
+    if manifest is None:
+        manifest, ogg, wav = render()
+        try:
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            for name, data in (
+                ("audio_ogg.bin", ogg),
+                ("audio_wav.bin", wav),
+                ("audio.json", json.dumps(manifest, separators=(",", ":")).encode()),
+            ):
+                tmp = cache_dir / f".{name}.{os.getpid()}.tmp"
+                tmp.write_bytes(data)
+                os.replace(tmp, cache_dir / name)
+        except OSError:
+            pass
     folder = Path(folder)
     (folder / "audio_ogg.bin").write_bytes(ogg)
     (folder / "audio_wav.bin").write_bytes(wav)

@@ -498,16 +498,18 @@ class Build(unittest.TestCase):
         self.assertGreater(clear, 0.1)
 
     def test_deep_vessels_on_the_stage(self):
+        from concurrent.futures import ThreadPoolExecutor
+
         digest = sha256((self.root / "web/unit.glb").read_bytes()).hexdigest()
         solids = json.loads((self.root / "solids.json").read_text())
         self.assertEqual(solids["glb_sha256"], digest)
         nodes = {n: {m: dict(q) for m, q in prims.items()} for n, prims in self.nodes.items()}
         verify.baked_light(self.root, self.frame, nodes)
+        vessels = [b for b in solids["bodies"] if b["kind"] == "vessel"]
+        with ThreadPoolExecutor(min(4, len(vessels))) as pool:
+            results = list(pool.map(lambda b: (b, verify.check_body(b, verify.gather(nodes[b["node"]], b["spans"]))), vessels))
         deep = 0
-        for body in solids["bodies"]:
-            if body["kind"] != "vessel":
-                continue
-            problems, seen = verify.check_body(body, verify.gather(nodes[body["node"]], body["spans"]))
+        for body, (problems, seen) in results:
             self.assertEqual(problems, [], body["label"])
             self.assertGreater(seen["staged_sky"], 0)
             deep += not verify.opening(body, verify.GREY)[1]

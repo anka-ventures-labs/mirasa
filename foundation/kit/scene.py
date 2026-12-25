@@ -656,17 +656,22 @@ class Scene:
         ]
         return dict(schema="mirasa.charts/1", glb_sha256=digest, charts=listed, unseen=unseen, seams=seams)
 
+    def feature_centres(self):
+        """{(owner, feature): middle of bounds} in one pass over the geometry."""
+        boxes = {}
+        for _, _, piece, _ in self.walk():
+            if piece.owner and piece.part:
+                key = (piece.owner, piece.part)
+                low, high = piece[0].min(0), piece[0].max(0)
+                if key in boxes:
+                    boxes[key] = np.minimum(boxes[key][0], low), np.maximum(boxes[key][1], high)
+                else:
+                    boxes[key] = low, high
+        return {k: (lo + hi).astype(float) / 2 for k, (lo, hi) in boxes.items()}
+
     def centre(self, owner, feature):
         """Middle of the bounds of one feature, straight from the geometry."""
-        points = [
-            piece[0]
-            for _, _, piece, _ in self.walk()
-            if piece.owner == owner and piece.part == feature
-        ]
-        if not points:
-            return None
-        points = np.concatenate(points)
-        return (points.min(0) + points.max(0)).astype(float) / 2
+        return self.feature_centres().get((owner, feature))
 
     def groups(self):
         listed = {

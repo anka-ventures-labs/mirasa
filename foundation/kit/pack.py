@@ -4,6 +4,7 @@ The numbers come from the exported bytes, never from the settings that asked for
 an import that silently fell back to another format is seen.
 """
 
+import mmap
 import re
 import struct
 from hashlib import md5
@@ -36,34 +37,102 @@ BLOCK = {
     37: ("ASTC_8x8", 16, "astc"),
     38: ("ASTC_8x8_HDR", 16, "astc"),
 }
+_SUFFIX = re.compile(r"\.gd(c|\.remap)$|\.remap$")
+_CTEX = re.compile(r"-[0-9a-f]{32}(\.\w+)?\.ctex$")
+_SKY = re.compile(r"sky\d\.bin")
+
+
+class Pack:
+    """One verified Godot 4.7 scene pack, read and MD5-checked once."""
+
+    def __init__(self, path):
+        self.path = Path(path)
+        self._file = open(self.path, "rb")
+        try:
+            if self.path.stat().st_size < 112:
+                raise ValueError("Unexpected scene pack format")
+            self._mm = mmap.mmap(self._file.fileno(), 0, access=mmap.ACCESS_READ)
+            self._mv = memoryview(self._mm)
+            self.entries = self._parse()
+        except Exception:
+            self.close()
+            raise
+
+    def _parse(self):
+        mv = self._mv
+        if mv[:4] != b"GDPC" or struct.unpack_from("<I", mv, 4)[0] != 4:
+            raise ValueError("Unexpected scene pack format")
+        base, at = struct.unpack_from("<QQ", mv, 24)
+        (count,) = struct.unpack_from("<I", mv, at)
+        at += 4
+        listed = {}
+        for _ in range(count):
+            (nlen,) = struct.unpack_from("<I", mv, at)
+            at += 4
+            name = bytes(mv[at : at + nlen]).rstrip(b"\0").decode()
+            at += nlen
+            offset, size, digest, _ = struct.unpack_from("<QQ16sI", mv, at)
+            at += 36
+            listed[name.removeprefix("res://")] = (base + offset, size, digest)
+        for name, (offset, size, digest) in listed.items():
+            if md5(mv[offset : offset + size], usedforsecurity=False).digest() != digest:
+                raise ValueError(f"Damaged file in the scene pack: {name}")
+        return {name: found[:2] for name, found in listed.items()}
+
+    def view(self, name):
+        offset, size = self.entries[name]
+        return self._mv[offset : offset + size]
+
+    def read(self, name):
+        return bytes(self.view(name))
+
+    def names(self):
+        found = {_SUFFIX.sub(lambda m: ".gd" if ".gd" in m[0] else "", n) for n in self.entries}
+        return {n.removesuffix(".import") for n in found if not n.startswith(".godot/")}
+
+    def textures(self):
+        found = {}
+        for name, (offset, size) in self.entries.items():
+            if name.endswith(".ctex"):
+                label = _CTEX.sub("", Path(name).name)
+                if label in found:
+                    raise ValueError(f"Two versions of {label} in one pack")
+                found[label] = texture(self._mv[offset : offset + min(size, 52)]) | dict(bytes=size)
+        return found
+
+    def memory(self):
+        made = self.textures()
+        sky = max((sky_size(self.view(n)) for n in self.entries if _SKY.fullmatch(n)), default=0)
+        return dict(textures=made, sky=sky, total=sum(t["vram"] for t in made.values()) + sky)
+
+    def close(self):
+        if hasattr(self, "_mv"):
+            self._mv.release()
+            del self._mv
+        if hasattr(self, "_mm"):
+            self._mm.close()
+            del self._mm
+        if hasattr(self, "_file"):
+            self._file.close()
+            del self._file
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.close()
 
 
 def entries(path):
     """Every file in the pack as {name: (offset, size)}, checked against its digest."""
-    path = Path(path)
-    with open(path, "rb") as f:
-        head = f.read(112)
-        if head[:4] != b"GDPC" or struct.unpack_from("<I", head, 4)[0] != 4:
-            raise ValueError("Unexpected scene pack format")
-        base = struct.unpack_from("<Q", head, 24)[0]
-        f.seek(struct.unpack_from("<Q", head, 32)[0])
-        listed = {}
-        for _ in range(struct.unpack("<I", f.read(4))[0]):
-            name = f.read(struct.unpack("<I", f.read(4))[0]).rstrip(b"\0").decode()
-            offset, size, digest, _ = struct.unpack("<QQ16sI", f.read(36))
-            listed[name.removeprefix("res://")] = (base + offset, size, digest)
-        for name, (offset, size, digest) in listed.items():
-            f.seek(offset)
-            if md5(f.read(size), usedforsecurity=False).digest() != digest:
-                raise ValueError(f"Damaged file in the scene pack: {name}")
-    return {name: found[:2] for name, found in listed.items()}
+    with Pack(path) as p:
+        return p.entries
 
 
 def names(path):
     """The files a project put in its pack, without import caches and compiled suffixes."""
-    found = {re.sub(r"\.gd(c|\.remap)$|\.remap$", lambda m: ".gd" if ".gd" in m[0] else "", n)
-             for n in entries(path)}  # fmt: skip
-    return {n.removesuffix(".import") for n in found if not n.startswith(".godot/")}
+    with Pack(path) as p:
+        return p.names()
 
 
 def size_of(form, w, h):
@@ -89,24 +158,14 @@ def texture(data):
 
 def textures(path):
     """Every imported texture of a pack by its source name."""
-    found = {}
-    with open(path, "rb") as f:
-        for name, (offset, size) in entries(path).items():
-            if name.endswith(".ctex"):
-                f.seek(offset)
-                label = re.sub(r"-[0-9a-f]{32}(\.\w+)?\.ctex$", "", Path(name).name)
-                if label in found:
-                    raise ValueError(f"Two versions of {label} in one pack")
-                found[label] = texture(f.read(size)) | dict(bytes=size)
-    return found
+    with Pack(path) as p:
+        return p.textures()
 
 
 def read(path, name):
     """One file of a pack."""
-    offset, size = entries(path)[name]
-    with open(path, "rb") as f:
-        f.seek(offset)
-        return f.read(size)
+    with Pack(path) as p:
+        return p.read(name)
 
 
 def sky_size(data):
@@ -123,9 +182,5 @@ def sky_size(data):
 
 def memory(path):
     """What the pack's textures occupy once uploaded: maps, probes, pano and one sky."""
-    made = textures(path)
-    skies = [n for n in entries(path) if re.fullmatch(r"sky\d\.bin", n)]
-    # The player keeps the sky on show and drops the one before it.
-    sky = max((sky_size(read(path, n)) for n in skies), default=0)
-    total = sum(t["vram"] for t in made.values()) + sky
-    return dict(textures=made, sky=sky, total=total)
+    with Pack(path) as p:
+        return p.memory()

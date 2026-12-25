@@ -67,7 +67,8 @@ class Canvas:
         )[N // n : -(N // n), N // m : -(N // m)]
 
     def image(self, name):
-        return Image.open(self.assets(name), formats=["WEBP"]).convert("RGB")
+        with Image.open(self.assets(name), formats=["WEBP"]) as im:
+            return im.convert("RGB")
 
     def scan(self, name):
         return np.array(self.image(name).resize((N, N))).astype(float)
@@ -398,9 +399,10 @@ def assets_of(spec):
     return [source + "_diff", source + "_nor_gl"]
 
 
-def fingerprint(name, spec):
+def fingerprint(name, spec, code=None):
     """Changes when the recipe code, its parameters or its sources change."""
-    code = sha256(Path(__file__).read_bytes()).hexdigest()
+    if code is None:
+        code = sha256(Path(__file__).read_bytes()).hexdigest()
     text = json.dumps([name, spec, code], sort_keys=True)
     return sha256(text.encode()).hexdigest()
 
@@ -412,7 +414,8 @@ def render(maps, folder, assets):
     folder.mkdir(parents=True, exist_ok=True)
     ledger = folder / "maps.json"
     known = json.loads(ledger.read_text()) if ledger.exists() else {}
-    marks = {name: fingerprint(name, spec) for name, spec in maps.items()}
+    code = sha256(Path(__file__).read_bytes()).hexdigest()
+    marks = {name: fingerprint(name, spec, code) for name, spec in maps.items()}
     stale = [
         name
         for name in maps
@@ -549,29 +552,39 @@ def stage(source, target, maps, heroes, tier=None):
     for the native player."""
     plan = TIERS[tier] if tier else dict(size=1024, hero=1024, orm=True, vram=None, exterior=2048)
     target.mkdir(parents=True, exist_ok=True)
-    made = {}
+    jobs, made = [], {}
 
-    def put(path, size, vram, mips=True):
+    def queue(path, size, vram, mips=True):
         kind = kind_of(path.name)
         out = target / (path.stem + (path.suffix if not tier else ".png"))
+        jobs.append((path, out, size, kind, vram, mips))
+        made[out.name] = dict(kind=kind, vram=vram)
+
+    def put(job):
+        path, out, size, kind, vram, mips = job
         if tier and kind != "probe":
             shrink(path, out, size, kind)
         else:
             out.write_bytes(path.read_bytes())
         (target / (out.name + ".import")).write_text(recipe_file(kind, vram, mips))
-        made[out.name] = dict(kind=kind, vram=vram)
 
     for name, known in maps.items():
         size = plan["hero" if name in heroes else "size"]
-        put(source / f"{name}.jpg", size, plan["vram"])
+        queue(source / f"{name}.jpg", size, plan["vram"])
         if known["normal"]:
-            put(source / f"{name}N.jpg", size, plan["vram"])
+            queue(source / f"{name}N.jpg", size, plan["vram"])
         if "rough" in known and plan["orm"] and not known["flat"]:
-            put(source / f"{name}ORM.jpg", size, plan["vram"])
+            queue(source / f"{name}ORM.jpg", size, plan["vram"])
     if (source / "exterior.png").exists():
-        put(source / "exterior.png", plan["exterior"], plan["vram"])
+        queue(source / "exterior.png", plan["exterior"], plan["vram"])
     probes = source / f"probe{plan['probe']}" if tier else source / "probe128"
     for path in sorted(probes.glob("probe*.png")):
         # Reflections are data with their own levels: no blocks, no mips, no surprises.
-        put(path, 0, None, mips=False)
+        queue(path, 0, None, mips=False)
+    if len(jobs) > 1 and tier:
+        with ThreadPoolExecutor(WORKERS) as pool:
+            list(pool.map(put, jobs))
+    else:
+        for job in jobs:
+            put(job)
     return made

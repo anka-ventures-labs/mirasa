@@ -73,15 +73,15 @@ def blur(a, radius):
     radius = int(radius)
     if radius < 1:
         return a
+    n = 2 * radius + 1
+    inv = 1.0 / n
+    pad0 = [(radius + 1, radius)] + [(0, 0)] * (a.ndim - 1)
+    pad1 = [(0, 0), (radius + 1, radius)] + [(0, 0)] * (a.ndim - 2)
     for _ in range(3):
-        for axis in (0, 1):
-            pad = [(0, 0)] * a.ndim
-            pad[axis] = (radius + 1, radius)
-            total = np.cumsum(np.pad(a, pad, mode="edge"), axis=axis, dtype="f8")
-            n = 2 * radius + 1
-            high = np.take(total, range(n, total.shape[axis]), axis=axis)
-            low = np.take(total, range(total.shape[axis] - n), axis=axis)
-            a = ((high - low) / n).astype("f4")
+        t = np.cumsum(np.pad(a, pad0, mode="edge"), axis=0, dtype="f8")
+        a = ((t[n:] - t[:-n]) * inv).astype("f4")
+        t = np.cumsum(np.pad(a, pad1, mode="edge"), axis=1, dtype="f8")
+        a = ((t[:, n:] - t[:, :-n]) * inv).astype("f4")
     return a
 
 
@@ -125,25 +125,31 @@ def shift(a, b, reach=None):
     return found[0], found[1], float((c[y, x] - c.mean()) / c.std())
 
 
-def register(image, camera, reference, known, azimuth, elevation, steps=6, reach=60):
+def register(image, camera, reference, known, azimuth, elevation, steps=6, reach=60, dirs=None):
     """Refine a camera's pose until its image lies on a reference strip.
 
     Pure rotation, which holds for a far field. Return the camera and its score."""
     h, w = reference.shape
-    dirs = strip(azimuth, elevation, (w, h))
+    if dirs is None:
+        dirs = strip(azimuth, elevation, (w, h))
     per_x, per_y = (azimuth[1] - azimuth[0]) / w, (elevation[1] - elevation[0]) / h
     grey = image.mean(2, keepdims=True)
     score = 0
     for step in range(steps):
         u, v, inside = camera.pixels(dirs)
-        seen = sample(grey, u, v)[..., 0]
         both = inside & known
         if both.mean() < 0.04:
             return camera, 0
-        a, b = relief(reference, both), relief(seen, both)
         ys, xs = np.nonzero(both)
-        box = np.s_[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1]
-        a, b = a[box], b[box]
+        y0, y1, x0, x1 = int(ys.min()), int(ys.max()) + 1, int(xs.min()), int(xs.max()) + 1
+        # Pad by 10 px so the 3-pass box blur matches the full strip inside [y0:y1, x0:x1].
+        py0, py1 = max(0, y0 - 10), min(h, y1 + 10)
+        px0, px1 = max(0, x0 - 10), min(w, x1 + 10)
+        pbox = np.s_[py0:py1, px0:px1]
+        seen = sample(grey, u[pbox], v[pbox])[..., 0]
+        mask = both[pbox]
+        inner = np.s_[y0 - py0 : y1 - py0, x0 - px0 : x1 - px0]
+        a, b = relief(reference[pbox], mask)[inner], relief(seen, mask)[inner]
         dx, dy, score = shift(a, b, reach if step == 0 else 12)
         yaw, pitch, roll = camera.pose
         lean = 0

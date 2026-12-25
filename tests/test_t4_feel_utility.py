@@ -119,23 +119,36 @@ class SurfaceTest(unittest.TestCase):
 class SoundTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.manifest, cls.ogg, cls.wav = synth.render()
+        from concurrent.futures import ThreadPoolExecutor
 
-    def decode(self, name, kind):
-        clip = self.manifest["clips"][name]
+        cls.manifest, cls.ogg, cls.wav = synth.render()
+        cls._decoded = {}
+        with ThreadPoolExecutor(4) as pool:
+            for key, res in pool.map(cls._decode_one, ((n, k) for n in cls.manifest["clips"] for k in ("ogg", "wav"))):
+                cls._decoded[key] = res
+
+    @classmethod
+    def _decode_one(cls, key):
+        name, kind = key
+        clip = cls.manifest["clips"][name]
         start, size = clip[kind]
-        data = (self.ogg if kind == "ogg" else self.wav)[start : start + size]
+        data = (cls.ogg if kind == "ogg" else cls.wav)[start : start + size]
         if kind == "ogg":
             data = subprocess.run(
                 ["ffmpeg", "-v", "error", "-i", "pipe:0", "-c:a", "pcm_f32le", "-f", "f32le", "pipe:1"],
                 input=data, capture_output=True, check=True,
             ).stdout  # fmt: skip
-            return np.frombuffer(data, "<f4").reshape(-1, 2), dict(
+            res = np.frombuffer(data, "<f4").reshape(-1, 2), dict(
                 (n, v[2]) for n, v in synth.LOOPS.items()
             ).get(name, 32000)
-        with wave.open(io.BytesIO(data)) as f:
-            x = np.frombuffer(f.readframes(f.getnframes()), "<i2") / 32767
-            return x.reshape(-1, f.getnchannels()), f.getframerate()
+        else:
+            with wave.open(io.BytesIO(data)) as f:
+                x = np.frombuffer(f.readframes(f.getnframes()), "<i2") / 32767
+                res = x.reshape(-1, f.getnchannels()), f.getframerate()
+        return key, res
+
+    def decode(self, name, kind):
+        return self._decoded[name, kind]
 
     def test_budget_and_repeatability(self):
         self.assertLessEqual(len(self.ogg), 500_000)

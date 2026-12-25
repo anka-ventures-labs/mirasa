@@ -39,6 +39,27 @@ export async function serve(root, { base = '/', cache = 'no-store', answer } = {
   return { origin: `http://127.0.0.1:${server.address().port}`, close: () => { server.closeAllConnections(); server.close() } }
 }
 
+export const watchErrors = (page, errors, prefix = '') => {
+  page.on('pageerror', e => errors.push(prefix ? `${prefix}pageerror: ${e.message}` : e.message))
+  page.on('console', m => { if (m.type() === 'error') errors.push(prefix ? `${prefix}console.error: ${m.text()}` : m.text()) })
+}
+
+export const touchSession = async page => {
+  const cdp = await page.context().newCDPSession(page)
+  return (type, touchPoints = []) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+}
+
+export const floorAt = (frame, x, z) => frame.rooms.find(r => x >= r.min[0] && x <= r.max[0] && z >= r.min[1] && z <= r.max[1])
+
+export const waitReady = (page, timeout = 90000) =>
+  page.waitForEvent('console', { predicate: m => m.text().includes('Imported ') && m.text().includes('assemblies'), timeout })
+
+export const listen = (server, host = '127.0.0.1') =>
+  new Promise((res, rej) => { server.once('error', rej); server.listen(0, host, () => res(server.address().port)) })
+
+export const settleFrames = (target, n = 6) =>
+  target.evaluate(k => new Promise(done => { function step() { --k ? requestAnimationFrame(step) : done(true) } requestAnimationFrame(step) }), n)
+
 // Keep the player's own command function in window.tourCommand, for exact poses.
 export const keepCommand = () => {
   let attach
