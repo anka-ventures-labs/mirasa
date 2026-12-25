@@ -13,7 +13,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { buildTourBundle } from "../src/bundle.mjs";
 import { inspectJpegMetadata } from "../src/jpeg-metadata.mjs";
-import { verifyExport } from "../src/verify-export.mjs";
+import { verifyExportAsync } from "../src/verify-export.mjs";
 import { readManifest } from "./app-manifest.mjs";
 
 function pictures(files) {
@@ -31,13 +31,13 @@ function pictures(files) {
 
 async function delivery(build) {
   const dir = path.join(build, "delivery");
-  const checked = verifyExport(dir);
+  const checked = await verifyExportAsync(dir);
   const result = { ok: checked.ok, errors: checked.errors, sidecars: checked.summary.sidecars?.map((s) => s.path) };
   if (!checked.ok) return result;
   if (!existsSync(path.join(dir, "poster.jpg"))) {
     return { ...result, bundle: "not made: the listing has no real picture for a poster" };
   }
-  const { manifest, bundleSha256 } = buildTourBundle(dir, { listingKey: "check-only" });
+  const { manifest, bundleSha256 } = buildTourBundle(dir, { listingKey: "check-only", verification: checked });
   const read = await readManifest();
   if (typeof read === "string") return { ...result, ok: false, errors: [read] };
   const { issues, sha256 } = read(manifest);

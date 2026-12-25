@@ -2,13 +2,25 @@ import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { NextResponse } from "next/server";
 import type { Pool, PoolClient } from "pg";
+import { z } from "zod";
 import { getPool } from "@/lib/db/pool";
 import { recordOpsAuditEvent, type OpsAuditInput } from "@/lib/ops/auth";
 import {
+  getStorageDriver,
+  parseStagingPrefix,
   resolveStorageConfig,
+  StorageKeyError,
+  TourBundleManifestSchema,
   type StorageConfig,
+  type StoragePort,
   type TourBundleManifest,
 } from "@/lib/storage";
+import {
+  promoteVerifiedBundle,
+  verifyStagedBundle,
+  type BundleRejection,
+  type StagedBundleInput,
+} from "@/lib/storage/publish-bundle";
 
 export const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const;
 
@@ -32,6 +44,21 @@ export const JOB_STATUSES = [
 
 export type TourJobStatus = (typeof JOB_STATUSES)[number];
 
+/** Shared Zod fields for both pilot and job publish payloads. */
+export const SHARED_PUBLISH_FIELDS = {
+  staging_prefix: z.string().min(10).max(200),
+  manifest: TourBundleManifestSchema,
+  dossier: z.record(z.string(), z.unknown()).optional(),
+  // Optional cross-check. The server reads the engine from the player itself.
+  engine_id: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+};
+
+export interface OpsStorageDeps {
+  storage?: StoragePort;
+  privateBucket?: string;
+  publicBucket?: string;
+}
+
 export function isValidUuid(value: string): boolean {
   return typeof value === "string" && UUID_RE.test(value);
 }
@@ -45,6 +72,108 @@ export function opsJson(body: unknown, status = 200): NextResponse {
     status,
     headers: NO_STORE_HEADERS,
   });
+}
+
+export function rejectBundleResponse({ status, body }: BundleRejection): NextResponse {
+  return opsJson({ ok: false, ...body }, status);
+}
+
+/**
+ * Parse JSON body, validate against a Zod schema, and normalize `staging_prefix`.
+ * Shared by pilot and job publish handlers.
+ */
+export async function parsePublishRequest<T extends { staging_prefix: string }>(
+  request: Request,
+  schema: z.ZodType<T>,
+): Promise<{ ok: true; data: T; stagingPrefix: string } | { ok: false; response: NextResponse }> {
+  let rawBody: unknown;
+  try {
+    rawBody = await request.json();
+  } catch {
+    return { ok: false, response: opsJson({ ok: false, error: "invalid_json" }, 400) };
+  }
+
+  const parsed = schema.safeParse(rawBody);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      response: opsJson(
+        {
+          ok: false,
+          error: "invalid_request",
+          issues: parsed.error.issues.map((i) => ({
+            path: i.path.join("."),
+            message: i.message,
+          })),
+        },
+        400,
+      ),
+    };
+  }
+
+  try {
+    const stagingPrefix = parseStagingPrefix(parsed.data.staging_prefix).prefix;
+    return { ok: true, data: parsed.data, stagingPrefix };
+  } catch (err) {
+    const message = err instanceof StorageKeyError ? err.message : "Invalid staging prefix";
+    return {
+      ok: false,
+      response: opsJson({ ok: false, error: "invalid_staging_prefix", message }, 400),
+    };
+  }
+}
+
+/**
+ * Resolve storage buckets and verify the staged bundle before reserving promotion.
+ */
+export async function verifyPublishStaging(
+  deps: OpsStorageDeps,
+  params: {
+    stagingPrefix: string;
+    manifest: TourBundleManifest;
+    bundleSha256: string;
+    engineId?: string;
+  },
+): Promise<
+  | { ok: true; staged: StagedBundleInput; etags: ReadonlyMap<string, string> }
+  | { ok: false; response: NextResponse }
+> {
+  const config = resolveStorageConfig();
+  const staged: StagedBundleInput = {
+    storage: deps.storage ?? getStorageDriver(),
+    privateBucket: deps.privateBucket ?? config.privateBucket,
+    publicBucket: deps.publicBucket ?? config.publicBucket,
+    ...params,
+  };
+  const verified = await verifyStagedBundle(staged);
+  if (!verified.ok) return { ok: false, response: rejectBundleResponse(verified) };
+  return { ok: true, staged, etags: verified.etags };
+}
+
+/**
+ * Handle a `bundle_promotion_reserve` outcome and promote verified objects when reserved.
+ * Returns a rejection `NextResponse` on conflict/failure, or `null` when ready to commit.
+ */
+export async function promoteReservedStaging(params: {
+  staged: StagedBundleInput;
+  etags: ReadonlyMap<string, string>;
+  propertyId: string;
+  outcome: string;
+  publicationKey: string;
+}): Promise<NextResponse | null> {
+  const { outcome, publicationKey } = params;
+  if (outcome === "publication_conflict") {
+    return opsJson({ ok: false, error: "publication_conflict", publication_key: publicationKey }, 409);
+  }
+  if (outcome === "reserved") {
+    const refused = await promoteVerifiedBundle({
+      ...params.staged,
+      etags: params.etags,
+      propertyId: params.propertyId,
+    });
+    return refused ? rejectBundleResponse(refused) : null;
+  }
+  return outcome === "replayed" ? null : opsJson({ ok: false, error: outcome }, 409);
 }
 
 export function resolveOpsPool(override?: Pool): Pool | null {
@@ -124,10 +253,7 @@ function getS3PresignGetClient(config: StorageConfig): S3Client {
   }
   const credentials =
     config.accessKeyId && config.secretAccessKey
-      ? {
-          accessKeyId: config.accessKeyId,
-          secretAccessKey: config.secretAccessKey,
-        }
+      ? { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey }
       : undefined;
   const client = new S3Client({
     region: config.region,
@@ -146,13 +272,8 @@ function getS3PresignGetClient(config: StorageConfig): S3Client {
 export async function defaultPresignGetObject(
   input: PresignGetObjectInput,
 ): Promise<string> {
-  const config = resolveStorageConfig();
-  const client = getS3PresignGetClient(config);
-  const command = new GetObjectCommand({
-    Bucket: input.bucket,
-    Key: input.key,
-  });
-  return getSignedUrl(client, command, {
+  const client = getS3PresignGetClient(resolveStorageConfig());
+  return getSignedUrl(client, new GetObjectCommand({ Bucket: input.bucket, Key: input.key }), {
     expiresIn: input.expiresInSeconds,
   });
 }
@@ -213,10 +334,7 @@ export function buildDossierMediaAndTour(
     bundle_sha256: bundleSha256,
     initial_bytes: manifest.initial_bytes,
     ...(manifest.still ? { still: manifest.still.path } : {}),
-    views: manifest.views.map((v) => ({
-      id: v.id,
-      label: v.label,
-    })),
+    views: manifest.views.map((v) => ({ id: v.id, label: v.label })),
   };
 
   return { media, tour };

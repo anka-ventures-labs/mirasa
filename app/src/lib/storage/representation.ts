@@ -17,18 +17,27 @@ export interface RepresentationInput {
   identity: StoredRepresentation;
   br: StoredRepresentation | null;
   /** Content-Type, cache policy and security headers of a successful response. */
-  headers: Record<string, string>;
+  headers: Readonly<Record<string, string>>;
   /** Cache policy of everything else. */
-  errorHeaders: Record<string, string>;
+  errorHeaders: Readonly<Record<string, string>>;
   notFound: () => Response;
 }
 
 /** If-None-Match uses weak comparison: a proxy may have weakened the tag it passes back. */
 function matchesEtag(header: string | null, etag: string): boolean {
-  return (header ?? "")
-    .split(",")
-    .map((tag) => tag.trim().replace(/^W\//, ""))
-    .some((tag) => tag === "*" || tag === etag);
+  if (!header) return false;
+  if (header === etag || header === "*") return true;
+  let start = 0;
+  const len = header.length;
+  while (start <= len) {
+    let comma = header.indexOf(",", start);
+    if (comma === -1) comma = len;
+    let tag = header.slice(start, comma).trim();
+    if (tag.startsWith("W/")) tag = tag.slice(2);
+    if (tag === "*" || tag === etag) return true;
+    start = comma + 1;
+  }
+  return false;
 }
 
 /**
@@ -51,18 +60,18 @@ export async function serveRepresentation(input: RepresentationInput): Promise<R
 
   const chosen = encoding === "br" ? input.br! : input.identity;
   const etag = `"${chosen.sha256}"`;
-  const headers = new Headers({
+  const headers: Record<string, string> = {
     ...input.headers,
     ETag: etag,
     Vary: "Accept-Encoding",
     "Accept-Ranges": "bytes",
-  });
+  };
 
   if (range === null && matchesEtag(request.headers.get("if-none-match"), etag)) {
     return new Response(null, { status: 304, headers });
   }
-  if (encoding === "br") headers.set("Content-Encoding", "br");
-  headers.set("Content-Length", String(chosen.bytes));
+  if (encoding === "br") headers["Content-Encoding"] = "br";
+  headers["Content-Length"] = String(chosen.bytes);
 
   // A stored object of another length is not the file that was verified.
   const isHead = request.method.toUpperCase() === "HEAD";
@@ -88,13 +97,17 @@ export async function serveRepresentation(input: RepresentationInput): Promise<R
     const { start, end } = parsed.range;
     const part = await storage.getObjectStream({ bucket, key: chosen.key, range: parsed.range });
     if (!part) return input.notFound();
-    if (part.contentEncoding || part.statusCode !== 206 || part.contentLength !== end - start + 1 ||
-        part.contentRange !== `bytes ${start}-${end}/${chosen.bytes}`) {
+    if (
+      part.contentEncoding ||
+      part.statusCode !== 206 ||
+      part.contentLength !== end - start + 1 ||
+      part.contentRange !== `bytes ${start}-${end}/${chosen.bytes}`
+    ) {
       await part.body.cancel().catch(() => undefined);
       return input.notFound();
     }
-    headers.set("Content-Length", String(end - start + 1));
-    headers.set("Content-Range", `bytes ${start}-${end}/${chosen.bytes}`);
+    headers["Content-Length"] = String(end - start + 1);
+    headers["Content-Range"] = `bytes ${start}-${end}/${chosen.bytes}`;
     return new Response(part.body, { status: 206, headers });
   }
 
