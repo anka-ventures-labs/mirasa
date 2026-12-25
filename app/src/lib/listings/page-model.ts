@@ -234,8 +234,6 @@ export function buildPageModel(dossier: ListingV1, view: ListingView): PageModel
   if (floorKey) {
     const value = factValueText(floorKey, f[floorKey]!, locale);
     if (value) keyFacts.push({ key: floorKey, label: rowLabel(floorKey), value, note: null });
-  } else if (f.floor_level?.state === "withheld") {
-    keyFacts.push({ key: "floor_level", label: fieldLabel("floor_level", locale), value: L.price_panel.not_shown_publicly, note: null });
   }
 
   // Price rail.

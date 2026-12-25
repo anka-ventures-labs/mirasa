@@ -67,8 +67,10 @@ function feeAttachment(dossier: ListingV1, locale: Locale): QuickAnswer | null {
 }
 
 export function answerForField(dossier: ListingV1, key: string, locale: Locale): QuickAnswer {
-  const copy = getCopy(locale).mira.responses;
-  const label = fieldLabel(key, locale);
+  const { mira, listing } = getCopy(locale);
+  const copy = mira.responses;
+  const label =
+    key !== "list_price" ? fieldLabel(key, locale) : dossier.property_type === "ResidentialLease" ? listing.rent_price_label : listing.sale_price_label;
   const fact = dossier.fields[key] ?? { state: "unknown" as const };
   if (fact.state === "confirmed" || fact.state === "excluded") {
     const value = factValueText(key, fact, locale) ?? "";

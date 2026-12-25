@@ -311,12 +311,18 @@ function buildFactCard(
   locale: Locale,
 ): QuickFactCard {
   const def = getFieldDefinition(fieldKey);
-  const label = def
-    ? locale === "vi"
-      ? def.label_vi
-      : def.label_en
-    : fieldKey;
   const copy = getLocaleCopy(locale);
+  // The registry names a price for both kinds of listing. A visitor reads the word for this one.
+  const label =
+    fieldKey === "list_price"
+      ? dossier.property_type === "ResidentialLease"
+        ? copy.listing.rent_price_label
+        : copy.listing.sale_price_label
+      : def
+        ? locale === "vi"
+          ? def.label_vi
+          : def.label_en
+        : fieldKey;
   const entry: FactEntry = dossier.fields[fieldKey] ?? { state: "unknown" };
 
   if (entry.state === "confirmed" || entry.state === "excluded") {

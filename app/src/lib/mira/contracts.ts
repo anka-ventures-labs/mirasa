@@ -13,6 +13,8 @@ export interface EmailCopyTemplate {
 export interface LocaleCopy {
   common: Record<string, string>;
   listing: {
+    rent_price_label: string;
+    sale_price_label: string;
     hero: Record<string, string>;
     fact_states: {
       confirmed_badge: string;
