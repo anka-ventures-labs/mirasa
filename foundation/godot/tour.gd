@@ -68,8 +68,9 @@ var frosted := {} # Obscured window glass, and how bright it is by day
 # One entry per page: its light and tint, and the scale of each light.
 var pages := []
 const LAMP := 3.
-# Fitted on two homes so that Compatibility shows a room as Forward+ does. L7 compares them.
-const FILL := .16
+# Fitted so that Compatibility shows a room as Forward+ does. L7 compares them. It was .16 while the
+# voxels of Forward+ still took the lamps, whose bounces the bake holds.
+const FILL := .08
 var lamp_color := Color("fff0dc") # Warm white, unless the unit names its own
 func vec(a):
 	return Vector3(a[0],a[1],a[2])
@@ -216,6 +217,8 @@ func build():
 				# A clear pane tints and mirrors but scatters nothing. With its full colour, every
 				# lamp in the room would paint it milky blue.
 				m.albedo_color=Color(m.albedo_color*.03,m.albedo_color.a)
+				# The Compatibility renderer blends display colours, where the same share takes twice the light.
+				if compat(): m.albedo_color.a=1.-pow(1.-m.albedo_color.a,1./2.2)
 	dress_curtains()
 	look_out()
 	print("Imported ",building.get_child_count()," assemblies, curtains ",curtains.size())
@@ -644,6 +647,8 @@ func lighting():
 			l.spot_angle_attenuation=1.
 			l.spot_attenuation=2.
 			l.light_bake_mode=Light3D.BAKE_DISABLED
+			# The bake mode alone does not keep it out of the voxels, and the bake holds its bounces already.
+			l.light_indirect_energy=0.
 			l.light_specular=.5
 			l.light_color=lamp_color
 		add_child(l)

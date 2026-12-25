@@ -90,9 +90,9 @@ turned it into an oval shadow on the tiles.
 
 `unit_frame.json` lists under `lightmap` which page each assembly uses, and size, gutter and scales per tier. The native player has 4096 texels a side, every Web pack 2048. Both come from one bake: the native chart has `2w - 1` samples where the Web has `w`, so they share their end points. The two scene files differ in UV2 only. Pages must stay lossless, linear, without mips and without repeat. `surface.gdshader` adds
 
-    tint * ((sky + fill * open) * sky_light + lamp * lamp_light) + pooled * pool * lamp_light
+    tint * ((sky + fill * open * smoothstep(0, .03, sky)) * sky_light + lamp * lamp_light) + pooled * pool * lamp_light
 
-with `pooled` 0 where real spots shine (Forward+) and 1 elsewhere. `fill` stands in for the live bounce light (VoxelGI) of Forward+, which no Web renderer has. L7 compares the pictures of both renderers, view by view. The 35 cm openness only dims reflections, because the baked light already has that shadow.
+with `pooled` 0 where real spots shine (Forward+) and 1 elsewhere. `fill` stands in for the live bounce light (VoxelGI) of Forward+, which no Web renderer has. It fades out where the baked sky does, so a room without a window stays dark by day. L7 compares the pictures of both renderers, view by view. The 35 cm openness only dims reflections, because the baked light already has that shadow.
 
 A bake first solves the bounces on 12 cm cells, then every texel looks around once with 128 rays and reads the cells its rays meet, with its own shadowed look at every lamp: eight fixed places on the lens, and 32 where those disagree. Then it is filtered inside its own rectangle, matched across seams and padded. Only surfaces that run on count as a seam. The front of a door and its side do not. A face that another fixed solid covers completely leaves the scene file, but keeps blocking and returning light. Something loose never hides anything.
 

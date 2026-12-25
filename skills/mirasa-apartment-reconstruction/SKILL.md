@@ -170,12 +170,15 @@ Do all of this **before** compiling. Files are named by their content, so a chan
    geometry, light, budgets, media, and the player itself in Godot and Chrome. Add `--previous <earlier build>` for the
    comparison. It succeeds only when every gate passed or gave a reason why it cannot apply. An interrupted run goes
    on where it stopped. The browser gates need `npm ci --prefix foundation` once, see `foundation/README.md`.
-4. With Xcode and an iOS runtime, run `python foundation/acceptance/iphone.py "$BUILD"` separately to check the audio
+4. `python foundation/tools/still.py "$BUILD"` adds `delivery/tour-still.jpg`, the picture from inside the tour that the
+   listing page opens with, labelled as 3D. Look at it. `--view` picks another view. Do this after the gate: the gate does
+   not know the file, and exporting again removes it.
+5. With Xcode and an iOS runtime, run `python foundation/acceptance/iphone.py "$BUILD"` separately to check the audio
    category and decoded clips. On a real iPhone, turn the silent switch on, tap inside the framed tour, listen to the
    room and walk. Mute, unmute and return from the background. Test on a real Android phone too if you can.
    What nobody tested stays "pending" in the report.
-5. Fill in `templates/report.md` outside the repository, and hand it over with the sheets.
-6. **Do not publish.** Publishing needs the owner's explicit instruction after they have seen the report.
+6. Fill in `templates/report.md` outside the repository, and hand it over with the sheets.
+7. **Do not publish.** Publishing needs the owner's explicit instruction after they have seen the report.
 
 ## How long it takes
 

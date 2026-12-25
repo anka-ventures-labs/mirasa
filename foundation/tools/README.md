@@ -5,6 +5,7 @@
 | `new_unit.py` | Starts a valid one-room unit |
 | `gallery.py` | Brings gallery photos within the size budget |
 | `poster.py` | Cuts the poster and the share image from a real photo or frame |
+| `still.py` | Takes the picture that invites into the tour, from inside the tour |
 | `camera.py` | Works out where a photo was taken from, and measures in it |
 | `look.py` | Measures the exposure and white balance of the photos against the tour |
 | `headless.py` | Builds a home on a machine without a screen, such as a cloud session, and says which gates stand, fail, or cannot be judged there |

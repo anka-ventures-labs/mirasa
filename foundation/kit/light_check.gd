@@ -130,14 +130,14 @@ func run():
 		# With real spots the pool must be left out, or it would light the room twice.
 		for pooled in [0.,1.]:
 			shader.set_shader_parameter("pooled",pooled)
-			# Where the pool is baked, so is the soft fill of the sky.
-			var fill=.16*pooled*c[0][3]/255.
 			shader.set_shader_parameter("fill",.16*pooled)
 			for i in 3: await process_frame
 			await RenderingServer.frame_post_draw
 			var image=root.get_texture().get_image()
 			var got=image.get_pixel(image.get_width()/2,image.get_height()/2)
 			var l=[0,1,2].map(func(k): return pow(c[0][k]/255.,2.)*c[2][k])
+			# Where the pool is baked, so is the soft fill of the sky. A room no sky reaches gets none.
+			var fill=.16*pooled*c[0][3]/255.*smoothstep(0.,.03,l[0])
 			for k in 3:
 				var want=srgb(linear(c[3])*(c[1][k]/255.*((l[0]+fill)*c[4][k]+l[1]*c[5][k])+pooled*l[2]*c[5][k]))
 				var off=absf(got[k]-want)
