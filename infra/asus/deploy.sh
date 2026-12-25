@@ -155,13 +155,14 @@ if [[ "$RUN_REMOTE_PHASE" == false ]]; then
 
     RSYNC_ARGS+=(
       --exclude='.git'
-      --exclude='node_modules/'
+      --exclude='node_modules'
       --exclude='coverage/'
       --exclude='.env'
       --exclude='.env.*'
       --exclude='*.log'
       --exclude='.DS_Store'
-      --filter='P node_modules/'
+      # Without a slash: on the server app/node_modules is a link to the standalone packages.
+      --filter='P node_modules'
       --filter='P .env*'
     )
 

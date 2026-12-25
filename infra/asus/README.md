@@ -63,6 +63,10 @@ Existing services on `anka-asus-ci` are **never** touched, restarted, or shared 
 ./infra/asus/backup.sh
 ```
 
+From a Mac, build by hand and pass `--skip-build`: copy `.next/static` to `.next/standalone/.next/` and `public` to `.next/standalone/`,
+and put the server's Linux packages in `.next/standalone/node_modules/@img`. Run `--dry-run` first and read every `*deleting` line.
+On the server `app/node_modules` is a link to `.next/standalone/node_modules`; the migration step needs it.
+
 ## Tours and the shared engine (`mirasa-tours.atumplatform.com`)
 
 `/tours/<key>/<sha>/<file>` is checked against the database on every request and is never cached.
