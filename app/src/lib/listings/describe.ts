@@ -26,7 +26,8 @@ export function listingHeadline(dossier: ListingV1, view: ListingView): string {
   return interpolate(lease ? P.title_lease : P.title_sale, { beds, building, project });
 }
 
-export function describeListing(dossier: ListingV1, view: ListingView): string[] {
+/** `brief` is for a card, which already shows the title, price, rooms, area and place. */
+export function describeListing(dossier: ListingV1, view: ListingView, brief = false): string[] {
   const { locale } = view;
   const P = getCopy(locale).portal;
   const f = dossier.fields;
@@ -38,7 +39,7 @@ export function describeListing(dossier: ListingV1, view: ListingView): string[]
     if (Object.values(values).every((v) => v !== null && v !== "")) out.push(interpolate(template, values as Record<string, string | number>));
   };
 
-  if (isFlat(dossier)) say(P.d_intro, {
+  if (!brief && isFlat(dossier)) say(P.d_intro, {
     beds: number("bedrooms_total"),
     baths: number("bathrooms_total_integer"),
     building: text("building_name"),
@@ -47,13 +48,15 @@ export function describeListing(dossier: ListingV1, view: ListingView): string[]
     city: text("city"),
   });
   const area = f.living_area;
-  say(area?.state === "confirmed" && area.provenance === "verified_plan" ? P.d_area_plan : P.d_area, { area: text("living_area") });
+  if (!brief) say(area?.state === "confirmed" && area.provenance === "verified_plan" ? P.d_area_plan : P.d_area, { area: text("living_area") });
   say(P.d_floor, { floor: text("floor_level") ?? text("floor_band") });
   say(P.d_furnishing, { furnishing: text("furnishing_level") });
-  if (view.price) say(lease ? P.d_price_lease : P.d_price_sale, { price: `${view.price.headline}${view.price.suffix ?? ""}` });
+  if (!brief && view.price) say(lease ? P.d_price_lease : P.d_price_sale, { price: `${view.price.headline}${view.price.suffix ?? ""}` });
   // The owner's own sentence about fees, never a general one: who pays differs per home.
-  if (view.feeNote?.text) out.push(view.feeNote.text);
-  else if (f.taxes_and_fees_included?.state === "confirmed") out.push(P.d_fees_included);
+  if (!brief) {
+    if (view.feeNote?.text) out.push(view.feeNote.text);
+    else if (f.taxes_and_fees_included?.state === "confirmed") out.push(P.d_fees_included);
+  }
   const total = dossier.calc.move_in_total;
   if (lease && total) {
     say(P.d_movein, {
