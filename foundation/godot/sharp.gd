@@ -5,7 +5,10 @@ extends Node
 # them, so that nothing is stretched into blocks. The rooms are drawn on as many as the device can
 # fill, and smoothed up to the canvas. A picture that runs slowly gives pixels back, but never goes
 # below one for each that the page counts. On an ordinary screen this does nothing.
-const MOST := {"native":3.7e6,"web":2.6e6,"touch":1.6e6}
+#
+# The Mac app lights every pixel in full, which costs an M2 about 21 ms for a million of them. It draws no more
+# than before, and MetalFX makes the picture as sharp as the window at no measurable cost.
+const MOST := {"native":1.e6,"web":2.6e6,"touch":1.6e6}
 const SLOW := 1./38.
 const FRAMES := 90 # Frames in one judgement
 const SETTLE := 20 # Frames left out after a change, while the new buffers are made
@@ -17,6 +20,8 @@ var settled := false
 
 func _ready():
 	most=MOST["native" if not OS.has_feature("web") else "touch" if DisplayServer.is_touchscreen_available() else "web"]
+	if RenderingServer.get_current_rendering_driver_name()=="metal":
+		get_viewport().scaling_3d_mode=Viewport.SCALING_3D_MODE_METALFX_SPATIAL
 	get_window().size_changed.connect(fit)
 	fit()
 
