@@ -21,7 +21,6 @@ export type HudCopy = CopyDictionary["hud"];
 export type CommonCopy = CopyDictionary["common"];
 
 export const DEFAULT_LOCALE: Locale = "vi";
-export const COPY_SCHEMA = copyJson.schema;
 export const COPY_VERSION = copyJson.version;
 
 const dictionaries: Record<Locale, CopyDictionary> = {
@@ -78,13 +77,11 @@ const registry: FieldRegistryEntry[] = (fieldsSeed.fields as FieldRegistryEntry[
   .sort((a, b) => a.sort - b.sort);
 
 const registryByKey = new Map(registry.map((f) => [f.key, f]));
+const leaseKeys = new Set(registry.filter((f) => f.applies_to.includes("lease")).map((f) => f.key));
+const saleKeys = new Set(registry.filter((f) => f.applies_to.includes("sale")).map((f) => f.key));
 
 export function getFieldRegistry(): readonly FieldRegistryEntry[] {
   return registry;
-}
-
-export function getFieldEntry(key: string): FieldRegistryEntry | undefined {
-  return registryByKey.get(key);
 }
 
 export function fieldLabel(key: string, locale: Locale): string {
@@ -95,8 +92,5 @@ export function fieldLabel(key: string, locale: Locale): string {
 
 /** Applicability by listing type: `ResidentialLease` → lease, `Residential` → sale. */
 export function fieldApplies(key: string, propertyType: string): boolean {
-  const entry = registryByKey.get(key);
-  if (!entry) return false;
-  const kind = propertyType === "ResidentialLease" ? "lease" : "sale";
-  return entry.applies_to.includes(kind);
+  return propertyType === "ResidentialLease" ? leaseKeys.has(key) : saleKeys.has(key);
 }

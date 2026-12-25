@@ -28,6 +28,10 @@ export const TIER_A = [
 export const TIER_B = ["balcony_direction", "main_door_direction", "parking_total", "smoking_policy", "sublease_policy"] as const;
 export const TIER_C = ["furniture_items", "appliance_items", "stories_total", "building_amenities", "ward"] as const;
 
+const TIER_A_SET: ReadonlySet<string> = new Set(TIER_A);
+const TIER_B_SET: ReadonlySet<string> = new Set(TIER_B);
+const TIER_C_SET: ReadonlySet<string> = new Set(TIER_C);
+
 /** Tier of an unknown field, or null when the field is handled elsewhere (price, headline). */
 export function unknownTier(key: string, locale: Locale, propertyType: string): UnknownTier | null {
   if (!fieldApplies(key, propertyType)) return null;
@@ -36,9 +40,9 @@ export function unknownTier(key: string, locale: Locale, propertyType: string): 
   // Sale-only: ownership papers decide a purchase, and buyers weigh orientation heavily.
   if (key === "legal_status") return "A";
   if (propertyType === "Residential" && (key === "balcony_direction" || key === "main_door_direction")) return "A";
-  if ((TIER_A as readonly string[]).includes(key)) return "A";
-  if ((TIER_B as readonly string[]).includes(key)) return "B";
-  if ((TIER_C as readonly string[]).includes(key)) return "C";
+  if (TIER_A_SET.has(key)) return "A";
+  if (TIER_B_SET.has(key)) return "B";
+  if (TIER_C_SET.has(key)) return "C";
   return null;
 }
 
@@ -127,9 +131,16 @@ const ROOM_GROUPS: ReadonlyArray<readonly string[]> = [
   ["entry", "console"],
 ];
 
+const KNOWN_ROOM_IDS: ReadonlySet<string> = new Set(ROOM_GROUPS.flat());
+const PLURAL_RE = /\(s\)/g;
+const PLAN_SOURCE_PRIVATE_RE = /\d|floor|tầng|stack|trục/i;
+const PLAN_SOURCE_PUBLISHED_RE = /^Published (.+?) sheet(?:, floors? (.+))?$/i;
+const PLAN_SOURCE_AND_RE = /\s+and\s+/g;
+const VI_CHARS_RE = /[À-ỹĐđ]/;
+
 /** Locked English strings use "month(s)"; pick the right form for the number. */
 function plural(text: string, n: number): string {
-  return text.replace(/\(s\)/g, n === 1 ? "" : "s");
+  return text.replace(PLURAL_RE, n === 1 ? "" : "s");
 }
 
 /**
@@ -139,39 +150,79 @@ function plural(text: string, n: number): string {
  */
 export function localizedPlanSource(source: string | null, locale: Locale, exact: boolean): string | null {
   if (!source) return null;
-  if (!exact && /\d|floor|tầng|stack|trục/i.test(source)) return null;
+  if (!exact && PLAN_SOURCE_PRIVATE_RE.test(source)) return null;
   if (locale === "en") return source;
-  const m = /^Published (.+?) sheet(?:, floors? (.+))?$/i.exec(source);
-  if (m) return `Mặt bằng ${m[1]}${m[2] ? `, tầng ${m[2].replace(/\s+and\s+/g, " và ")}` : ""}`;
-  if (/[À-ỹĐđ]/.test(source)) return source;
+  const m = PLAN_SOURCE_PUBLISHED_RE.exec(source);
+  if (m) return `Mặt bằng ${m[1]}${m[2] ? `, tầng ${m[2].replace(PLAN_SOURCE_AND_RE, " và ")}` : ""}`;
+  if (VI_CHARS_RE.test(source)) return source;
   return getCopy("vi").listing.fact_states.provenance_labels.verified_plan;
 }
 
 export function groupRooms(view: ListingView, locale: Locale): { rooms: Room[]; roomsWithoutPhotos: Room[] } {
-  const viewIds = new Set(view.tour?.views.map((v) => v.id) ?? []);
-  const known = new Set(ROOM_GROUPS.flat());
-  const extras = [...new Set([...viewIds, ...view.photos.map((p) => p.viewId).filter((v): v is string => Boolean(v))])]
-    .filter((id) => !known.has(id))
-    .map((id) => [id]);
-  const rooms: Room[] = [];
-  for (const group of [...ROOM_GROUPS, ...extras]) {
-    const photos = view.photos.filter((p) => p.viewId && group.includes(p.viewId));
-    const inTour = group.filter((id) => viewIds.has(id));
-    if (!photos.length && !inTour.length) continue;
+  const viewLabelById = new Map<string, string>();
+  for (const v of view.tour?.views ?? []) {
+    viewLabelById.set(v.id, v.label);
+  }
+  const photosByViewId = new Map<string, PhotoView[]>();
+  const orphanPhotos: PhotoView[] = [];
+  for (const p of view.photos) {
+    if (!p.viewId) {
+      orphanPhotos.push(p);
+      continue;
+    }
+    let list = photosByViewId.get(p.viewId);
+    if (!list) {
+      list = [];
+      photosByViewId.set(p.viewId, list);
+    }
+    list.push(p);
+  }
+
+  const extraIds = new Set<string>();
+  for (const id of viewLabelById.keys()) {
+    if (!KNOWN_ROOM_IDS.has(id)) extraIds.add(id);
+  }
+  for (const id of photosByViewId.keys()) {
+    if (!KNOWN_ROOM_IDS.has(id)) extraIds.add(id);
+  }
+
+  const roomsWithPhotos: Room[] = [];
+  const roomsWithoutPhotos: Room[] = [];
+  const pushGroup = (group: readonly string[]) => {
+    const photos: PhotoView[] = [];
+    let firstPhotoId: string | null = null;
+    let firstTourId: string | null = null;
+    for (const id of group) {
+      const gp = photosByViewId.get(id);
+      if (gp?.length) {
+        if (!firstPhotoId) firstPhotoId = id;
+        photos.push(...gp);
+      }
+      if (!firstTourId && viewLabelById.has(id)) {
+        firstTourId = id;
+      }
+    }
+    if (!photos.length && !firstTourId) return;
     // Name the room after its photo when there is one, else after its main tour stop.
-    const nameId = group.find((id) => photos.some((p) => p.viewId === id)) ?? inTour[0]!;
-    const fallback = view.tour?.views.find((v) => v.id === nameId)?.label ?? photos[0]?.label ?? nameId;
-    rooms.push({
+    const nameId = firstPhotoId ?? firstTourId!;
+    const fallback = viewLabelById.get(nameId) ?? photos[0]?.label ?? nameId;
+    const hasPrimaryPhoto = Boolean(photosByViewId.get(group[0]!)?.length);
+    const room: Room = {
       id: group[0]!,
-      label: roomLabel(group.length > 1 && !photos.some((p) => p.viewId === group[0]) ? nameId : group[0]!, fallback, locale),
-      viewId: inTour.includes(nameId) ? nameId : (inTour[0] ?? null),
+      label: roomLabel(group.length > 1 && !hasPrimaryPhoto ? nameId : group[0]!, fallback, locale),
+      viewId: viewLabelById.has(nameId) ? nameId : firstTourId,
       photos,
-    });
+    };
+    if (photos.length) roomsWithPhotos.push(room);
+    else roomsWithoutPhotos.push(room);
+  };
+
+  for (const group of ROOM_GROUPS) pushGroup(group);
+  for (const id of extraIds) pushGroup([id]);
+  for (const p of orphanPhotos) {
+    roomsWithPhotos.push({ id: `photo-${p.id.slice(0, 12)}`, label: p.label, viewId: null, photos: [p] });
   }
-  for (const p of view.photos.filter((x) => !x.viewId)) {
-    rooms.push({ id: `photo-${p.id.slice(0, 12)}`, label: p.label, viewId: null, photos: [p] });
-  }
-  return { rooms: rooms.filter((r) => r.photos.length), roomsWithoutPhotos: rooms.filter((r) => !r.photos.length) };
+  return { rooms: roomsWithPhotos, roomsWithoutPhotos };
 }
 
 export function buildPageModel(dossier: ListingV1, view: ListingView): PageModel {

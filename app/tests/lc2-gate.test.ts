@@ -700,7 +700,8 @@ describe("PR2 Slice B3: Zero-Model Token Renderer, Redaction & 6 Public Tools", 
     );
     expect(res.ok).toBe(true);
     expect(res.text).toContain("15.000.000 đ/tháng");
-    expect(res.text).toContain("Chưa bao gồm thuế và phí");
+    expect(res.text).toContain("Chưa bao gồm thuế hay bất kỳ loại phí nào");
+    expect(res.text.match(/Chưa bao gồm/g)).toHaveLength(1);
     expect(res.text).toContain("ban quản lý tòa nhà");
     expect(verifyAllRenderedNumbersTraced(res)).toEqual({
       ok: true,

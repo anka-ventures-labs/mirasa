@@ -152,7 +152,13 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
                 {view.tour ? (
                   <TourStage
                     locale={locale}
-                    tour={view.tour}
+                    tour={{
+                      src: view.tour.src,
+                      sizeMb: view.tour.sizeMb,
+                      views: view.tour.views,
+                      poster: view.tour.poster,
+                      still: view.tour.still,
+                    }}
                     photos={view.photos.map((p) => ({ id: p.id, label: p.label, view: p.viewId }))}
                     toursOrigin={config.toursOrigin}
                     tourMode={config.tourMode}
@@ -162,7 +168,7 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
                     supplyCtaHref={supplyHref}
                     copy={{
                       stage: { title: P.detail_stage_title, note: P.detail_stage_note, enter: P.detail_enter },
-                      media: L.media,
+                      media: { render_3d_badge: L.media.render_3d_badge, real_photo_caption: L.media.real_photo_caption },
                       renderCaption: page.renderCaption,
                       tourCard: L.tour_card,
                       hud: { eyebrow: copy.hud.eyebrow, jump_to_room_chip: copy.hud.jump_to_room_chip, mira_button_label: copy.hud.mira_button_label },
@@ -287,7 +293,13 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
         copy={{ mira: L.mobile_bar.ask_mira, miraAria: copy.hud.mira_button_label, book: L.mobile_bar.book_viewing }}
       />
       <PhotoLightbox
-        photos={view.photos}
+        photos={view.photos.map((p) => ({
+          id: p.id,
+          src: p.src,
+          label: p.label,
+          viewId: p.viewId,
+          viewLabel: p.viewLabel,
+        }))}
         initialPhotoId={initialPhoto}
         tourAvailable={Boolean(view.tour)}
         copy={{ title: L.sections.gallery_title, close: copy.common.close, openPhoto: copy.hud.open_photo_chip, jumpToRoom: copy.hud.jump_to_room_chip }}

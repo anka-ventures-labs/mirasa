@@ -523,7 +523,9 @@ describe("PR2 Slice B3: Completion-Only LC2 Executor, Migration 006 & Route (Rea
     expect(result.gateOutcome).toBe("passed");
     expect(result.charged).toBe(true);
     expect(result.text).toContain("15.000.000 đ/tháng");
-    expect(result.text).toContain("Chưa bao gồm thuế và phí");
+    expect(result.text).toContain("Chưa bao gồm");
+    expect(result.text.match(/Chưa bao gồm/g)).toHaveLength(1);
+    expect(result.text).toContain("ban quản lý tòa nhà");
     expect(result.parts.some((p) => p.type === "host" && p.kind === "fact.card")).toBe(true);
 
     // Scan ALL captured requests: ZERO cards, ZERO unit numbers, ZERO PII!

@@ -251,57 +251,42 @@ const PRIVACY_SENSITIVE_FIELDS = new Set(["unit_number", "floor_level"]);
 /** The offer type is fixed, and the plan status follows the approved tour bundle. */
 const NOT_OWNER_EDITABLE = new Set(["property_type", "plan_status"]);
 
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const itemListSchema = z
+  .array(z.union([z.string().min(1).max(120), itemEntrySchema]))
+  .min(1);
+
+const VND_FMT: Record<"vi" | "en", Intl.NumberFormat> = {
+  vi: new Intl.NumberFormat("vi-VN"),
+  en: new Intl.NumberFormat("en-US"),
+};
+
 function formatVnd(amount: number, locale: "vi" | "en"): string {
-  const formatted = Math.round(amount).toLocaleString(
-    locale === "vi" ? "vi-VN" : "en-US",
-  );
+  const formatted = VND_FMT[locale].format(Math.round(amount));
   return locale === "vi" ? `${formatted} đ` : `${formatted} VND`;
 }
 
-function deriveEnumDisplay(
-  field: FieldDefinition,
-  value: string,
-): I18nText {
+const ENUM_LABEL_MAP: Record<
+  string,
+  { vi: Record<string, string>; en: Record<string, string> }
+> = (() => {
   const viLabels = getLocaleCopy("vi").listing.fact_states;
   const enLabels = getLocaleCopy("en").listing.fact_states;
-
-  const lookupMap: Record<
-    string,
-    { vi: Record<string, string>; en: Record<string, string> }
-  > = {
+  return {
     floor_band: { vi: viLabels.floor_band_labels, en: enLabels.floor_band_labels },
-    furnishing_level: {
-      vi: viLabels.furnishing_labels,
-      en: enLabels.furnishing_labels,
-    },
+    furnishing_level: { vi: viLabels.furnishing_labels, en: enLabels.furnishing_labels },
     pet_policy: { vi: viLabels.pet_policy_labels, en: enLabels.pet_policy_labels },
-    parking_policy: {
-      vi: viLabels.parking_policy_labels,
-      en: enLabels.parking_policy_labels,
-    },
-    legal_status: {
-      vi: viLabels.legal_status_labels,
-      en: enLabels.legal_status_labels,
-    },
-    balcony_direction: {
-      vi: viLabels.direction_labels,
-      en: enLabels.direction_labels,
-    },
-    main_door_direction: {
-      vi: viLabels.direction_labels,
-      en: enLabels.direction_labels,
-    },
-    smoking_policy: {
-      vi: viLabels.smoking_policy_labels,
-      en: enLabels.smoking_policy_labels,
-    },
-    sublease_policy: {
-      vi: viLabels.sublease_policy_labels,
-      en: enLabels.sublease_policy_labels,
-    },
+    parking_policy: { vi: viLabels.parking_policy_labels, en: enLabels.parking_policy_labels },
+    legal_status: { vi: viLabels.legal_status_labels, en: enLabels.legal_status_labels },
+    balcony_direction: { vi: viLabels.direction_labels, en: enLabels.direction_labels },
+    main_door_direction: { vi: viLabels.direction_labels, en: enLabels.direction_labels },
+    smoking_policy: { vi: viLabels.smoking_policy_labels, en: enLabels.smoking_policy_labels },
+    sublease_policy: { vi: viLabels.sublease_policy_labels, en: enLabels.sublease_policy_labels },
   };
+})();
 
-  const map = lookupMap[field.key];
+function deriveEnumDisplay(field: FieldDefinition, value: string): I18nText {
+  const map = ENUM_LABEL_MAP[field.key];
   if (map && map.vi[value] && map.en[value]) {
     return { vi: map.vi[value], en: map.en[value] };
   }
@@ -527,7 +512,7 @@ export function validateAndFormatPromotedFact(
       break;
     }
     case "date": {
-      if (typeof rawVal !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(rawVal)) {
+      if (typeof rawVal !== "string" || !ISO_DATE_RE.test(rawVal)) {
         return { ok: false, error: "invalid_date" };
       }
       normalizedValue = rawVal;
@@ -539,10 +524,7 @@ export function validateAndFormatPromotedFact(
       if (!Array.isArray(rawVal) || rawVal.length === 0) {
         return { ok: false, error: "invalid_item_list" };
       }
-      const parsedItems = z
-        .array(z.union([z.string().min(1).max(120), itemEntrySchema]))
-        .min(1)
-        .safeParse(rawVal);
+      const parsedItems = itemListSchema.safeParse(rawVal);
       if (!parsedItems.success) {
         return { ok: false, error: "invalid_item_list" };
       }

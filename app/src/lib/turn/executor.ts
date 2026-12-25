@@ -184,7 +184,7 @@ export function computeTurnInputHmac(params: {
   );
 }
 
-class BudgetExhaustedMidTurnError extends Error {
+export class BudgetExhaustedMidTurnError extends Error {
   readonly reason: string;
   constructor(reason: string) {
     super(`budget_exhausted:${reason}`);
@@ -193,25 +193,25 @@ class BudgetExhaustedMidTurnError extends Error {
   }
 }
 
-class ConsentWithdrawnError extends Error {
+export class ConsentWithdrawnError extends Error {
   constructor() {
     super("consent_withdrawn");
     this.name = "ConsentWithdrawnError";
   }
 }
 
-class TurnAbortedError extends Error {
+export class TurnAbortedError extends Error {
   constructor(message = "turn_aborted") {
     super(message);
     this.name = "TurnAbortedError";
   }
 }
 
-async function* singleChunkStream(text: string): AsyncIterable<string> {
+export async function* singleChunkStream(text: string): AsyncIterable<string> {
   yield text;
 }
 
-async function withStageTimeout<T>(
+export async function withStageTimeout<T>(
   work: (signal: AbortSignal) => Promise<T>,
   budgetMs: number,
   parentSignal: AbortSignal,
@@ -257,17 +257,158 @@ interface PendingBudgetCall {
   settledOrReleased: boolean;
 }
 
-function buildMessageParts(
+export function createTurnBudgetTracker(ctx: {
+  readonly budget: BudgetPort;
+  readonly turnId: string;
+  readonly accountId: string;
+  readonly listingId: string | null;
+  readonly rootSignal: AbortSignal;
+  readonly assertConsent: () => Promise<void>;
+  readonly assertRequestClean: (req: OpenRouterChatRequest) => void;
+  readonly transport: Lc2ModelTransport;
+  readonly onModelRequest?: (req: OpenRouterChatRequest) => void;
+}) {
+  const calls: PendingBudgetCall[] = [];
+
+  const reconcileAll = async (): Promise<void> => {
+    for (const call of calls) {
+      if (call.settledOrReleased) continue;
+      const conservativeFallback = resolveConservativeUnknownCostMicroUsd({
+        modelRoute: call.modelRoute,
+        reservedMicroUsd: call.reservedMicroUsd,
+      });
+      await ctx.budget.reconcile({
+        usageId: call.usageId,
+        actualMicroUsd: call.unknownCost ? null : call.actualMicroUsd,
+        conservativeFallbackMicroUsd: call.unknownCost
+          ? conservativeFallback
+          : undefined,
+        inputTokens: call.inputTokens,
+        outputTokens: call.outputTokens,
+        unknownCost: call.unknownCost,
+      });
+      call.settledOrReleased = true;
+    }
+  };
+
+  // A failed answer releases the user's message, but dispatched provider
+  // calls still count against the operator's daily spend cap.
+  const finishFailed = async (reason: string): Promise<void> => {
+    for (const call of calls) {
+      if (call.settledOrReleased || call.dispatched) continue;
+      await ctx.budget.release({ usageId: call.usageId, reason });
+      call.settledOrReleased = true;
+    }
+    await reconcileAll();
+  };
+
+  const dispatch = async (params: {
+    readonly stage: "writer" | "repair" | "localizer";
+    readonly round: number;
+    readonly model: string;
+    readonly request: OpenRouterChatRequest;
+    readonly maxInputTokens: number;
+    readonly maxOutputTokens: number;
+    readonly signal: AbortSignal;
+  }): Promise<Lc2TransportResponse> => {
+    if (params.signal.aborted || ctx.rootSignal.aborted) {
+      throw new TurnAbortedError();
+    }
+    await ctx.assertConsent();
+    ctx.assertRequestClean(params.request);
+
+    const reserveMicroUsd = estimateWorstCaseMicroUsd({
+      modelRoute: params.model,
+      maxInputTokens: params.maxInputTokens,
+      maxOutputTokens: params.maxOutputTokens,
+      maxReasoningTokens: params.stage === "writer" ? 512 : 0,
+    });
+
+    const budgetTake = await ctx.budget.take({
+      idempotencyKey: `turn:${ctx.turnId}:${params.stage}:${params.round}`,
+      listingId: ctx.listingId,
+      accountId: ctx.accountId,
+      turnId: ctx.turnId,
+      modelRoute: params.model,
+      reserveMicroUsd,
+    });
+
+    if (!budgetTake.ok || !budgetTake.usageId) {
+      throw new BudgetExhaustedMidTurnError(budgetTake.reason);
+    }
+
+    const callRec: PendingBudgetCall = {
+      usageId: budgetTake.usageId,
+      modelRoute: params.model,
+      reservedMicroUsd: reserveMicroUsd,
+      actualMicroUsd: null,
+      inputTokens: null,
+      outputTokens: null,
+      unknownCost: true,
+      dispatched: false,
+      settledOrReleased: false,
+    };
+    calls.push(callRec);
+
+    ctx.onModelRequest?.(params.request);
+
+    callRec.dispatched = true;
+    const response = await ctx.transport.complete(params.request, {
+      stage: params.stage,
+      round: params.round,
+      signal: params.signal,
+    });
+
+    const usage = response.usage;
+    const inTok =
+      typeof usage?.promptTokens === "number" && usage.promptTokens >= 0
+        ? Math.round(usage.promptTokens)
+        : null;
+    const outTok =
+      typeof usage?.completionTokens === "number" && usage.completionTokens >= 0
+        ? Math.round(usage.completionTokens)
+        : null;
+
+    if (typeof usage?.costUsd === "number" && Number.isFinite(usage.costUsd)) {
+      callRec.actualMicroUsd = usdToMicroUsdCeil(usage.costUsd);
+      callRec.unknownCost = false;
+    } else {
+      const computed = computeActualMicroUsdFromTokens({
+        modelRoute: params.model,
+        inputTokens: inTok,
+        outputTokens: outTok,
+      });
+      if (computed !== null) {
+        callRec.actualMicroUsd = computed;
+        callRec.unknownCost = false;
+      } else {
+        callRec.actualMicroUsd = null;
+        callRec.unknownCost = true;
+      }
+    }
+    callRec.inputTokens = inTok;
+    callRec.outputTokens = outTok;
+
+    return response;
+  };
+
+  return {
+    dispatch,
+    finishFailed,
+    reconcileAll,
+    callCount: () => calls.length,
+    firstUsageId: () => calls[0]?.usageId ?? null,
+    lastUsageId: () => calls[calls.length - 1]?.usageId ?? null,
+  };
+}
+
+export function buildMessageParts<TEffect extends { readonly type: string }>(
   text: string,
-  effects: readonly HostEffect[],
+  effects: readonly TEffect[],
 ): ChatMessagePart[] {
   const parts: ChatMessagePart[] = [{ type: "text", text }];
   for (const eff of effects) {
-    parts.push({
-      type: "host",
-      kind: eff.type,
-      payload: eff,
-    });
+    parts.push({ type: "host", kind: eff.type, payload: eff });
   }
   return parts;
 }
@@ -373,11 +514,14 @@ export async function executeVerifiedTurn(
     (Date.now() - startedAt);
 
   try {
-    // 1. Load published listing from public projection ONLY (never listing_private)
-    const listing = await store.loadPublicListing({
-      listingId: input.listingId,
-      slug: input.slug,
-    });
+    // 1 & 2. Load published listing (public projection ONLY) and check active consent in parallel (§5.1)
+    const [listing, initialConsent] = await Promise.all([
+      store.loadPublicListing({
+        listingId: input.listingId,
+        slug: input.slug,
+      }),
+      store.checkAccountConsent(input.accountId),
+    ]);
     if (!listing) {
       return {
         kind: "refused",
@@ -388,8 +532,6 @@ export async function executeVerifiedTurn(
       };
     }
 
-    // 2. Check active consent BEFORE replay or admission (§5.1)
-    const initialConsent = await store.checkAccountConsent(input.accountId);
     if (!initialConsent.active) {
       return {
         kind: "refused",
@@ -678,149 +820,49 @@ export async function executeVerifiedTurn(
     }
 
     const holdId = admission.holdId;
-    const pendingBudgetCalls: PendingBudgetCall[] = [];
-
-    // A failed answer releases the user's message, but dispatched provider
-    // calls still count against the operator's daily spend cap.
-    const finishFailedBudget = async (reason: string): Promise<void> => {
-      for (const call of pendingBudgetCalls) {
-        if (call.settledOrReleased || call.dispatched) continue;
-        await budget.release({ usageId: call.usageId, reason });
-        call.settledOrReleased = true;
-      }
-      await reconcileAllPendingBudgets();
-    };
-
-    const reconcileAllPendingBudgets = async (): Promise<{
-      lastUsageId: string | null;
-      totalMicroUsd: number;
-    }> => {
-      let lastUsageId: string | null = null;
-      let totalMicroUsd = 0;
-      for (const call of pendingBudgetCalls) {
-        lastUsageId = call.usageId;
-        if (call.settledOrReleased) continue;
-        const conservativeFallback = resolveConservativeUnknownCostMicroUsd({
-          modelRoute: call.modelRoute,
-          reservedMicroUsd: call.reservedMicroUsd,
-        });
-        const rec = await budget.reconcile({
-          usageId: call.usageId,
-          actualMicroUsd: call.unknownCost ? null : call.actualMicroUsd,
-          conservativeFallbackMicroUsd: call.unknownCost
-            ? conservativeFallback
-            : undefined,
-          inputTokens: call.inputTokens,
-          outputTokens: call.outputTokens,
-          unknownCost: call.unknownCost,
-        });
-        call.settledOrReleased = true;
-        totalMicroUsd += rec.settledMicroUsd;
-      }
-      return { lastUsageId, totalMicroUsd };
-    };
-
-    const assertConsentStillCurrent = async (): Promise<void> => {
-      const check = await store.checkAccountConsent(input.accountId);
-      if (!check.active || check.latestSeq !== initialConsent.latestSeq) {
-        throw new ConsentWithdrawnError();
-      }
-    };
-
-    // Helper: budget-gated, consent-fenced single physical model dispatch
-    const dispatchBudgetedModelCall = async (params: {
-      readonly stage: "writer" | "repair" | "localizer";
-      readonly round: number;
-      readonly model: string;
-      readonly request: OpenRouterChatRequest;
-      readonly maxInputTokens: number;
-      readonly maxOutputTokens: number;
-      readonly signal: AbortSignal;
-    }): Promise<Lc2TransportResponse> => {
-      if (params.signal.aborted || rootController.signal.aborted) {
-        throw new TurnAbortedError();
-      }
-      await assertConsentStillCurrent();
-
-      // Include assistant tool arguments and tool outputs on every round.
-      const outbound = JSON.stringify(params.request.messages);
-      if (detectPiiOrUnitLeak(outbound, sensitiveUnits).length) throw new Error("unsafe_model_request");
-
-      const reserveMicroUsd = estimateWorstCaseMicroUsd({
-        modelRoute: params.model,
-        maxInputTokens: params.maxInputTokens,
-        maxOutputTokens: params.maxOutputTokens,
-        maxReasoningTokens: params.stage === "writer" ? 512 : 0,
-      });
-
-      const budgetTake = await budget.take({
-        idempotencyKey: `turn:${turnId}:${params.stage}:${params.round}`,
-        listingId: listing.listingId,
-        accountId: input.accountId,
-        turnId,
-        modelRoute: params.model,
-        reserveMicroUsd,
-      });
-
-      if (!budgetTake.ok || !budgetTake.usageId) {
-        throw new BudgetExhaustedMidTurnError(budgetTake.reason);
-      }
-
-      const callRec: PendingBudgetCall = {
-        usageId: budgetTake.usageId,
-        modelRoute: params.model,
-        reservedMicroUsd: reserveMicroUsd,
-        actualMicroUsd: null,
-        inputTokens: null,
-        outputTokens: null,
-        unknownCost: true,
-        dispatched: false,
-        settledOrReleased: false,
-      };
-      pendingBudgetCalls.push(callRec);
-
-      // Audit observer BEFORE dispatch
-      deps.onModelRequest?.(params.request);
-
-      callRec.dispatched = true;
-      const response = await transport.complete(params.request, {
-        stage: params.stage,
-        round: params.round,
-        signal: params.signal,
-      });
-
-      // Extract provider usage accounting
-      const usage = response.usage;
-      const inTok =
-        typeof usage?.promptTokens === "number" && usage.promptTokens >= 0
-          ? Math.round(usage.promptTokens)
-          : null;
-      const outTok =
-        typeof usage?.completionTokens === "number" && usage.completionTokens >= 0
-          ? Math.round(usage.completionTokens)
-          : null;
-
-      if (typeof usage?.costUsd === "number" && Number.isFinite(usage.costUsd)) {
-        callRec.actualMicroUsd = usdToMicroUsdCeil(usage.costUsd);
-        callRec.unknownCost = false;
-      } else {
-        const computed = computeActualMicroUsdFromTokens({
-          modelRoute: params.model,
-          inputTokens: inTok,
-          outputTokens: outTok,
-        });
-        if (computed !== null) {
-          callRec.actualMicroUsd = computed;
-          callRec.unknownCost = false;
-        } else {
-          callRec.actualMicroUsd = null;
-          callRec.unknownCost = true;
+    const budgetTracker = createTurnBudgetTracker({
+      budget,
+      turnId,
+      accountId: input.accountId,
+      listingId: listing.listingId,
+      rootSignal: rootController.signal,
+      assertConsent: async () => {
+        const check = await store.checkAccountConsent(input.accountId);
+        if (!check.active || check.latestSeq !== initialConsent.latestSeq) {
+          throw new ConsentWithdrawnError();
         }
-      }
-      callRec.inputTokens = inTok;
-      callRec.outputTokens = outTok;
+      },
+      assertRequestClean: (request) => {
+        // Include assistant tool arguments and tool outputs on every round.
+        const outbound = JSON.stringify(request.messages);
+        if (detectPiiOrUnitLeak(outbound, sensitiveUnits).length) {
+          throw new Error("unsafe_model_request");
+        }
+      },
+      transport,
+      onModelRequest: deps.onModelRequest,
+    });
+    const dispatchBudgetedModelCall = budgetTracker.dispatch;
 
-      return response;
+    const recordFailedTurn = async (
+      reason: string,
+      targetStatus: "failed" | "fallback",
+      fallback?: { text: string; parts: ChatMessagePart[] },
+      usageEventId: string | null = budgetTracker.firstUsageId(),
+    ) => {
+      await budgetTracker.finishFailed(reason);
+      await store.failOrFallbackTurnAtomic({
+        turnId,
+        accountId: input.accountId,
+        holdId,
+        targetStatus,
+        assistantText: fallback?.text ?? null,
+        parts: fallback?.parts ?? null,
+        effects: fallback ? [] : null,
+        failureReason: reason,
+        usageEventId,
+        costMicroUsd: 0,
+      });
     };
 
     // 8. Load scoped conversation history (redacted user text + token-form canonical answers ONLY;
@@ -1234,24 +1276,11 @@ export async function executeVerifiedTurn(
     } catch (err) {
       if (err instanceof BudgetExhaustedMidTurnError) {
         failureReason = err.reason;
-        if (pendingBudgetCalls.length === 0) {
+        if (budgetTracker.callCount() === 0) {
           firstDispatchBudgetExhausted = true;
         }
       } else if (err instanceof ConsentWithdrawnError) {
-        failureReason = "consent_withdrawn";
-        await finishFailedBudget("consent_withdrawn");
-        await store.failOrFallbackTurnAtomic({
-          turnId,
-          accountId: input.accountId,
-          holdId,
-          targetStatus: "failed",
-          assistantText: null,
-          parts: null,
-          effects: null,
-          failureReason,
-          usageEventId: pendingBudgetCalls[0]?.usageId ?? null,
-          costMicroUsd: 0,
-        });
+        await recordFailedTurn("consent_withdrawn", "failed");
         return {
           kind: "refused",
           code: "consent_required",
@@ -1260,20 +1289,7 @@ export async function executeVerifiedTurn(
           charged: false,
         };
       } else if (input.signal?.aborted) {
-        failureReason = "caller_aborted";
-        await finishFailedBudget("caller_aborted");
-        await store.failOrFallbackTurnAtomic({
-          turnId,
-          accountId: input.accountId,
-          holdId,
-          targetStatus: "failed",
-          assistantText: null,
-          parts: null,
-          effects: null,
-          failureReason,
-          usageEventId: pendingBudgetCalls[0]?.usageId ?? null,
-          costMicroUsd: 0,
-        });
+        await recordFailedTurn("caller_aborted", "failed");
         return {
           kind: "refused",
           code: "aborted",
@@ -1294,19 +1310,7 @@ export async function executeVerifiedTurn(
 
     // Re-check caller abort before committing
     if (input.signal?.aborted) {
-      await finishFailedBudget("caller_aborted");
-      await store.failOrFallbackTurnAtomic({
-        turnId,
-        accountId: input.accountId,
-        holdId,
-        targetStatus: "failed",
-        assistantText: null,
-        parts: null,
-        effects: null,
-        failureReason: "caller_aborted",
-        usageEventId: pendingBudgetCalls[0]?.usageId ?? null,
-        costMicroUsd: 0,
-      });
+      await recordFailedTurn("caller_aborted", "failed");
       return {
         kind: "refused",
         code: "aborted",
@@ -1320,19 +1324,12 @@ export async function executeVerifiedTurn(
     if (firstDispatchBudgetExhausted) {
       const restingText = getBudgetRestingNotice(locale);
       const restingParts = buildMessageParts(restingText, []);
-      await finishFailedBudget(failureReason);
-      await store.failOrFallbackTurnAtomic({
-        turnId,
-        accountId: input.accountId,
-        holdId,
-        targetStatus: "fallback",
-        assistantText: restingText,
-        parts: restingParts,
-        effects: [],
+      await recordFailedTurn(
         failureReason,
-        usageEventId: null,
-        costMicroUsd: 0,
-      });
+        "fallback",
+        { text: restingText, parts: restingParts },
+        null,
+      );
       return {
         kind: "completed",
         turnId,
@@ -1369,14 +1366,14 @@ export async function executeVerifiedTurn(
         assistantText: renderedText,
         parts: finalParts,
         effects: finalEffects,
-        usageEventId: pendingBudgetCalls[pendingBudgetCalls.length - 1]?.usageId ?? null,
+        usageEventId: budgetTracker.lastUsageId(),
         costMicroUsd: null,
         chargeMessage: true,
       });
 
       if (commitRes.kind === "committed") {
         // Reconcile all LLM budget holds ONLY after verified commit succeeds
-        await reconcileAllPendingBudgets();
+        await budgetTracker.reconcileAll();
         return {
           kind: "completed",
           turnId,
@@ -1399,19 +1396,7 @@ export async function executeVerifiedTurn(
 
       // Commit aborted due to consent withdrawal, hold expiry, or stale dossier
       if (commitRes.reason === "consent_withdrawn") {
-        await finishFailedBudget("consent_withdrawn");
-        await store.failOrFallbackTurnAtomic({
-          turnId,
-          accountId: input.accountId,
-          holdId,
-          targetStatus: "failed",
-          assistantText: null,
-          parts: null,
-          effects: null,
-          failureReason: "consent_withdrawn",
-          usageEventId: pendingBudgetCalls[0]?.usageId ?? null,
-          costMicroUsd: 0,
-        });
+        await recordFailedTurn("consent_withdrawn", "failed");
         return {
           kind: "refused",
           code: "consent_required",
@@ -1428,18 +1413,9 @@ export async function executeVerifiedTurn(
     collectedEffects = [];
     const fallbackText = getCheckedFallback(locale);
     const fallbackParts = buildMessageParts(fallbackText, []);
-    await finishFailedBudget(failureReason);
-    await store.failOrFallbackTurnAtomic({
-      turnId,
-      accountId: input.accountId,
-      holdId,
-      targetStatus: "fallback",
-      assistantText: fallbackText,
+    await recordFailedTurn(failureReason, "fallback", {
+      text: fallbackText,
       parts: fallbackParts,
-      effects: [],
-      failureReason,
-      usageEventId: pendingBudgetCalls[0]?.usageId ?? null,
-      costMicroUsd: 0,
     });
 
     return {
