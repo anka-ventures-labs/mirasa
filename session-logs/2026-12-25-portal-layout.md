@@ -16,6 +16,10 @@ main feature. They approved a mock-up, and asked for Mira as a visible chat wind
 
 - Tried with a real tour inside the page, on desktop and phone. Coming from the home page, the header covered the top of the tour and
   its buttons on a laptop: the page scrolled the tour to the middle. It scrolls to its top now.
+- The same thing still happened now and then. A browser keeps aligning with `#tour` until the page has loaded. The running tour is
+  the same element without that id and its `scroll-mt`, so it slid under the header when it started before that. It keeps both now,
+  which also gives the "Xem 3D" tab a target. Reproduced with a slowed processor: 2 of 6 visits before, none of 6 after.
+- `app/public/home/`: three pictures from the browser version of the tour, built on 25 December.
 
 ## Taken from the portal, and not
 

@@ -315,7 +315,8 @@ export function TourStage({ locale, tour, photos, toursOrigin, tourMode, initial
         ref={shellRef}
         data-testid="tour-shell"
         data-phase={phase}
-        className="fixed inset-0 z-50 flex flex-col bg-[#17110e] min-[900px]:relative min-[900px]:inset-auto min-[900px]:z-auto min-[900px]:aspect-[16/9] min-[900px]:min-h-[34rem] min-[900px]:max-h-[78vh] min-[900px]:w-full min-[900px]:overflow-hidden min-[900px]:rounded-xl"
+        id="tour"
+        className="fixed inset-0 z-50 flex scroll-mt-20 flex-col bg-[#17110e] min-[900px]:relative min-[900px]:inset-auto min-[900px]:z-auto min-[900px]:aspect-[16/9] min-[900px]:min-h-[34rem] min-[900px]:max-h-[78vh] min-[900px]:w-full min-[900px]:overflow-hidden min-[900px]:rounded-xl"
       >
         <div className="flex min-h-14 shrink-0 items-center gap-3 px-3 pt-[env(safe-area-inset-top)] text-paper min-[900px]:min-h-12 min-[900px]:pt-0">
           <span className="min-w-0 flex-1 truncate text-sm text-paper/80">{title}</span>
