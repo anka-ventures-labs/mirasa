@@ -28,10 +28,6 @@ listings. Not shown, because we do not have them: number of views, similar listi
 
 ## Open
 
-- **The address of the first listing is still `/p/zr3-1615`.** `POST /api/ops/listings/zr3-1615/rotate` exists since 22 December
-  and was never run, because it cannot be undone. `redirect` keeps old links and the public unit. `gone` with `floor_band`
-  hides the unit and kills old links. Before that, every public photo, the plan, the video and the tour have to be looked at for
-  the unit, floor and stack. The owner decides.
 - The live bundle has no still yet. The next publication of ZR3-1615 brings it.
 
 ## Review by Codex Astra, and what came of it
@@ -48,4 +44,20 @@ The last five are test T9 in `foundation/acceptance/bridge.mjs`. All new tests f
 - A house gets the names of its place as title and no opening sentence, until there is copy for houses.
 - A home priced in another currency matches no price band and sorts last.
 - Not done: decoding a JPEG on the server before publication. It applies to every photo, not only the still, and all of them come from our own tool.
-- The exporter does not know the still yet. That belongs to `foundation/tools/still.py`, on the branch of pull request 9.
+- The exporter learns to accept the still on the branch of pull request 9.
+
+## The tour is a window, and the old address is closed
+
+The owner looked at the preview and asked for two things.
+
+- **The tour no longer runs between the header and the tabs.** It opens over the whole page on a computer too, as it already did on a
+  phone. `TourStage.tsx` keeps the picture on the page and puts the running tour in a portal. T8 checks size, focus, Esc and the way
+  back. T9 used the chat on the page while a tour ran, which is no longer possible: it checks that instead, and goes on after closing.
+- **`/p/zr3-1615` answers 410 for good.** Done on the live site on 25 December with `rotate`, disposition `gone`, precision
+  `floor_band`, after a database backup. Looked at before: all photos, the plan, the video second by second and the text in the tour's
+  files. None names the unit, floor or stack. The listing has a generated address, a new short ID and a new media key, and was already
+  the owner's. Checked after: old page and old media addresses are gone, the new page and its tour work, no text says the unit.
+  Later publications of this home need `--slug` with the new address.
+- Still true: this repository is public, and its folder and documents call the home by its unit.
+
+Checks: 617 unit tests, lint, types, bridge suite T1 to T9.

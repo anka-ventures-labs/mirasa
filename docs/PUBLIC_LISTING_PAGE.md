@@ -61,6 +61,10 @@ the first thing on both pages.
   `TOURS_ORIGIN` until the visitor taps Enter. Android/iOS in-app WebViews get
   the copy-link card. Without WebGL2 the visitor gets the unsupported card.
   On metered connections they get a size confirmation first.
+- **The tour is a window of its own.** On every screen size it covers the whole page (`role="dialog"`, a portal in
+  `document.body`). The page keeps its place, does not scroll and takes no focus meanwhile. "Close" or Esc outside the
+  frame ends it, and the focus goes back to what opened it. Esc inside the frame belongs to the tour. A question or a
+  failure (metered data, no WebGL2, lost context) is told under the picture on the page.
 - **Bridge (`contracts/mirasa.tour-bridge-1.md`).** Messages use an exact
   `targetOrigin` and are checked for `origin`, `source` and per-mount nonce
   (the nonce is reused for a retried hello). Schemas are strict, unknown keys

@@ -224,6 +224,10 @@ async function testStage(page, frame, mobile, shots) {
   assert(Math.abs(panel.x + panel.width - shell.x - shell.width) < 1 && panel.x > shell.x)
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   if (!mobile) await capture('desktop-mira-open')
+  // The tour is a window over the whole page, which stays where it was.
+  const view = page.viewportSize()
+  assert.deepEqual([shell.x, shell.y, shell.width, shell.height], [0, 0, view.width, view.height])
+  assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overflow), 'hidden')
   const reasons = async names => page.waitForFunction(names => names.every(r => window.lastState?.pause_reasons.includes(r)), names)
   await reasons(['host'])
   await activate(page.getByTestId('mira-input'))
@@ -243,7 +247,14 @@ async function testStage(page, frame, mobile, shots) {
     await frame.locator('#guide').waitFor()
     await page.keyboard.press('Escape')
     assert.equal(await frame.evaluate(() => document.activeElement.id), 'canvas')
-  }
+    // Nothing on the page behind takes the focus. Esc outside the frame closes the window.
+    await page.evaluate(() => { const b = document.body.appendChild(document.createElement('button')); b.id = 'behind'; b.focus() })
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.testid), 'tour-shell')
+    await page.keyboard.press('Escape')
+  } else await activate(page.getByTestId('tour-exit'))
+  await page.getByTestId('tour-shell').waitFor({ state:'detached' })
+  await page.waitForFunction(() => document.activeElement.dataset.testid === 'tour-enter')
+  assert.notEqual(await page.evaluate(() => getComputedStyle(document.documentElement).overflow), 'hidden')
 }
 
 // The chat window beside a running tour, for a visitor who is signed in.
@@ -271,10 +282,11 @@ async function testChatBox(page, origin) {
   assert.equal(await page.evaluate(() => window.lastState.view_id), 'kitchen', 'the newer wish wins')
 
   const input = page.getByTestId('mira-input'), send = page.getByTestId('mira-send'), log = page.getByRole('log')
+  // The chat on the page lies behind the tour. It is there again when the tour closes.
   await input.focus()
-  await page.waitForFunction(() => window.lastState.pause_reasons.includes('chat-input'))
-  await input.evaluate(el => el.blur())
-  await page.waitForFunction(() => window.lastState.paused === false)
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.testid), 'tour-shell')
+  await page.getByTestId('tour-exit').click()
+  await page.getByTestId('tour-shell').waitFor({ state:'detached' })
 
   const until = async n => { for (let i = 0; sent.length < n; i++) { assert(i < 200, 'nothing sent'); await page.waitForTimeout(25) } }
   // Lost on the way, then a question in a conversation, then the lost one again.
@@ -1128,7 +1140,7 @@ ${hudCss}
       fixture = await stageFixture(root, tourOrigin, tourOrigin + '/tour.html?nativeLook')
       await testChatBox(page, hostOrigin)
       await page.close()
-      console.log('[PASS] T9 Chat window: pause while typing, newest room wins, one question at a time, retry and expired sign-in')
+      console.log('[PASS] T9 Chat window: behind the tour, newest room wins, one question at a time, retry and expired sign-in')
     }
 
     assert.deepEqual(errors, [], `Unexpected browser errors: ${errors.join('; ')}`)

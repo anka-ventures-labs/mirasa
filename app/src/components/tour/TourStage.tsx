@@ -7,9 +7,12 @@
  * labelled as a render, and "Enter 3D tour" is the primary action. Nothing from the Godot
  * bundle is requested until the visitor taps: probe (WebGL2, in-app WebView) → disclose (size; metered confirm)
  * → mount the iframe with the bridge listener registered first → progress → fallback.
+ * The running tour is a window of its own over the whole page, on every screen size. The
+ * page stays as it was underneath, and closing the tour returns to the same place.
  * Without JavaScript the Enter button is a plain link to the standalone tour.
  */
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { createPortal } from "react-dom";
 import type { CommonCopy, HudCopy, ListingCopy } from "@/lib/listings/copy";
 import { emitListingEvent, onListingEvent } from "@/lib/listings/events";
 import type { Locale } from "@/lib/listings/schema";
@@ -106,14 +109,15 @@ export function TourStage({ locale, tour, photos, toursOrigin, tourMode, initial
   const [mountKey, setMountKey] = useState(0);
   const [bridgeReady, setBridgeReady] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [isDesktop, setIsDesktop] = useState(false);
   const hostRef = useRef<TourBridgeHost | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const pendingViewRef = useRef<string | null>(null);
   const meteredConfirmedRef = useRef(false);
   const webviewOverrideRef = useRef(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const posterRef = useRef<HTMLDivElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
   const enterRef = useRef<HTMLAnchorElement>(null);
   const T = copy.tourCard;
   const sizeMb = tour.sizeMb;
@@ -125,11 +129,6 @@ export function TourStage({ locale, tour, photos, toursOrigin, tourMode, initial
   // Hydration-time probe: in-app WebViews default to photos/video (§4.2.1).
   useEffect(() => {
     if (isInAppWebView(navigator.userAgent)) setPhase((p) => (p === "poster" ? "webview" : p));
-    const mq = window.matchMedia("(min-width: 900px)");
-    const sync = () => setIsDesktop(mq.matches);
-    sync();
-    mq.addEventListener("change", sync);
-    return () => mq.removeEventListener("change", sync);
   }, []);
 
   const teardown = useCallback(() => {
@@ -153,6 +152,8 @@ export function TourStage({ locale, tour, photos, toursOrigin, tourMode, initial
       if (phase === "loading" || phase === "running") return;
       if (phase === "webview" && !opts?.force && !webviewOverrideRef.current) return;
       if (opts?.force) webviewOverrideRef.current = true;
+      const from = document.activeElement;
+      openerRef.current = from instanceof HTMLElement && from !== document.body ? from : null;
       if (!supportsWebGL2()) {
         setPhase("unsupported");
         return;
@@ -179,7 +180,6 @@ export function TourStage({ locale, tour, photos, toursOrigin, tourMode, initial
           void host.jump(viewId);
           return;
         }
-        shellRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
         enter({ viewId, force: true });
       }),
     [enter, phase, viewIds],
@@ -191,15 +191,32 @@ export function TourStage({ locale, tour, photos, toursOrigin, tourMode, initial
     emitListingEvent("mirasa:tour-active", { active });
   }, [active]);
 
-  // Mobile tour is a fixed full-viewport layer: lock page scroll behind it.
+  // The tour covers the page: the page neither scrolls nor takes the focus behind it. A
+  // native dialog opened from Mira lies above the tour and keeps its own focus.
   useEffect(() => {
-    if (!active || isDesktop) return;
-    const prev = document.documentElement.style.overflow;
-    document.documentElement.style.overflow = "hidden";
-    return () => {
-      document.documentElement.style.overflow = prev;
+    if (!active) return;
+    const root = document.documentElement;
+    const prev = root.style.overflow;
+    root.style.overflow = "hidden";
+    const inside = (el: EventTarget | null) =>
+      el instanceof Element && (shellRef.current?.contains(el) || el.closest("dialog[open]") !== null);
+    const keepFocus = (e: FocusEvent) => {
+      if (!inside(e.target)) shellRef.current?.focus();
     };
-  }, [active, isDesktop]);
+    if (!inside(document.activeElement)) shellRef.current?.focus();
+    document.addEventListener("focusin", keepFocus);
+    return () => {
+      document.removeEventListener("focusin", keepFocus);
+      root.style.overflow = prev;
+    };
+  }, [active]);
+
+  // A question or a failure is told on the page, wherever the visitor asked for the tour.
+  useEffect(() => {
+    if (phase === "confirm" || phase === "unsupported" || phase === "lost" || phase === "failed") {
+      posterRef.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [phase]);
 
   useEffect(() => {
     const m = miraRef.current;
@@ -294,7 +311,9 @@ export function TourStage({ locale, tour, photos, toursOrigin, tourMode, initial
     teardown();
     mira?.closeDrawer({ restoreFocus: false });
     setPhase(webviewOverrideRef.current || !isInAppWebView(navigator.userAgent) ? "poster" : "webview");
-    requestAnimationFrame(() => enterRef.current?.focus());
+    const opener = openerRef.current;
+    openerRef.current = null;
+    requestAnimationFrame(() => (opener?.isConnected ? opener : enterRef.current)?.focus({ preventScroll: true }));
   };
 
   const copyLink = async () => {
@@ -308,18 +327,27 @@ export function TourStage({ locale, tour, photos, toursOrigin, tourMode, initial
   };
 
   const drawerOpenHere = mira?.drawer !== "closed" && mira?.tourActive;
+  const drawerClosed = !mira || mira.drawer === "closed";
 
   // ------------------------------------------------------------------ active (iframe)
-  if (active) {
-    return (
+  // Esc inside the frame belongs to the tour (it frees the pointer and closes the tour's own panels).
+  const onShellKeyDown = (e: KeyboardEvent) => {
+    if (e.key === "Escape" && drawerClosed) exit();
+  };
+  const tourWindow = active
+    ? createPortal(
       <div
         ref={shellRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        tabIndex={-1}
+        onKeyDown={onShellKeyDown}
         data-testid="tour-shell"
         data-phase={phase}
-        id="tour"
-        className="fixed inset-0 z-50 flex scroll-mt-20 flex-col bg-[#17110e] min-[900px]:relative min-[900px]:inset-auto min-[900px]:z-auto min-[900px]:aspect-[16/9] min-[900px]:min-h-[34rem] min-[900px]:max-h-[78vh] min-[900px]:w-full min-[900px]:overflow-hidden min-[900px]:rounded-xl"
+        className="fixed inset-0 z-50 flex flex-col bg-[#17110e] outline-none"
       >
-        <div className="flex min-h-14 shrink-0 items-center gap-3 px-3 pt-[env(safe-area-inset-top)] text-paper min-[900px]:min-h-12 min-[900px]:pt-0">
+        <div className="flex min-h-14 shrink-0 items-center gap-3 px-3 pt-[env(safe-area-inset-top)] text-paper min-[900px]:px-5">
           <span className="min-w-0 flex-1 truncate text-sm text-paper/80">{title}</span>
           {mira && mira.drawer === "closed" && (!bridgeReady || tourMode === "mock") ? (
             <button
@@ -367,9 +395,10 @@ export function TourStage({ locale, tour, photos, toursOrigin, tourMode, initial
           {/* Drawer portal target: docked 380px column on desktop, right overlay on mobile. */}
           <div ref={mira?.setTourSlot} data-testid="tour-drawer-slot" className={drawerOpenHere ? "absolute inset-0 z-10 flex justify-end min-[900px]:static min-[900px]:w-[min(380px,45%)]" : "contents"} />
         </div>
-      </div>
-    );
-  }
+      </div>,
+      document.body,
+    )
+    : null;
 
   // ------------------------------------------------------------------ media hero / states
   const message =
@@ -393,7 +422,7 @@ export function TourStage({ locale, tour, photos, toursOrigin, tourMode, initial
   const enterHref = tourMode === "mock" ? "#tour" : tourSrc;
 
   return (
-    <div ref={shellRef} id="tour" data-testid="tour-poster" data-phase={phase} className="scroll-mt-20">
+    <div ref={posterRef} id="tour" data-testid="tour-poster" data-phase={phase} className="scroll-mt-20">
       <div className="relative h-[21rem] overflow-hidden bg-walnut sm:h-[26rem] sm:rounded-t-lg lg:h-[30rem]">
         {picture ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -446,7 +475,7 @@ export function TourStage({ locale, tour, photos, toursOrigin, tourMode, initial
           </div>
         </div>
       ) : null}
-
+      {tourWindow}
     </div>
   );
 }
