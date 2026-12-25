@@ -14,7 +14,7 @@ import {
   formatMoneyCompact,
   formatNumber,
 } from "./format";
-import { bundleUrl, mediaLabel, photoId, posterUrl, sortedMedia, videoPosterUrl } from "./media";
+import { bundleUrl, mediaLabel, photoId, posterUrl, sortedMedia, stillUrl, videoPosterUrl } from "./media";
 import { listingDisplayTitle } from "./projection";
 import type { FactEntry, ListingV1, Locale } from "./schema";
 
@@ -68,7 +68,10 @@ export type ListingView = {
     src: string;
     sizeMb: number | null;
     views: TourView[];
+    /** A real photo. */
     poster: string | null;
+    /** A picture taken inside the tour; the only one that may be labelled 3D. */
+    still: string | null;
     bundleSha: string;
   } | null;
   faq: Array<{ id: string; question: string; answer: string }>;
@@ -337,6 +340,7 @@ export function buildListingView(
           sizeMb: bytesToMb(dossier.tour.initial_bytes),
           views: views.map((v) => ({ id: v.id, label: viewLabels.get(v.id)! })),
           poster: posterUrl(dossier, config.assetBase),
+          still: stillUrl(dossier, config.assetBase),
           bundleSha: dossier.tour.bundle_sha256,
         }
       : null;

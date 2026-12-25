@@ -9,14 +9,13 @@
  * → mount the iframe with the bridge listener registered first → progress → fallback.
  * Without JavaScript the Enter button is a plain link to the standalone tour.
  */
-import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import type { CommonCopy, HudCopy, ListingCopy } from "@/lib/listings/copy";
 import { emitListingEvent, onListingEvent } from "@/lib/listings/events";
 import type { Locale } from "@/lib/listings/schema";
 import { interpolate } from "@/lib/listings/interpolate";
 import type { TourMode } from "@/lib/listings/config";
 import { CubeIcon } from "@/components/listing/ListingActions";
-import { HeroMedia, type HeroPhoto } from "@/components/listing/HeroMedia";
 import { buildMockTourDocument } from "./mock-tour";
 import { TourBridgeHost } from "./TourBridgeHost";
 import { useOptionalMira } from "./MiraContext";
@@ -25,7 +24,7 @@ type Phase = "poster" | "webview" | "confirm" | "unsupported" | "loading" | "run
 
 export type TourStageProps = {
   locale: Locale;
-  tour: { src: string; sizeMb: number | null; views: Array<{ id: string; label: string }>; poster: string | null };
+  tour: { src: string; sizeMb: number | null; views: Array<{ id: string; label: string }>; poster: string | null; still: string | null };
   photos: Array<{ id: string; label: string; view: string | null }>;
   toursOrigin: string;
   tourMode: TourMode;
@@ -37,16 +36,12 @@ export type TourStageProps = {
    * absent the HUD shows no CTA; standalone tours never show one (bridge §1.2).
    */
   supplyCtaHref?: string | null;
-  /** Real photographs shown beside the 3D still, first one largest. */
-  heroPhotos: HeroPhoto[];
-  photoCount: number;
-  /** Secondary actions after "Enter 3D tour" (photos, video, share). */
-  actions?: ReactNode;
+  /** Start right away: the visitor chose "enter 3D" on the page they came from. */
+  autoEnter?: boolean;
   copy: {
-    enterWithoutSize: string;
-    media: Pick<ListingCopy["media"], "render_3d_badge" | "real_photo_caption" | "view_all_photos">;
+    stage: { title: string; note: string; enter: string };
+    media: Pick<ListingCopy["media"], "render_3d_badge" | "real_photo_caption">;
     renderCaption: string;
-    openPhoto: string;
     tourCard: ListingCopy["tour_card"];
     hud: Pick<HudCopy, "eyebrow" | "jump_to_room_chip" | "mira_button_label">;
     common: Pick<CommonCopy, "close" | "copied" | "cancel">;
@@ -97,7 +92,7 @@ export function safeSupplyHref(href: string | null | undefined): string | null {
   return /^https?:\/\/[^\s]+$/i.test(value) ? value : null;
 }
 
-export function TourStage({ locale, tour, photos, toursOrigin, tourMode, initialView, title, supplyCtaHref, heroPhotos, photoCount, actions, copy }: TourStageProps) {
+export function TourStage({ locale, tour, photos, toursOrigin, tourMode, initialView, title, supplyCtaHref, autoEnter = false, copy }: TourStageProps) {
   const mira = useOptionalMira();
   // The context value changes on every drawer update; lifecycle code reads it via a ref
   // so a drawer toggle never tears down the running tour.
@@ -213,6 +208,18 @@ export function TourStage({ locale, tour, photos, toursOrigin, tourMode, initial
 
   useEffect(() => () => teardown(), [teardown]);
 
+  // Somebody who tapped "enter 3D" on another page has already chosen; do not ask twice. The
+  // parameter leaves the address, so a shared link or a reload opens the page, not a download.
+  const autoRef = useRef(autoEnter);
+  useEffect(() => {
+    if (!autoRef.current) return;
+    autoRef.current = false;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("enter");
+    window.history.replaceState(window.history.state, "", url);
+    if (!isInAppWebView(navigator.userAgent)) enter(initialView ? { viewId: initialView } : undefined);
+  }, [enter, initialView]);
+
   // Ref callback: the bridge listener exists before the frame has a src (§3.1).
   const attachFrame = useCallback(
     (el: HTMLIFrameElement | null) => {
@@ -299,7 +306,6 @@ export function TourStage({ locale, tour, photos, toursOrigin, tourMode, initial
     }
   };
 
-  const enterLabel = phase === "failed" ? T.retry_cta : sizeMb ? interpolate(T.enter_cta, { sizeMb }) : copy.enterWithoutSize;
   const drawerOpenHere = mira?.drawer !== "closed" && mira?.tourActive;
 
   // ------------------------------------------------------------------ active (iframe)
@@ -379,25 +385,35 @@ export function TourStage({ locale, tour, photos, toursOrigin, tourMode, initial
   const canEnter = phase === "poster" || phase === "failed";
   const onEnter = (e: MouseEvent) => {
     e.preventDefault();
-    enter();
+    enter(initialView && initialLabel ? { viewId: initialView } : undefined);
   };
+  const picture = tour.still ?? tour.poster;
   const enterHref = tourMode === "mock" ? "#tour" : tourSrc;
 
   return (
-    <div ref={shellRef} id="tour" data-testid="tour-poster" data-phase={phase}>
-      <HeroMedia
-        photos={heroPhotos}
-        photoCount={photoCount}
-        copy={{ openPhoto: copy.openPhoto, realCaption: copy.media.real_photo_caption, viewAll: copy.media.view_all_photos }}
-        render={
-          tour.poster
-            ? { src: tour.poster, badge: copy.media.render_3d_badge, caption: copy.renderCaption, href: enterHref, label: copy.enterWithoutSize, onClick: canEnter ? onEnter : (e) => e.preventDefault() }
-            : null
-        }
-      />
+    <div ref={shellRef} id="tour" data-testid="tour-poster" data-phase={phase} className="scroll-mt-20">
+      <div className="relative h-[21rem] overflow-hidden bg-walnut sm:h-[26rem] sm:rounded-t-lg lg:h-[30rem]">
+        {picture ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={picture} alt={tour.still ? copy.renderCaption : copy.media.real_photo_caption} decoding="async" fetchPriority="high" className="absolute inset-0 h-full w-full object-cover" data-testid={tour.still ? "render-still" : "stage-photo"} />
+        ) : null}
+        <span className="absolute top-3 left-3 rounded-md bg-lamp px-2.5 py-1 text-sm font-semibold text-walnut">{tour.still ? copy.media.render_3d_badge : copy.media.real_photo_caption}</span>
+        <div className="absolute inset-x-0 bottom-0 grid items-center gap-x-5 gap-y-2.5 bg-walnut/92 px-4 py-3.5 text-paper sm:grid-cols-[1fr_auto] sm:px-5">
+          <div>
+            <p className="text-lg leading-snug font-semibold">{copy.stage.title}</p>
+            {sizeMb ? <p className="text-sm leading-snug text-paper/80">{interpolate(copy.stage.note, { size: sizeMb })}</p> : null}
+          </div>
+          {canEnter ? (
+            <a ref={enterRef} href={enterHref} rel="nofollow noreferrer" onClick={onEnter} data-testid="tour-enter" className="btn btn-primary min-h-[3.25rem] !px-6 text-[17px] focus-visible:!outline-paper">
+              <CubeIcon />
+              {phase === "failed" ? T.retry_cta : initialLabel ? interpolate(copy.hud.jump_to_room_chip, { room: initialLabel }) : copy.stage.enter}
+            </a>
+          ) : null}
+        </div>
+      </div>
 
       {message ? (
-        <div className="mt-3 max-w-2xl rounded-xl bg-paper-3 p-4 sm:p-5" role={phase === "confirm" ? "alertdialog" : "status"} aria-label={message.title} aria-live="polite">
+        <div className="border-x border-line bg-paper-3 p-4 max-sm:border-x-0 sm:p-5" role={phase === "confirm" ? "alertdialog" : "status"} aria-label={message.title} aria-live="polite">
           <p className="font-semibold">{message.title}</p>
           <p className="mt-1 text-[15px] leading-relaxed text-ink-2">{message.body}</p>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -429,21 +445,6 @@ export function TourStage({ locale, tour, photos, toursOrigin, tourMode, initial
         </div>
       ) : null}
 
-      <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-4">
-        {canEnter ? (
-          <a ref={enterRef} href={enterHref} rel="nofollow noreferrer" onClick={onEnter} data-testid="tour-enter" className="btn btn-primary min-h-[3.25rem] flex-1 !px-6 text-[17px] sm:flex-none">
-            <CubeIcon />
-            {enterLabel}
-          </a>
-        ) : null}
-        {canEnter && initialLabel && initialView ? (
-          <button type="button" onClick={() => enter({ viewId: initialView })} className="btn btn-secondary">
-            {interpolate(copy.hud.jump_to_room_chip, { room: initialLabel })}
-          </button>
-        ) : null}
-        {actions}
-      </div>
-      {sizeMb ? <p className="mt-2 hidden text-sm text-ink-3 sm:block">{interpolate(T.size_disclosure, { sizeMb })}</p> : null}
     </div>
   );
 }

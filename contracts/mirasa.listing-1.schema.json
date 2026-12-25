@@ -354,6 +354,7 @@
       "properties": {
         "bundle_sha256": { "$ref": "#/$defs/sha256" },
         "initial_bytes": { "type": "integer", "minimum": 0 },
+        "still": { "const": "tour-still.jpg", "description": "Present when the bundle has a picture taken inside the tour." },
         "views": {
           "type": "array",
           "minItems": 1,

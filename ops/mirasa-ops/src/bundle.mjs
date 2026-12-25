@@ -283,6 +283,22 @@ export function buildTourBundle(buildDir, options = {}) {
   });
   filePathsMap.set("poster.jpg", posterFull);
 
+  // Optional tour-still.jpg: a picture taken inside the tour (foundation/tools/still.py)
+  let still = null;
+  const stillFull = path.join(buildRoot, "tour-still.jpg");
+  if (isRegularFile(stillFull)) {
+    const buf = readFileSync(stillFull);
+    const meta = inspectJpegMetadata(buf);
+    if (!meta.validJpeg || meta.hasForbiddenMetadata || meta.width < 960 || meta.height < 540) {
+      throw new Error(`tour-still.jpg must be a clean JPEG of at least 960x540 (got ${meta.width}x${meta.height})`);
+    }
+    const sha256 = sha256Hex(buf);
+    if (sha256 === posterSha) throw new Error("tour-still.jpg is the poster, which is a real photo");
+    still = { path: "tour-still.jpg", sha256, bytes: buf.byteLength, width: meta.width, height: meta.height };
+    files.push({ path: "tour-still.jpg", bytes: buf.byteLength, sha256, content_type: "image/jpeg" });
+    filePathsMap.set("tour-still.jpg", stillFull);
+  }
+
   const ogFull = path.join(buildRoot, "og.jpg");
   if (!isRegularFile(ogFull)) {
     throw new Error(`Missing required og.jpg (1200x630) at ${ogFull}`);
@@ -383,6 +399,7 @@ export function buildTourBundle(buildDir, options = {}) {
     views,
     photos,
     poster,
+    ...(still ? { still } : {}),
     og_image,
     ...(video ? { video } : {}),
     files,

@@ -18,9 +18,7 @@ export type LeadFormProps = {
   copyVersion: number;
   turnstileSiteKey: string;
   legal: { privacyHref: string; privacyLabel: string; termsHref: string; termsLabel: string };
-  reportHref: string;
   copy: {
-    report: string;
     form: ListingCopy["lead_form"];
     common: Pick<CommonCopy, "unknown_error" | "network_error" | "rate_limited">;
   };
@@ -32,7 +30,7 @@ const field = "field mt-1.5 block aria-[invalid=true]:border-warn";
 const labelCls = "block text-[15px] font-medium";
 const inlineLink = "focus-ring rounded-sm font-medium text-accent underline underline-offset-4";
 
-export function LeadForm({ slug, locale, copyVersion, turnstileSiteKey, legal, reportHref, copy }: LeadFormProps) {
+export function LeadForm({ slug, locale, copyVersion, turnstileSiteKey, legal, copy }: LeadFormProps) {
   const F = copy.form;
   // "(không bắt buộc)" / "(optional)", as the locked labels already phrase it.
   const optional = /\([^)]+\)\s*$/.exec(F.message_label)?.[0] ?? "";
@@ -124,7 +122,7 @@ export function LeadForm({ slug, locale, copyVersion, turnstileSiteKey, legal, r
 
   return (
     <section ref={sectionRef} id="contact" aria-labelledby={`${id}-title`} className="scroll-mt-24" data-testid="lead-form">
-      <h2 id={`${id}-title`} className="font-display text-[1.75rem] leading-tight font-semibold">{F.book_viewing_cta}</h2>
+      <h2 id={`${id}-title`} className="text-xl leading-tight font-bold sm:text-[1.375rem]">{F.book_viewing_cta}</h2>
       <p className="mt-1.5 text-[15px] leading-relaxed text-ink-2">{F.subtitle}</p>
 
       {status === "success" ? (
@@ -193,7 +191,6 @@ export function LeadForm({ slug, locale, copyVersion, turnstileSiteKey, legal, r
           </button>
         </form>
       )}
-      <a href={reportHref} className="text-link mt-2 text-sm !font-medium" data-testid="report-listing">{copy.report}</a>
     </section>
   );
 }

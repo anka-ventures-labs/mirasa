@@ -13,7 +13,8 @@ import { createPortal } from "react-dom";
 import { completeAccountSignup, getAccountSession, type AccountSession } from "@/lib/listings/client-api";
 import { onListingEvent } from "@/lib/listings/events";
 import type { TourBridgeHost } from "./TourBridgeHost";
-import { MiraDrawer, RESUME_KEY, type MiraDrawerProps, type Turn } from "./MiraDrawer";
+import { RESUME_KEY, type MiraChatProps, type MiraConversation, type Turn } from "./MiraChat";
+import { MiraDrawer } from "./MiraDrawer";
 
 export type DrawerState = "closed" | "half" | "full";
 
@@ -31,9 +32,20 @@ type MiraContextValue = {
   returnToTour: () => void;
   pendingChip: string | null;
   consumePendingChip: () => void;
+  /** The chat box on the page is on screen, so the floating button is not needed. */
+  boxVisible: boolean;
+  setBoxVisible: (visible: boolean) => void;
 };
 
 const MiraCtx = createContext<MiraContextValue | null>(null);
+/** Apart from the rest: it changes on every keystroke, and only the chat reads it. */
+const MiraConversationCtx = createContext<{ props: MiraChatProps; conversation: MiraConversation } | null>(null);
+
+export function useMiraConversation() {
+  const ctx = useContext(MiraConversationCtx);
+  if (!ctx) throw new Error("useMiraConversation must be used inside <MiraRoot>");
+  return ctx;
+}
 
 export function useMira(): MiraContextValue {
   const ctx = useContext(MiraCtx);
@@ -45,15 +57,16 @@ export function useOptionalMira(): MiraContextValue | null {
   return useContext(MiraCtx);
 }
 
-export type MiraRootProps = Omit<MiraDrawerProps, "placement"> & { children: ReactNode };
+export type MiraRootProps = MiraChatProps & { children: ReactNode };
 
-export function MiraRoot({ children, ...drawerProps }: MiraRootProps) {
+export function MiraRoot({ children, ...chatProps }: MiraRootProps) {
   const [drawer, setDrawer] = useState<DrawerState>("closed");
   const [tourActive, setTourActive] = useState(false);
   const [tourSlot, setTourSlot] = useState<HTMLElement | null>(null);
   const [mounted, setMounted] = useState(false);
   const [pendingChip, setPendingChip] = useState<string | null>(null);
   const [chatFocused, setChatFocused] = useState(false);
+  const [boxVisible, setBoxVisible] = useState(false);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [text, setText] = useState("");
   const [draftSaved, setDraftSaved] = useState(false);
@@ -63,7 +76,7 @@ export function MiraRoot({ children, ...drawerProps }: MiraRootProps) {
   const [chatRemaining, setChatRemaining] = useState<number | null>(null);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const sessionLoading = useRef(false);
-  const { locale, slug } = drawerProps;
+  const { locale, slug } = chatProps;
 
   const refreshSession = useCallback(async () => {
     if (sessionLoading.current) return;
@@ -191,8 +204,10 @@ export function MiraRoot({ children, ...drawerProps }: MiraRootProps) {
       returnToTour,
       pendingChip,
       consumePendingChip: () => setPendingChip(null),
+      boxVisible,
+      setBoxVisible,
     }),
-    [drawer, openDrawer, closeDrawer, tourActive, registerBridge, returnToTour, pendingChip],
+    [drawer, openDrawer, closeDrawer, tourActive, registerBridge, returnToTour, pendingChip, boxVisible],
   );
 
   const inTour = tourActive && tourSlot;
@@ -200,9 +215,9 @@ export function MiraRoot({ children, ...drawerProps }: MiraRootProps) {
 
   return (
     <MiraCtx.Provider value={value}>
-      {children}
+      <MiraConversationCtx.Provider value={{ props: chatProps, conversation }}>{children}</MiraConversationCtx.Provider>
       {portalTarget ? createPortal(
-            <MiraDrawer {...drawerProps} placement={inTour ? "tour" : "page"} conversation={conversation} />,
+            <MiraDrawer {...chatProps} placement={inTour ? "tour" : "page"} conversation={conversation} />,
             portalTarget,
           ) : null}
     </MiraCtx.Provider>

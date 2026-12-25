@@ -12,7 +12,7 @@ export function SiteShell({
   supplyHref,
   stickyHeader,
   actionBarSpace,
-  mainClassName = "mx-auto w-full max-w-6xl px-4 pt-8 pb-20 sm:px-6 sm:pt-12",
+  mainClassName = "mx-auto w-full max-w-[75rem] px-4 pt-8 pb-20 sm:px-6 sm:pt-12",
   children,
 }: {
   locale: Locale;

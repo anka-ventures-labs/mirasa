@@ -111,6 +111,8 @@ export const tourSummary = z
     /** Random route key for media URLs. Added by the loader, never stored in a dossier. */
     asset_key: z.string().uuid().optional(),
     initial_bytes: z.number().int().min(0).optional(),
+    /** Set when the bundle has a picture taken inside the tour. */
+    still: z.literal("tour-still.jpg").optional(),
     views: z
       .array(
         z

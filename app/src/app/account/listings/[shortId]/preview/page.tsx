@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { AccountShell } from "@/components/account/AccountShell";
-import { DetailSections } from "@/components/listing/DetailSections";
+import { Description, DetailSections, H2 } from "@/components/listing/DetailSections";
 import { HeroMedia } from "@/components/listing/HeroMedia";
 import { KeyFacts, ListingHeading } from "@/components/listing/ListingHeading";
 import { PhotoLightbox } from "@/components/listing/PhotoLightbox";
-import { PriceRail } from "@/components/listing/PriceRail";
+import { MoveInCosts, PriceRail } from "@/components/listing/PriceRail";
 import { RoomBrowser } from "@/components/listing/RoomBrowser";
 import { loadListingPreview } from "@/lib/account/listings";
 import { getManageCopy } from "@/lib/account/manage-copy";
@@ -56,7 +56,7 @@ export default async function ListingPreviewPage({ params, searchParams }: PageP
       {page ? (
         <div className="mt-6" data-testid="listing-preview">
           {hero.length ? (
-            <HeroMedia photos={hero} photoCount={photos.length} render={null} copy={{ openPhoto: copy.hud.open_photo_chip, realCaption: L.media.real_photo_caption, viewAll: L.media.view_all_photos }} />
+            <HeroMedia photos={hero} photoCount={photos.length} copy={{ openPhoto: copy.hud.open_photo_chip, realCaption: L.media.real_photo_caption, viewAll: L.media.view_all_photos }} />
           ) : page.poster ? (
             <figure className="relative overflow-hidden rounded-xl bg-paper-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -67,7 +67,9 @@ export default async function ListingPreviewPage({ params, searchParams }: PageP
           <div className="mt-6 grid gap-x-14 sm:mt-10 lg:grid-cols-[minmax(0,1fr)_21.5rem]">
             <div className="min-w-0 space-y-5 lg:space-y-7">
               <ListingHeading page={page.model} planSourceLabel={L.plan_badge.source_label} />
-              <KeyFacts page={page.model} label={L.sections.facts_title} />
+              <KeyFacts page={page.model} copy={copy} />
+              <Description page={page.model} copy={copy} />
+              <MoveInCosts moveIn={page.model.price.moveIn} copy={copy} />
             </div>
             <div className="mt-5 min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0">
               <PriceRail price={page.model.price} copy={copy} interactive={false} />
@@ -77,7 +79,7 @@ export default async function ListingPreviewPage({ params, searchParams }: PageP
               <DetailSections page={page.model} dimensionCaveat={page.view.dimensionCaveat} copy={copy} interactive={false} />
               {page.view.faq.length ? (
                 <section aria-labelledby="faq-title">
-                  <h2 id="faq-title" className="font-display text-[1.75rem] leading-tight font-semibold">{L.sections.faq_title}</h2>
+                  <h2 id="faq-title" className={H2}>{L.sections.faq_title}</h2>
                   <dl className="mt-3 border-b border-line">
                     {page.view.faq.map((q) => (
                       <div key={q.id} className="border-t border-line py-4">

@@ -36,7 +36,12 @@ export interface ListingSource {
   listIndexable?(): Promise<IndexableListing[]>;
   /** Indexable slugs to show off, best first. */
   listFeatured?(): Promise<string[]>;
+  /** Every home in the public catalogue, newest first: the home page searches over these. */
+  listCatalog?(): Promise<Array<ListingRecord & { slug: string }>>;
 }
+
+/** The home page filters in memory up to here. Move the filters into SQL before this fills. */
+export const CATALOG_LIMIT = 200;
 
 export type IndexableListing = { slug: string; modifiedAt: Date | null };
 
@@ -69,7 +74,30 @@ export const fixtureListingSource: ListingSource = {
   async listFeatured() {
     return ((await this.listIndexable?.()) ?? []).map((l) => l.slug);
   },
+  async listCatalog() {
+    return ((await this.listIndexable?.()) ?? []).map((l) => ({ slug: l.slug, dossier: FIXTURES[l.slug] }));
+  },
 };
+
+type ListingRow = {
+  dossier_body: unknown;
+  unit_precision: string | null;
+  noindex: boolean | null;
+  dossier_sha256: string | null;
+  asset_key: string | null;
+};
+
+function recordOf(row: ListingRow): ListingRecord {
+  const precision = unitPrecision.safeParse(row.unit_precision);
+  return {
+    dossier: row.dossier_body,
+    // Unknown column values fail closed to the most private precision.
+    unitPrecision: precision.success ? precision.data : "hidden",
+    noindex: row.noindex,
+    dossierSha256: row.dossier_sha256,
+    assetKey: row.asset_key,
+  };
+}
 
 export const postgresListingSource: ListingSource = {
   kind: "postgres",
@@ -77,13 +105,7 @@ export const postgresListingSource: ListingSource = {
     const { getPool } = await import("@/lib/db/pool");
     const pool = getPool("app");
     if (!pool) return null;
-    const res = await pool.query<{
-      dossier_body: unknown;
-      unit_precision: string | null;
-      noindex: boolean | null;
-      dossier_sha256: string | null;
-      asset_key: string | null;
-    }>(
+    const res = await pool.query<ListingRow>(
       `SELECT dossier_body, unit_precision, noindex, dossier_sha256,
               public.listing_asset_key(id) AS asset_key
          FROM public_listings_view
@@ -93,15 +115,7 @@ export const postgresListingSource: ListingSource = {
     );
     const row = res.rows[0];
     if (!row) return null;
-    const precision = unitPrecision.safeParse(row.unit_precision);
-    return {
-      dossier: row.dossier_body,
-      // Unknown column values fail closed to the most private precision.
-      unitPrecision: precision.success ? precision.data : "hidden",
-      noindex: row.noindex,
-      dossierSha256: row.dossier_sha256,
-      assetKey: row.asset_key,
-    };
+    return recordOf(row);
   },
   async listIndexable() {
     const { getPool } = await import("@/lib/db/pool");
@@ -130,6 +144,20 @@ export const postgresListingSource: ListingSource = {
         LIMIT 5`,
     );
     return res.rows.map((r) => r.slug);
+  },
+  async listCatalog() {
+    const { getPool } = await import("@/lib/db/pool");
+    const pool = getPool("app");
+    if (!pool) return [];
+    const res = await pool.query<ListingRow & { slug: string }>(
+      `SELECT p.slug, p.dossier_body, p.unit_precision, p.noindex, p.dossier_sha256,
+              public.listing_asset_key(p.id) AS asset_key
+         FROM public.catalog_listings_v v
+         JOIN public_listings_view p ON p.id = v.id
+        ORDER BY v.published_at DESC NULLS LAST, v.id
+        LIMIT ${CATALOG_LIMIT}`,
+    );
+    return res.rows.map((r) => ({ slug: r.slug, ...recordOf(r) }));
   },
 };
 
@@ -190,6 +218,24 @@ export async function loadFeaturedListing(
     console.error("[listings] featured unavailable", { error: error instanceof Error ? error.name : "unknown" });
   }
   return null;
+}
+
+/** The public catalogue, newest first. Null when it cannot be read, which is not "no homes". */
+export async function loadCatalog(source: ListingSource = defaultListingSource()): Promise<PublicListing[] | null> {
+  try {
+    return ((await source.listCatalog?.()) ?? []).flatMap((record) => {
+      const listing = toPublicListing(record.slug, record, source.kind);
+      if (!listing || listing.dossier.noindex) return [];
+      // As in catalog_listings_v: a list, and a search over it, names no building at `hidden`.
+      if (listing.dossier.unit_precision === "hidden") {
+        for (const key of ["building_name", "subdivision_name", "ward"]) listing.dossier.fields[key] = { state: "withheld" };
+      }
+      return [listing];
+    });
+  } catch (error) {
+    console.error("[listings] catalogue unavailable", { error: error instanceof Error ? error.name : "unknown" });
+    return null;
+  }
 }
 
 /** Per-request memoised loader shared by `generateMetadata` and the page. */

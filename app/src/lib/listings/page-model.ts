@@ -9,6 +9,7 @@
  * Confirmed, excluded and withheld facts always appear in their own section.
  */
 import { fieldApplies, fieldLabel, getCopy, interpolate } from "./copy";
+import { describeListing, listingHeadline } from "./describe";
 import { confirmedNumber, factDisplay, factNote, formatListingDate, formatMoney } from "./format";
 import type { FactEntry, ListingV1, Locale } from "./schema";
 import { factValueText, roomLabel, type ListingView, type PhotoView } from "./view-model";
@@ -53,7 +54,7 @@ export type DetailRow = {
   question: string | null;
 };
 
-export type KeyFact = { key: string; value: string; note: string | null };
+export type KeyFact = { key: string; label: string; value: string; note: string | null };
 
 export type Room = {
   id: string;
@@ -82,14 +83,16 @@ export type PageModel = {
     fees: { state: "excluded" | "confirmed" | "unknown"; badge: string; text: string | null } | null;
     moveIn: { rows: Array<{ label: string; value: string }>; total: string | null } | null;
   };
-  home: DetailRow[];
-  costs: DetailRow[];
-  building: DetailRow[];
+  /** Building, project, district and city, as far as they are public. */
+  address: string;
+  description: string[];
+  /** Every stated fact, once, in the order a visitor decides by. */
+  facts: DetailRow[];
+  /** What nobody has stated yet, most important first; each with a question for the owner. */
+  missing: DetailRow[];
   mapHref: string | null;
-  moreUnknown: DetailRow[];
   /** Joined Tier A questions, for "ask about everything that is missing". */
   missingQuestion: string | null;
-  summary: string;
   rooms: Room[];
   /** Tour stops with no photograph; offered as 3D-only links. */
   roomsWithoutPhotos: Room[];
@@ -203,30 +206,25 @@ export function buildPageModel(dossier: ListingV1, view: ListingView): PageModel
   };
   const rows = (keys: string[]) => keys.map(row).filter((r): r is DetailRow => r !== null && (r.value !== null || r.state === "unknown"));
 
-  // Headline and breadcrumb. The unit number is stated once, in "The apartment".
-  const beds = confirmedNumber(dossier, "bedrooms_total");
   const building = factDisplay(f.building_name, locale) ?? "";
   const subdivision = factDisplay(f.subdivision_name, locale) ?? "";
-  const headline =
-    beds !== null && building && subdivision
-      ? interpolate(lease ? L.og_templates.lease_title_no_unit : L.og_templates.sale_title_no_unit, { beds, building, subdivision })
-      : [building, subdivision].filter(Boolean).join(", ") || view.title;
   const breadcrumb = [factDisplay(f.city, locale), factDisplay(f.district, locale), subdivision, building].filter((s): s is string => Boolean(s));
 
-  // Key facts strip.
+  // Key facts strip. The label is beside it, so "2 bedrooms" is just "2".
+  const compact = (key: string, value: string) => (key === "living_area" ? value : String(confirmedNumber(dossier, key) ?? value));
   const keyFacts: KeyFact[] = [];
   for (const key of ["bedrooms_total", "bathrooms_total_integer", "living_area"]) {
     const fact = f[key];
     if (fact?.state !== "confirmed") continue;
     const value = factValueText(key, fact, locale);
-    if (value) keyFacts.push({ key, value, note: key === "living_area" && fact.provenance === "verified_plan" ? L.sections.from_floor_plan_note : null });
+    if (value) keyFacts.push({ key, label: fieldLabel(key, locale), value: compact(key, value), note: key === "living_area" && fact.provenance === "verified_plan" ? L.sections.from_floor_plan_note : null });
   }
   const floorKey = f.floor_level?.state === "confirmed" ? "floor_level" : f.floor_band?.state === "confirmed" ? "floor_band" : null;
   if (floorKey) {
     const value = factValueText(floorKey, f[floorKey]!, locale);
-    if (value) keyFacts.push({ key: floorKey, value, note: null });
+    if (value) keyFacts.push({ key: floorKey, label: fieldLabel(floorKey, locale), value, note: null });
   } else if (f.floor_level?.state === "withheld") {
-    keyFacts.push({ key: "floor_level", value: L.price_panel.not_shown_publicly, note: fieldLabel("floor_level", locale) });
+    keyFacts.push({ key: "floor_level", label: fieldLabel("floor_level", locale), value: L.price_panel.not_shown_publicly, note: null });
   }
 
   // Price rail.
@@ -293,15 +291,22 @@ export function buildPageModel(dossier: ListingV1, view: ListingView): PageModel
     missingQuestion = next;
   }
 
-  const confirmed = view.facts.confirmed.length;
-  const unknown = tierA.length + moreUnknown.length;
-  const summary = interpolate(fees?.state === "excluded" ? L.missing_facts.summary_with_excluded : L.missing_facts.summary_line, { confirmed, unknown });
-
   const updated = formatListingDate(dossier.modification_timestamp, locale);
   const place = [building, subdivision, factDisplay(f.district, locale), factDisplay(f.city, locale)].filter(Boolean).join(", ");
 
+  const known = (r: DetailRow | null): r is DetailRow => r !== null && r.state !== "unknown" && r.value !== null;
+  const feeRow = row("taxes_and_fees_included");
+  const facts = [
+    ...["list_price", "living_area", "bedrooms_total", "bathrooms_total_integer", f.floor_level?.state === "confirmed" || f.floor_band?.state !== "confirmed" ? "floor_level" : "floor_band"].map(row),
+    ...(lease ? ["deposit_months", "advance_payment_months"].map(row) : []),
+    feeRow && { ...feeRow, note: view.feeNote?.text ?? feeRow.note },
+    ...home,
+    ...costs,
+    ...buildingRows,
+  ].filter(known);
+
   return {
-    headline,
+    headline: listingHeadline(dossier, view),
     breadcrumb,
     status: lease ? L.sections.status_for_rent : L.sections.status_for_sale,
     updated: updated ? interpolate(L.sections.updated_at, { date: updated }) : null,
@@ -330,13 +335,12 @@ export function buildPageModel(dossier: ListingV1, view: ListingView): PageModel
         ? { rows: moveInRows, total: calc && moveInRows.length === 2 ? formatMoney(calc.value, calc.currency ?? "VND", locale) : null }
         : null,
     },
-    home,
-    costs,
-    building: buildingRows,
+    address: place,
+    description: describeListing(dossier, view),
+    facts,
+    missing: [...tierA, ...moreUnknown],
     mapHref: place ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}` : null,
-    moreUnknown,
     missingQuestion: missingQuestion || null,
-    summary,
     ...groupRooms(view, locale),
   };
 }

@@ -11,7 +11,7 @@ export default async function NotFound() {
   const copy = getCopy(locale);
   const N = copy.site.not_found;
   return (
-    <SiteShell locale={locale} copy={copy} localeHref={(l) => localizedPath("/", l)} mainClassName="mx-auto grid w-full max-w-6xl content-center px-4 py-16 sm:px-6">
+    <SiteShell locale={locale} copy={copy} localeHref={(l) => localizedPath("/", l)} mainClassName="mx-auto grid w-full max-w-[75rem] content-center px-4 py-16 sm:px-6">
       <div className="max-w-xl" data-testid="not-found">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/icon.svg" alt="" width={72} height={72} className="size-[72px]" />

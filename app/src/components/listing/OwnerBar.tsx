@@ -18,7 +18,7 @@ export function OwnerBar({ slug, locale, shareUrl, copied, copy }: { slug: strin
   if (!own) return null;
   return (
     <aside className="border-b border-line bg-lamp/45" data-testid="owner-bar">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 px-4 py-1 sm:px-6">
+      <div className="mx-auto flex max-w-[75rem] flex-wrap items-center gap-x-6 px-4 py-1 sm:px-6">
         <p className="mr-auto font-semibold">{copy.owner_bar_status}</p>
         <a href={localizedPath(`/account/listings/${own.short_id}`, locale)} className="text-link text-[15px]">
           {questionsToAnswer(own) ? `${copy.owner_bar_reply_cta} (${questionsToAnswer(own)})` : copy.owner_bar_manage_cta}

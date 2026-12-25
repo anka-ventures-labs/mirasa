@@ -6,14 +6,15 @@
 import type { CopyDictionary } from "@/lib/listings/copy";
 import { interpolate } from "@/lib/listings/interpolate";
 import type { Room } from "@/lib/listings/page-model";
+import { H2 } from "./DetailSections";
 import { JumpToRoomButton, PhotoLink } from "./ListingActions";
 
-function RoomPhotos({ room, wide, openPhoto }: { room: Room; wide: boolean; openPhoto: string }) {
+function RoomPhotos({ room, openPhoto }: { room: Room; openPhoto: string }) {
   const n = Math.min(room.photos.length, 3);
   const frame =
     n === 1 ? "" : n === 2 ? "grid grid-cols-2 gap-1" : "grid grid-cols-[1.45fr_1fr] grid-rows-2 gap-1 [&>a:first-child]:row-span-2";
   return (
-    <div className={`relative aspect-[4/3] overflow-hidden rounded-xl bg-paper-3 ${wide ? "sm:aspect-[2/1]" : ""} ${frame}`}>
+    <div className={`relative aspect-[4/3] overflow-hidden rounded-xl bg-paper-3 ${frame}`}>
       {room.photos.map((p, i) => (
         <PhotoLink
           key={p.id}
@@ -43,23 +44,21 @@ export function RoomBrowser({
   renderBadge: string;
   copy: CopyDictionary;
 }) {
-  const R = copy.listing.room_browser;
   const inTourOnly = tourAvailable ? roomsWithoutPhotos.filter((r) => r.viewId) : [];
   if (!rooms.length && !inTourOnly.length) return null;
   return (
     <section id="photos" aria-labelledby="rooms-title" className="scroll-mt-24" data-testid="room-browser">
-      <h2 id="rooms-title" className="font-display text-[1.75rem] leading-tight font-semibold">{R.section_title}</h2>
+      <h2 id="rooms-title" className={H2}>{tourAvailable ? copy.portal.detail_rooms_title : copy.listing.sections.gallery_title}</h2>
       <p className="mt-1.5 max-w-[60ch] text-[15px] leading-relaxed text-ink-2">{copy.listing.sections.gallery_subtitle}</p>
-      <ul className="no-scrollbar relative -mx-4 mt-5 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-x-5 sm:gap-y-8 sm:overflow-visible sm:px-0">
-        {rooms.map((room, i) => {
-          const wide = i === 0 && rooms.length % 2 === 1;
+      <ul className="no-scrollbar relative -mx-4 mt-5 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-x-4 sm:gap-y-6 xl:grid-cols-3 sm:overflow-visible sm:px-0">
+        {rooms.map((room) => {
           return (
-            <li key={room.id} className={`w-[84%] shrink-0 snap-start sm:w-auto ${wide ? "sm:col-span-2" : ""}`} data-room={room.id}>
-              <RoomPhotos room={room} wide={wide} openPhoto={copy.hud.open_photo_chip} />
+            <li key={room.id} className="w-[78%] shrink-0 snap-start sm:w-auto" data-room={room.id}>
+              <RoomPhotos room={room} openPhoto={copy.hud.open_photo_chip} />
               <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3">
-                <h3 className="text-[17px] font-semibold">{room.label}</h3>
+                <h3 className="font-semibold">{room.label}</h3>
                 {tourAvailable && room.viewId ? (
-                  <JumpToRoomButton viewId={room.viewId} roomLabel={room.label} className="text-link gap-2 text-[15px]">{R.stand_here_cta}</JumpToRoomButton>
+                  <JumpToRoomButton viewId={room.viewId} roomLabel={room.label} className="text-link gap-2 text-[15px]">{copy.portal.detail_rooms_link}</JumpToRoomButton>
                 ) : null}
               </div>
             </li>

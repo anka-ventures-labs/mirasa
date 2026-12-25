@@ -212,6 +212,7 @@ export function buildDossierMediaAndTour(
   const tour: Record<string, unknown> = {
     bundle_sha256: bundleSha256,
     initial_bytes: manifest.initial_bytes,
+    ...(manifest.still ? { still: manifest.still.path } : {}),
     views: manifest.views.map((v) => ({
       id: v.id,
       label: v.label,

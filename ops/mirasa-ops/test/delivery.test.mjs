@@ -108,6 +108,21 @@ test("a standalone export verifies and bundles as before", () => {
   assert.throws(() => buildTourBundle(root), /listingKey/, "no bundle may borrow a listing");
 });
 
+test("a picture from inside the tour is listed as one, and is never the poster", () => {
+  const { root } = build("standalone");
+  assert.equal(buildTourBundle(root, { listingKey: KEY }).manifest.still, undefined);
+  const still = path.join(root, "tour-still.jpg");
+  writeFileSync(still, jpeg(1600, 900));
+  assert.deepEqual(verifyExport(root).errors, []);
+  const { manifest } = buildTourBundle(root, { listingKey: KEY });
+  assert.deepEqual(manifest.still, { path: "tour-still.jpg", sha256: sha(jpeg(1600, 900)), bytes: jpeg(1600, 900).length, width: 1600, height: 900 });
+  assert(manifest.files.some((f) => f.path === "tour-still.jpg"));
+  writeFileSync(still, jpeg(1280, 720));
+  assert.throws(() => buildTourBundle(root, { listingKey: KEY }), /poster/);
+  writeFileSync(still, jpeg(640, 360));
+  assert.throws(() => buildTourBundle(root, { listingKey: KEY }), /960x540/);
+});
+
 test("a delivery export lists its four sidecars, never the engine's, and matches the v1 schema", () => {
   const { root, godot } = build("delivery");
   assert.deepEqual(verifyExport(root).errors, []);

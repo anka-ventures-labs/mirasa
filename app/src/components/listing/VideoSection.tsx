@@ -16,7 +16,7 @@ export function VideoSection({
   const portrait = Boolean(video.width && video.height && video.height > video.width);
   return (
     <section id="video" aria-labelledby="video-title" className="scroll-mt-24" data-testid="video-section">
-      <h2 id="video-title" className="font-display text-[1.75rem] leading-tight font-semibold">{copy.title}</h2>
+      <h2 id="video-title" className="text-xl leading-tight font-bold sm:text-[1.375rem]">{copy.title}</h2>
       <p className="mt-1.5 max-w-[60ch] text-[15px] leading-relaxed text-ink-2">{copy.subtitle}</p>
       <div
         className={`relative mt-5 overflow-hidden rounded-xl bg-walnut ${portrait ? "mx-auto h-[min(560px,75vh)] max-w-full sm:mx-0" : "w-full max-h-[560px]"}`}

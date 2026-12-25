@@ -81,6 +81,17 @@ const PosterSchema = z
   })
   .strict();
 
+/** Taken inside the tour. The poster is always a real photo; this one is always a render. */
+const StillSchema = z
+  .object({
+    path: z.literal("tour-still.jpg"),
+    sha256: z.string().regex(SHA256_RE),
+    bytes: z.number().int().min(1),
+    width: z.number().int().min(960),
+    height: z.number().int().min(540),
+  })
+  .strict();
+
 const OgImageSchema = z
   .object({
     path: z.literal("og.jpg"),
@@ -177,6 +188,7 @@ export const TourBundleManifestSchema = z
     views: z.array(ViewSchema).min(1),
     photos: z.array(PhotoSchema),
     poster: PosterSchema,
+    still: StillSchema.optional(),
     og_image: OgImageSchema,
     video: VideoSchema.nullable().optional(),
     files: z.array(FileEntrySchema).min(5),
@@ -290,6 +302,17 @@ export const TourBundleManifestSchema = z
         message: "poster.jpg missing or mismatched in manifest.files",
         path: ["poster"],
       });
+    }
+
+    if (bundle.still) {
+      const stillFile = fileMap.get(bundle.still.path);
+      if (stillFile?.sha256 !== bundle.still.sha256 || stillFile.bytes !== bundle.still.bytes) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "tour-still.jpg missing or mismatched in manifest.files",
+          path: ["still"],
+        });
+      }
     }
 
     const ogFile = fileMap.get(bundle.og_image.path);

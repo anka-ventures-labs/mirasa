@@ -177,6 +177,7 @@ export const listingDossierV1Schema = z
       .object({
         bundle_sha256: z.string().regex(/^[0-9a-f]{64}$/),
         initial_bytes: z.number().int().min(0).optional(),
+        still: z.literal("tour-still.jpg").optional(),
         views: z
           .array(
             z

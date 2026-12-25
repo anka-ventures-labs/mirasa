@@ -29,6 +29,11 @@ export function posterUrl(dossier: ListingV1, assetBase: string): string | null 
   return bundleUrl(dossier, assetBase, "poster.jpg");
 }
 
+/** A picture taken inside the tour, or null. The poster is a real photo and never stands in for it. */
+export function stillUrl(dossier: ListingV1, assetBase: string): string | null {
+  return dossier.tour?.still ? bundleUrl(dossier, assetBase, dossier.tour.still) : null;
+}
+
 export function mediaLabel(media: MediaEntry, locale: Locale): string {
   const vi = media.short_description_vi;
   const en = media.short_description;
@@ -66,7 +71,7 @@ export function videoPosterUrl(dossier: ListingV1, assetBase: string, video: Med
     } else {
       url = bundleUrl(dossier, assetBase, raw);
     }
-    if (!url || /\/(?:poster|og)\.(?:jpe?g|png|webp|avif)$/i.test(url.split(/[?#]/)[0]!)) continue;
+    if (!url || /\/(?:poster|tour-still|og)\.(?:jpe?g|png|webp|avif)$/i.test(url.split(/[?#]/)[0]!)) continue;
     return url;
   }
   return null;

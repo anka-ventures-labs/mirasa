@@ -217,7 +217,7 @@ export async function verifyStagedBundle(
       return reject("sidecar_decode_mismatch", { path: file.path });
     }
 
-    if (file.path.startsWith("godot/photos/") || file.path === "poster.jpg" || file.path === "og.jpg") {
+    if (file.path.startsWith("godot/photos/") || ["poster.jpg", "tour-still.jpg", "og.jpg"].includes(file.path)) {
       const inspection = inspectJpegBufferMetadata(bytes);
       if (!inspection.validJpeg || inspection.hasForbiddenMetadata) {
         return reject("staged_photo_metadata_violation", { path: file.path, findings: inspection.findings });

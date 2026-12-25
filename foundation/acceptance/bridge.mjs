@@ -120,17 +120,15 @@ async function stageFixture(root, tourOrigin, src) {
       import {MiraRoot} from './src/components/tour/MiraContext'
       import {TourStage} from './src/components/tour/TourStage'
       import {locales} from '../contracts/copy.json'
-      const {listing:L, landing, mira, hud, common} = locales.en
-      const quick = L.quick_answers
-      const chips = Object.entries(quick.chips).map(([key,label]) => ({key,label}))
+      const {listing:L, portal:P, mira, hud, common} = locales.en
+      const chips = Object.entries(L.quick_answers.chips).map(([key,label]) => ({key,label}))
       const views = [{id:'living',label:'Living'}]
       createRoot(document.querySelector('main')).render(
         <MiraRoot slug="fixture" locale="en" chips={chips} views={views} photos={[]} signInUrl="/signin"
-          copy={{mira,hud,common,quick,askOwnerChip:L.fact_states.ask_owner_chip,contactChip:L.fact_states.contact_for_detail_chip}}>
-          <TourStage locale="en" tour={{src:${JSON.stringify(src)},views,sizeMb:80,poster:null}}
+          copy={{mira,hud,common,chat:P,askOwnerChip:L.fact_states.ask_owner_chip,contactChip:L.fact_states.contact_for_detail_chip}}>
+          <TourStage locale="en" tour={{src:${JSON.stringify(src)},views,sizeMb:80,poster:null,still:null}}
             photos={[]} toursOrigin=${JSON.stringify(tourOrigin)} tourMode="live" initialView={null} title={hud.eyebrow}
-            heroPhotos={[]} photoCount={0}
-            copy={{enterWithoutSize:landing.hero.enter_3d_cta,media:L.media,renderCaption:'',openPhoto:hud.open_photo_chip,
+            copy={{stage:{title:P.detail_stage_title,note:P.detail_stage_note,enter:P.detail_enter},media:L.media,renderCaption:'',
               tourCard:L.tour_card,hud,common,tourReady:L.hero.tour_ready_badge}}/>
         </MiraRoot>)
     ` },

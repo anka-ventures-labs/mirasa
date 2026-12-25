@@ -169,6 +169,19 @@
         "height": { "type": "integer", "minimum": 180 }
       }
     },
+    "still": {
+      "type": "object",
+      "description": "A picture taken inside the 3D tour itself. The poster is always a real photo, so pages use this one, labelled as 3D, to show the tour.",
+      "additionalProperties": false,
+      "required": ["path", "sha256", "bytes", "width", "height"],
+      "properties": {
+        "path": { "const": "tour-still.jpg" },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "bytes": { "type": "integer", "minimum": 1 },
+        "width": { "type": "integer", "minimum": 960 },
+        "height": { "type": "integer", "minimum": 540 }
+      }
+    },
     "og_image": {
       "type": "object",
       "additionalProperties": false,

@@ -9,7 +9,7 @@ export function SupplyCtaBanner({ href, copy }: { href: string; copy: { title: s
   return (
     <aside aria-labelledby="supply-cta-title" className="flex flex-col gap-5 rounded-xl bg-paper-3 px-5 py-7 sm:flex-row sm:items-center sm:justify-between sm:gap-10 sm:px-8" data-testid="supply-cta">
       <div className="max-w-xl">
-        <h2 id="supply-cta-title" className="font-display text-2xl leading-tight font-semibold text-balance">{copy.title}</h2>
+        <h2 id="supply-cta-title" className="text-xl leading-tight font-bold text-balance">{copy.title}</h2>
         <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{copy.body}</p>
       </div>
       <a href={href} {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})} data-supply-target={selfService ? "create" : external ? "external" : "path"} className="btn btn-secondary min-h-12 shrink-0">

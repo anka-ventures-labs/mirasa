@@ -546,18 +546,13 @@ export function verifyExport(buildDir) {
     warnings.push("No godot/photos/ directory found");
   }
 
-  // 5. Inspect optional poster.jpg, og.jpg, and video/walkthrough-720p.mp4 in buildRoot
-  const posterPath = path.join(buildRoot, "poster.jpg");
-  if (isRegularFile(posterPath)) {
-    const posterCheck = inspectJpegMetadata(readFileSync(posterPath));
-    if (!posterCheck.validJpeg || posterCheck.hasForbiddenMetadata) {
-      metadataViolations.push({
-        file: "poster.jpg",
-        findings: posterCheck.findings,
-      });
-      errors.push(
-        `Metadata/format violation in poster.jpg: ${posterCheck.findings.join("; ")}`,
-      );
+  // 5. Inspect optional poster.jpg, tour-still.jpg, og.jpg, and video/walkthrough-720p.mp4 in buildRoot
+  for (const file of ["poster.jpg", "tour-still.jpg"]) {
+    if (!isRegularFile(path.join(buildRoot, file))) continue;
+    const check = inspectJpegMetadata(readFileSync(path.join(buildRoot, file)));
+    if (!check.validJpeg || check.hasForbiddenMetadata) {
+      metadataViolations.push({ file, findings: check.findings });
+      errors.push(`Metadata/format violation in ${file}: ${check.findings.join("; ")}`);
     }
   }
 
