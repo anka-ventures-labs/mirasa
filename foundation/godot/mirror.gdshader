@@ -6,8 +6,12 @@ uniform vec4 bottom : source_color = vec4(.6,.62,.63,1.);
 uniform float live = 0.;
 uniform float oval = 0.;
 void fragment(){
-	if (oval>.5 && length(UV*2.-1.)>1.) discard;
-	float streak = .96+.04*sin((UV.x*.7+UV.y)*11.);
-	vec3 sheen = mix(top.rgb,bottom.rgb,smoothstep(.05,1.,UV.y))*streak;
-	ALBEDO = live>.5 ? texture(reflection,vec2(1.-UV.x,UV.y)).rgb : sheen;
+	vec2 p = UV*2.-1.;
+	if (oval>.5 && dot(p,p)>1.) discard;
+	if (live>.5) {
+		ALBEDO = texture(reflection,vec2(1.-UV.x,UV.y)).rgb;
+	} else {
+		float streak = .96+.04*sin((UV.x*.7+UV.y)*11.);
+		ALBEDO = mix(top.rgb,bottom.rgb,smoothstep(.05,1.,UV.y))*streak;
+	}
 }

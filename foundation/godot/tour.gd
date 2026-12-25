@@ -1,13 +1,25 @@
 extends Node3D
 # The player for any unit. Everything it knows about one comes from unit_frame.json
 # (mirasa.unit-frame/2) and unit.bin, the scene that foundation/compile.py wrote with it.
+const SURFACE_SHADER := preload("res://surface.gdshader")
+const PANO_SHADER := preload("res://pano.gdshader")
+const FLANK_SHADER := preload("res://flank.gdshader")
+const SKY_SHADER := preload("res://sky.gdshader")
+const MIRROR_SHADER := preload("res://mirror.gdshader")
+const GLAZING_SHADER := preload("res://glazing.gdshader")
+const LAMP := 3.
+const FILL := .16
+const WARM := Color("fff0dc")
+
 var web := OS.has_feature("web")
-# The page around a Web export, or null.
 var host = null
 var show_map := false
 var hud_paused := false
 var view_index := 0
-var last_hud := []
+var last_period := -1
+var last_lit := false
+var last_closed := false
+var last_view := -1
 var motion := Vector2.ZERO
 var stick := -1
 var gaze := -1
@@ -22,9 +34,7 @@ var sun := DirectionalLight3D.new()
 var building: Node3D
 var lamps := []
 var probes := []
-# Only the sky on show is in memory: each costs megabytes on a phone.
 var sky_shown := -1
-# The view outside: its materials, and one entry per room box of baked reflections.
 var outside := []
 var rooms_seen := []
 var lost := []
@@ -42,10 +52,14 @@ var pointer := -2
 var capture := false
 var viewport := SubViewport.new()
 var mirror := Camera3D.new()
-# Every mirror gets a panel; the single viewport follows the one nearest the camera.
 var panels := []
 var active_mirror := -1
-# Room the body stands in, and for each room the first view whose eye lies inside it.
+var wall_aabbs: Array[AABB] = []
+var rails_data := []
+var last_room_pos := Vector3(INF, INF, INF)
+var last_mirror_pos := Vector3(INF, INF, INF)
+var last_mirror_rot := Vector3(INF, INF, INF)
+var last_mirror_here := ""
 var here := ""
 var room_views := {}
 var aim := Vector2.ZERO
@@ -58,15 +72,10 @@ var baked := false
 var lite := false
 var surfaces := []
 var drape_fill := []
-# Baked builds carry sky and lamp light in lightmap pages (foundation/habitat/bake.py). The
-# environment then supplies reflections only, and each surface adds its own indirect light.
-# One entry per page: its light and tint, and the scale of each light.
 var pages := []
-const LAMP := 3.
-# Fitted on two homes so that Compatibility shows a room as Forward+ does. L7 compares them.
-const FILL := .16
-const WARM := Color("fff0dc")
-func vec(a):
+var made := {}
+
+func vec(a) -> Vector3:
 	return Vector3(a[0],a[1],a[2])
 
 func _ready():
@@ -76,6 +85,9 @@ func _ready():
 	for i in unit.viewpoints.size():
 		var id=unit.room_id_at(unit.viewpoints[i].pos)
 		if id!="" and not room_views.has(id):room_views[id]=i
+	for rail in spec.rails:
+		rails_data.append({"outward":Vector3(rail.outward[0],0,rail.outward[1]),
+			"at":Vector3(rail.at[0],0,rail.at[1]),"half_w":rail.width*.5})
 	var args := OS.get_cmdline_user_args()
 	if "--test" in args:
 		test_walk()
@@ -104,16 +116,14 @@ func _ready():
 	add_child(feel)
 	feel.setup(self)
 	if "--interactions" in args:
-		# The check draws the curtains itself, and a stand-in view opens with them drawn.
 		habitat.closed=false
 		load("res://check.gd").run(self)
 		await finish()
 	elif capture:
 		if "--poses" in args:
-			# Extra standpoints from a file, to stand where a photo was taken: [[name, eye, target, fov], ...]
 			for v in JSON.parse_string(FileAccess.get_file_as_string(args[args.find("--poses")+1])):
 				spec.views.append(v)
-				unit.viewpoints.append({"id":v[0],"pos":Vector3(v[1][0],v[1][1],v[1][2]),"target":Vector3(v[2][0],v[2][1],v[2][2]),"fov":v[3]})
+				unit.viewpoints.append({"id":v[0],"pos":vec(v[1]),"target":vec(v[2]),"fov":v[3]})
 		await shoot(args[args.find("--capture")+1],args.slice(args.find("--capture")+2))
 	elif "--splat" in args:
 		toggle_splat()
@@ -127,7 +137,6 @@ func web_action(args):
 		"pause":
 			hud_paused=args[1]
 			if hud_paused:
-				# A modal can receive key-up after the canvas loses focus.
 				for key in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN]:
 					if Input.is_key_pressed(key) or Input.is_physical_key_pressed(key):
 						var release=InputEventKey.new()
@@ -135,18 +144,15 @@ func web_action(args):
 						release.physical_keycode=key
 						release.pressed=false
 						Input.parse_input_event(release)
-			motion=Vector2.ZERO
-			aim=Vector2.ZERO
-			stick=-1
-			gaze=-1
-			pointer=-2
+			motion=Vector2.ZERO; aim=Vector2.ZERO; stick=-1; gaze=-1; pointer=-2
 			stride.reset()
 		"stats": host.stats(self)
 		"use": habitat.use(habitat.selected)
-		"map": show_map=args[1]
+		"map":
+			show_map=args[1]
+			if show_map and host: host.reset_place()
 		"jump": jump(int(args[1]))
 		"move": motion=Vector2(args[1],args[2]).limit_length()
-		# A look delta in radians, or a held look stick as a turn rate (-1..1 per axis).
 		"look":
 			look.x-=float(args[1])
 			look.y=clamp(look.y-float(args[2]),-1.48,1.43)
@@ -168,25 +174,25 @@ func finish():
 func build():
 	var gltf := GLTFDocument.new()
 	var state := GLTFState.new()
-	# The scene is geometry only, so ask for the tangents that its normal maps need (flag 8).
 	var err := gltf.append_from_buffer(FileAccess.get_file_as_bytes("res://%s.bin" % spec.scene.get_basename()),"res://",state,8)
 	if err != OK:
 		push_error(error_string(err))
 		get_tree().quit(1)
 		return
 	building = gltf.generate_scene(state)
-	# Finishes come first: voxels, film, glass, curtains and shaders all read them.
 	dress()
 	add_child(building)
 	splat.structured_root = building
 	add_child(splat)
-	glass_shader.shader = preload("res://glazing.gdshader")
+	glass_shader.shader = GLAZING_SHADER
+	wall_aabbs.clear()
+	for w in unit.blocks.values():
+		if w.kind=="wall": wall_aabbs.append(AABB(w.at-w.size*.5,w.size))
 	var clear={}
 	for n in building.find_children("*","MeshInstance3D",true,false):
 		for c in spec.curtains:
 			if n.name == c.name: curtains.append([n,c])
-		var inside = role(n)=="interior"
-		n.gi_mode = GeometryInstance3D.GI_MODE_STATIC if inside else GeometryInstance3D.GI_MODE_DISABLED
+		n.gi_mode = GeometryInstance3D.GI_MODE_STATIC if role(n)=="interior" else GeometryInstance3D.GI_MODE_DISABLED
 		for i in n.mesh.get_surface_count():
 			var m = n.mesh.surface_get_material(i)
 			if m.resource_name == "light": fixtures=m
@@ -197,16 +203,12 @@ func build():
 			if m.resource_name == "glass" and not clear.has(m):
 				clear[m]=true
 				m.cull_mode=BaseMaterial3D.CULL_DISABLED
-				# A clear pane tints and mirrors but scatters nothing. With its full colour, every
-				# lamp in the room would paint it milky blue.
 				m.albedo_color=Color(m.albedo_color*.03,m.albedo_color.a)
 	dress_curtains()
 	look_out()
 	print("Imported ",building.get_child_count()," assemblies, curtains ",curtains.size())
 	baked=spec.get("baked_daylight",false)
-	# WebGL-class renderers light each mesh with a handful of lamps, far fewer than the
-	# downlights in one flat, so there the baked pools stand in for realtime spots.
-	lite=baked and (web or RenderingServer.get_current_rendering_method()=="gl_compatibility")
+	lite=baked and (web or compat())
 	if web:
 		shade()
 		return
@@ -217,33 +219,27 @@ func build():
 	add_child(gi)
 	gi.bake(building)
 	if gi.data:
-		# With baked radiosity the voxels only carry the bounce of direct sun.
 		gi.data.energy=0.5 if baked else 0.65
 		gi.data.interior=baked
 		print("VoxelGI baked ",gi.data.get_data_cells().size())
-	# Voxelisation reads the imported finishes, so the shader takes over afterwards.
 	shade()
 
 func role(n):
-	# Assemblies are numbered copies of a named group: Part3_0, Tower0, Tower1.
 	return spec.groups.get(String(n.name).rstrip("0123456789"),{}).get("role","exterior")
 
 func kind(m,key):
 	return spec.materials.get(m.resource_name,{}).get(key,"")
 
 func finish_map(name):
-	for kind in [".png",".jpg"]:
-		var path="res://tex/"+name+kind
+	for ext in [".png",".jpg"]:
+		var path="res://tex/"+name+ext
 		if ResourceLoader.exists(path):
 			var map=load(path)
-			# A texture in a format this GPU cannot take. The page restarts with plain images.
 			if map==null: lost.append(name)
 			return map
 	return null
 
 func dress():
-	# Bind each finish's maps by name. A pack may leave out the packed map: then its mean
-	# roughness and occlusion, measured by the compiler, stand in.
 	var done={}
 	for n in building.find_children("*","MeshInstance3D",true,false):
 		for i in n.mesh.get_surface_count():
@@ -271,7 +267,6 @@ func dress():
 			elif known.has("rough"): m.roughness*=known.rough
 
 func dress_curtains():
-	# A sheer panel has no map of its own, so it borrows the weave of its opaque pair.
 	for pair in curtains:
 		var name=spec.materials.get(pair[1].get("weave",""),{}).get("map","")
 		if name=="": continue
@@ -280,12 +275,9 @@ func dress_curtains():
 			if m is BaseMaterial3D and m.albedo_texture==null: m.albedo_texture=finish_map(name)
 
 func look_out():
-	# The view outside is light from far away: it takes no light, casts none and fills no
-	# voxel. Only its plain boxes throw shadows, and those are never drawn.
 	var view=spec.get("exterior",{})
 	var atlas=finish_map("exterior")
 	if not view.has("anchor") or atlas==null: return
-	# Another photographed side brings its own planes, named by a letter after the finish.
 	var sides={}
 	var portals=[]
 	for one in view.get("sides",[]):
@@ -293,6 +285,7 @@ func look_out():
 		var d=one.portal
 		portals.append(Vector4(d[0],d[1],d[2],d[3]))
 	var none=Vector4(0,0,1,-1)
+	var enc=1. if compat() else 0.
 	for n in building.find_children("Exterior*","MeshInstance3D",true,false):
 		var name=n.mesh.surface_get_material(0).resource_name
 		var other=sides.get(name.right(1),{})
@@ -303,8 +296,7 @@ func look_out():
 		var s=ShaderMaterial.new()
 		s.resource_name=name
 		if name.begins_with("exterior.far"):
-			s.shader=preload("res://pano.gdshader")
-			# Behind every pane of glass, which sorts with it.
+			s.shader=PANO_SHADER
 			s.render_priority=-100
 			n.extra_cull_margin=60
 			s.set_shader_parameter("anchor",vec(other.get("anchor",view.anchor)))
@@ -315,35 +307,33 @@ func look_out():
 			s.set_shader_parameter("towers",towers)
 			s.set_shader_parameter("heading",float(other.get("heading",0)))
 		else:
-			s.shader=preload("res://flank.gdshader")
+			s.shader=FLANK_SHADER
 			s.set_shader_parameter("plain",1. if name=="exterior.plain" else 0.)
-		var seen=portals.duplicate()
-		if not other.is_empty(): seen=[Vector4(other.portal[0],other.portal[1],other.portal[2],other.portal[3])]
+		var seen=portals.duplicate() if other.is_empty() else [Vector4(other.portal[0],other.portal[1],other.portal[2],other.portal[3])]
 		while seen.size()<4: seen.append(none)
 		s.set_shader_parameter("portals",seen)
 		s.set_shader_parameter("side",0. if other.is_empty() else 1.)
 		s.set_shader_parameter("atlas",atlas)
-		s.set_shader_parameter("encoded",1. if compat() else 0.)
+		s.set_shader_parameter("encoded",enc)
 		n.set_surface_override_material(0,s)
 		outside.append(s)
 	if view.get("drawn",false): habitat.closed=true
 
-func compat():
+func compat() -> bool:
 	return RenderingServer.get_current_rendering_method()=="gl_compatibility"
 
-func room_probe(at):
-	# The reflection box that holds a point, or the nearest one.
+func room_probe(at: Vector3) -> int:
 	var best=-1
 	var away=INF
 	for i in rooms_seen.size():
-		var d=((at-vec(rooms_seen[i].pos)).abs()-vec(rooms_seen[i].size)*.5).max(Vector3.ZERO).length()
+		var r=rooms_seen[i]
+		var d=((at-r.pos_v).abs()-r.half_v).max(Vector3.ZERO).length_squared()
 		if d<away:
 			away=d
 			best=i
 	return best
 
 func open_pages():
-	# A project holds one tier, and its pages say which by their size.
 	var known=spec.get("lightmap",{})
 	if known.is_empty(): return
 	var light=finish_map("light0")
@@ -359,29 +349,31 @@ func shade():
 	if not baked: return
 	open_pages()
 	if lite:
-		# Baked reflections. Where live probes run, these stay unloaded.
 		for r in spec.probes:
 			if not r.has("atlas"): break
 			var map=finish_map(r.atlas)
 			if map==null: break
-			rooms_seen.append(r.merged({"map":map,"n":64 if map.get_width()<600 else 128}))
-	var loose=spec.interactions.filter(func(a): return a.kind=="move").map(func(a): return a.node)
+			rooms_seen.append(r.merged({"map":map,"n":64 if map.get_width()<600 else 128,
+				"pos_v":vec(r.pos),"half_v":vec(r.size)*.5}))
+	var loose={}
+	for a in spec.interactions:
+		if a.kind=="move": loose[a.node]=true
 	for n in building.find_children("*","MeshInstance3D",true,false):
-		var inside=role(n) in ["interior","part","landing"]
-		if role(n)=="exterior" and String(n.name).begins_with("Exterior"): continue
-		if role(n)=="curtain":
+		var r=role(n)
+		if r=="exterior" and String(n.name).begins_with("Exterior"): continue
+		if r=="curtain":
 			n.layers=1|4
 			continue
+		var inside=r in ["interior","part","landing"]
 		for i in n.mesh.get_surface_count():
 			var m=n.mesh.surface_get_material(i)
 			if not m is BaseMaterial3D or m.transparency==BaseMaterial3D.TRANSPARENCY_ALPHA or m.emission_enabled: continue
 			if inside and not n.mesh.surface_get_format(i)&Mesh.ARRAY_FORMAT_TEX_UV2: continue
 			if m.resource_name=="mirror" or kind(m,"class")=="glazing": continue
-			n.set_surface_override_material(i,shaded(m,inside,home(n),String(n.name) in loose,page_of(n) if inside else -1))
-	for item in spec.interactions:
-		if item.kind!="move": continue
-		var n=building.find_child(item.node,true,false)
-		if n: carried.append([n,home(n)])
+			n.set_surface_override_material(i,shaded(m,inside,home(n),loose.has(String(n.name)),page_of(n) if inside else -1))
+	for node_name in loose:
+		var n=building.find_child(node_name,true,false)
+		if n: carried.append([n,home(n),n.position])
 	print("Radiosity surfaces ",surfaces.size()," reflection boxes ",rooms_seen.size()," light pages ",pages.size())
 
 func page_of(n):
@@ -389,10 +381,8 @@ func page_of(n):
 	return int(spec.lightmap.pages.get(String(n.name).rstrip("0123456789"),0))
 
 func home(n):
-	# Static batches name their room. Doors, drawers and loose things go by where they are.
 	if rooms_seen.is_empty(): return -1
 	var group=String(n.name).rstrip("0123456789")
-	# A loose fixture has a batch of its own and still mirrors the room it stands in.
 	group=spec.groups.get(group,{}).get("batch",group)
 	for i in rooms_seen.size():
 		if rooms_seen[i].get("group","")==group: return i
@@ -401,7 +391,6 @@ func home(n):
 		return -1
 	return room_probe(n.transform*n.get_aabb().get_center())
 
-# Which reflection box each surface was given, and how its mirrors stand.
 func reflections() -> Dictionary:
 	var used={}
 	for s in surfaces:
@@ -410,12 +399,11 @@ func reflections() -> Dictionary:
 			used[name]=used.get(name,0)+1
 	return {boxes=used,without=bare.keys(),mirrors=panels.size(),live=active_mirror,lost=lost.size()}
 
-var made := {}
 func shaded(m,inside,room,loose=false,page=-1):
 	var key=[m,inside,room,loose,page]
 	if key in made: return made[key]
 	var s=ShaderMaterial.new()
-	s.shader=preload("res://surface.gdshader")
+	s.shader=SURFACE_SHADER
 	s.resource_name=m.resource_name
 	s.set_shader_parameter("tint",m.albedo_color)
 	if m.albedo_texture: s.set_shader_parameter("albedo_map",m.albedo_texture)
@@ -426,7 +414,6 @@ func shaded(m,inside,room,loose=false,page=-1):
 	s.set_shader_parameter("fuzz",.9 if kind(m,"family")=="fabric" else 0.)
 	s.set_shader_parameter("outdoor",0. if inside else 1.)
 	s.set_shader_parameter("sheltered",1. if lite else 0.)
-	# Once the rooms have their boxes, only what stands in open air is without one.
 	s.set_shader_parameter("skylit",1. if lite and inside and room<0 and not rooms_seen.is_empty() else 0.)
 	s.set_shader_parameter("pooled",1. if lite else 0.)
 	s.set_shader_parameter("fill",FILL if lite else 0.)
@@ -440,8 +427,8 @@ func shaded(m,inside,room,loose=false,page=-1):
 		s.set_shader_parameter("probed",1.)
 		s.set_shader_parameter("probe_map",r.map)
 		s.set_shader_parameter("probe_n",float(r.n))
-		s.set_shader_parameter("probe_min",vec(r.pos)-vec(r.size)*.5)
-		s.set_shader_parameter("probe_max",vec(r.pos)+vec(r.size)*.5)
+		s.set_shader_parameter("probe_min",r.pos_v-r.half_v)
+		s.set_shader_parameter("probe_max",r.pos_v+r.half_v)
 		s.set_shader_parameter("probe_at",vec(r.capture))
 		var scale=r["scale%d" % r.n]
 		s.set_shader_parameter("probe_scale",Vector2(scale[0],scale[1]))
@@ -452,16 +439,17 @@ func shaded(m,inside,room,loose=false,page=-1):
 	return s
 
 func track_carried():
-	# One carried thing per frame: a cup taken to another room mirrors that room.
 	if carried.is_empty() or rooms_seen.is_empty(): return
 	carried_at=(carried_at+1)%carried.size()
 	var item=carried[carried_at]
+	if item[0].position.is_equal_approx(item[2]): return
+	item[2]=item[0].position
 	var room=home(item[0])
 	if room==item[1]: return
 	item[1]=room
 	for i in item[0].mesh.get_surface_count():
 		var was=item[0].get_surface_override_material(i)
-		if was is ShaderMaterial and was.shader==preload("res://surface.gdshader"):
+		if was is ShaderMaterial and was.shader==SURFACE_SHADER:
 			item[0].set_surface_override_material(i,shaded(item[0].mesh.surface_get_material(i),true,room,true,page_of(item[0])))
 
 func light_surface(s):
@@ -480,7 +468,7 @@ func lighting():
 	env.background_mode=Environment.BG_SKY
 	env.sky=Sky.new()
 	env.sky.sky_material=ShaderMaterial.new()
-	env.sky.sky_material.shader=preload("res://sky.gdshader")
+	env.sky.sky_material.shader=SKY_SHADER
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_sky_contribution=.26
 	env.tonemap_mode=Environment.TONE_MAPPER_ACES
@@ -498,7 +486,6 @@ func lighting():
 	env.fog_density=.0013 if web else .00239
 	env.fog_sky_affect=.23
 	if baked:
-		# Filmic response for a bright window beside a dim room, with a little lens bloom.
 		env.tonemap_mode=Environment.TONE_MAPPER_AGX
 		env.tonemap_exposure=1.12
 		env.tonemap_white=6.
@@ -521,8 +508,6 @@ func lighting():
 	add_child(world)
 	sun.shadow_enabled=true
 	sun.directional_shadow_max_distance=95
-	# No angular distance: PCSS over the 130 m tower depth range finds no blocker indoors and
-	# floods shaded walls with hatched sunlight. Filtered cascades stay closed.
 	sun.shadow_blur=2.0
 	sun.directional_shadow_blend_splits=true
 	add_child(sun)
@@ -539,8 +524,6 @@ func lighting():
 		l.light_specular=.235
 		l.light_size=.063
 		if baked:
-			# Inverse-square cone shared with the bake (SPOT in foundation/habitat/bake.py),
-			# so the stored bounce belongs to this exact pool of light.
 			l.position.y-=.03
 			l.spot_range=6.
 			l.spot_angle=62
@@ -552,7 +535,6 @@ func lighting():
 		add_child(l)
 		lamps.append([l,LAMP if baked else 1.19,false])
 	if baked:
-		# Drapes keep their own shader and no radiosity: light both faces on a private layer.
 		for c in spec.curtains:
 			var facing=Vector3(0,0,c.inward) if c.axis=="x" else Vector3(-c.inward,0,0)
 			if drape_fill.any(func(d): return d[1]==facing): continue
@@ -565,8 +547,7 @@ func lighting():
 				l.look_at(l.position-facing*side-Vector3(0,.35,0))
 				drape_fill.append([l,facing,side])
 	else:
-		for p in spec.daylight:
-			fill(vec(p),Color("d8edff"),.46,4.85,true)
+		for p in spec.daylight: fill(vec(p),Color("d8edff"),.46,4.85,true)
 	for r in spec.probes:
 		var p=vec(r.pos)
 		if not baked: fill(Vector3(p.x,spec.ceiling_height-.55,p.z),Color("ffe8d0"),.40,3.08)
@@ -577,7 +558,6 @@ func lighting():
 		probe.box_projection=true
 		probe.enable_shadows=true
 		probe.intensity=.79
-		# The bake already holds every diffuse bounce, so probes mirror the room and no more.
 		if baked: probe.ambient_mode=ReflectionProbe.AMBIENT_DISABLED
 		add_child(probe)
 		probes.append(probe)
@@ -602,18 +582,18 @@ func set_time(t):
 		img.load_webp_from_buffer(FileAccess.get_file_as_bytes("res://"+spec.skies[sky_file]))
 		img.generate_mipmaps()
 		env.sky.sky_material.set_shader_parameter("panorama",ImageTexture.create_from_image(img))
-	# One daylight photo graded in linear light. It follows the sun and never the lamps.
+	var grade=[Vector3(1.75,1.9,2.1),Vector3(2.35,2.35,2.3),Vector3(1.9,1.36,1.02),Vector3(.018,.026,.05)][t]
+	var haze=[Vector3(.62,.72,.86),Vector3(.86,.93,1.),Vector3(1.,.64,.44),Vector3(.006,.01,.022)][t]
+	var veil=[.2,.08,.2,.2][t]
+	var is_night=float(t==3)
 	for s in outside:
-		s.set_shader_parameter("grade",[Vector3(1.75,1.9,2.1),Vector3(2.35,2.35,2.3),Vector3(1.9,1.36,1.02),Vector3(.018,.026,.05)][t])
-		s.set_shader_parameter("haze",[Vector3(.62,.72,.86),Vector3(.86,.93,1.),Vector3(1.,.64,.44),Vector3(.006,.01,.022)][t])
-		s.set_shader_parameter("veil",[.2,.08,.2,.2][t])
-		s.set_shader_parameter("night",float(t==3))
+		s.set_shader_parameter("grade",grade)
+		s.set_shader_parameter("haze",haze)
+		s.set_shader_parameter("veil",veil)
+		s.set_shader_parameter("night",is_night)
 	env.background_energy_multiplier=[1.25,1.82,1.18,.042][t]
-	# The colour the far view fades to, so land and sky meet in the same air. Lit from above, it is
-	# brighter than the towers in it.
 	if not outside.is_empty():
-		var air=outside[0].get_shader_parameter("haze")/env.background_energy_multiplier
-		env.sky.sky_material.set_shader_parameter("air",air*2.)
+		env.sky.sky_material.set_shader_parameter("air",(haze/env.background_energy_multiplier)*2.)
 		env.sky.sky_material.set_shader_parameter("thick",[.8,.92,.4,.3][t])
 	env.ambient_light_color=Color(["f4f6ff","fff8f1","ffdfcc","7f91be"][t])
 	env.ambient_light_energy=[.38,.402,.326,.288][t]
@@ -622,26 +602,27 @@ func set_time(t):
 	sun.light_color=Color(["fff7eb","fff5e0","ffad5c","7398d4"][t])
 	sun.light_energy=[1.19,1.45,1.78,.166][t]
 	sun.light_specular=.49 if t==2 else .71
-	glass_shader.set_shader_parameter("night",float(t==3))
+	glass_shader.set_shader_parameter("night",is_night)
 	for l in lamps:l[0].light_energy=l[1]*([.89,1,.57,.023][t] if l[2] else float(lit))
 	if baked:
-		# Every diffuse bounce is explicit, so the environment keeps only its reflections.
 		env.ambient_light_energy=0.
 		var sky=sky_strength(t)
 		var lamp=lamp_strength()
-		for s in surfaces: light_surface(s)
-		glass_shader.set_shader_parameter("sky_light",Vector3(sky.r,sky.g,sky.b))
+		var sky_v=Vector3(sky.r,sky.g,sky.b)
+		var lamp_v=Vector3(lamp.r,lamp.g,lamp.b)
+		for s in surfaces:
+			s.set_shader_parameter("sky_light",sky_v)
+			s.set_shader_parameter("lamp_light",lamp_v)
+		glass_shader.set_shader_parameter("sky_light",sky_v)
 		for d in drape_fill:
 			d[0].light_color=sky*(.7 if lite else 1.) if d[2]<0 else sky*.24+lamp*.16 if lite else sky*.3+lamp*.03
 			d[0].light_energy=.55
-		# Without live bounce light a fold that turns from both lights would be black, and
-		# without live lamps the cloth would miss their pools too.
 		if lite:
 			var soft=sky*.09+lamp*.07
-			for cloth in habitat.panels: cloth.set_shader_parameter("around",Vector3(soft.r,soft.g,soft.b))
+			var soft_v=Vector3(soft.r,soft.g,soft.b)
+			for cloth in habitat.panels: cloth.set_shader_parameter("around",soft_v)
 	if fixtures: fixtures.emission_energy_multiplier=1.45 if lit else 0
-	for p in probes:
-		p.position.y=spec.ceiling_height*.5+.001*t
+	for p in probes: p.position.y=spec.ceiling_height*.5+.001*t
 
 func reflection():
 	if spec.mirrors.is_empty():
@@ -650,180 +631,173 @@ func reflection():
 		return
 	add_child(viewport)
 	viewport.add_child(mirror)
-	# Layer 2 holds the panels, so no mirror ever renders itself or another live panel.
 	mirror.cull_mask=1
 	viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	var tex=viewport.get_texture()
 	for info in spec.mirrors:
+		var h: float=info.get("height",.917)
+		var p:=vec(info.pos)
+		var yaw:=deg_to_rad(info.yaw)
 		var panel=MeshInstance3D.new()
 		panel.layers=2
 		panel.mesh=QuadMesh.new()
-		panel.mesh.size=Vector2(info.width,info.get("height",.917))
-		panel.rotation.y=deg_to_rad(info.yaw)
-		panel.position=vec(info.pos)
+		panel.mesh.size=Vector2(info.width,h)
+		panel.rotation.y=yaw
+		panel.position=p
 		panel.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		panel.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
 		var mat=ShaderMaterial.new()
-		mat.shader=preload("res://mirror.gdshader")
-		mat.set_shader_parameter("reflection",viewport.get_texture())
+		mat.shader=MIRROR_SHADER
+		mat.set_shader_parameter("reflection",tex)
 		mat.set_shader_parameter("oval",1. if info.get("oval",false) else 0.)
 		panel.material_override=mat
 		building.add_child(panel)
-		panels.append([info,mat])
+		var span=info.width*.5*.98
+		var sight_pts: Array[Vector3]=[]
+		for along in [-1.,-.5,0.,.5,1.]: sight_pts.append(p+Vector3(along*span,0,.03).rotated(Vector3.UP,yaw))
+		var half=Vector3(info.width*.5,0,0).rotated(Vector3.UP,yaw)
+		var tall=Vector3(0,h*.5,0)
+		var frustum_pts: Array[Vector3]=[p,p+half+tall,p-half+tall,p+half-tall,p-half-tall]
+		var k=min(1000.,(640. if web else 1024.)/max(info.width,h))
+		panels.append({"info":info,"mat":mat,"pos":p,"yaw":yaw,"height":h,"room":info.get("room",""),
+			"sight_pts":sight_pts,"frustum_pts":frustum_pts,
+			"vp_size":Vector2i(maxi(16,roundi(info.width*k)),maxi(16,roundi(h*k)))})
 
-func hidden(info,p,yaw):
-	# Glass behind a wall reflects nothing the eye could see. Heads of openings are open in
-	# the collision model, so a mirror seen through a doorway always counts.
-	var span=info.width*.5*.98
-	for along in [-1.,-.5,0.,.5,1.]:
-		var at=p+Vector3(along*span,0,.03).rotated(Vector3.UP,yaw)
-		if not walled(camera.position,at): return false
-	return true
-
-func walled(from,to):
+func walled(from: Vector3, to: Vector3) -> bool:
 	var a=Vector3(from.x,1.,from.z)
 	var b=Vector3(to.x,1.,to.z)
-	for w in unit.blocks.values():
-		if w.kind=="wall" and AABB(w.at-w.size*.5,w.size).intersects_segment(a,b)!=null: return true
+	for box in wall_aabbs:
+		if box.intersects_segment(a,b)!=null: return true
 	return false
 
-func facing_mirror():
-	# The mirror whose glass faces the eye and is on screen, nearest first. Glass in
-	# another room counts only through a long sightline, so it pays a distance penalty.
+func facing_mirror() -> int:
 	var best=-1
 	var score=INF
+	var cp:=camera.position
 	for i in panels.size():
-		var info=panels[i][0]
-		var p=vec(info.pos)
-		var yaw=deg_to_rad(info.yaw)
-		var q=(camera.position-p).rotated(Vector3.UP,-yaw)
-		if q.z<=.08 or q.z>=9. or abs(q.x)>=4.:continue
-		if hidden(info,p,yaw):continue
-		var half=Vector3(info.width*.5,0,0).rotated(Vector3.UP,yaw)
-		var tall=Vector3(0,info.get("height",.917)*.5,0)
-		if not [p,p+half+tall,p-half+tall,p+half-tall,p-half-tall].any(func(c): return camera.is_position_in_frustum(c)):continue
-		var s=q.length()+(0. if info.get("room","")==here else 2.5)
-		if s<score:
-			score=s
-			best=i
+		var m=panels[i]
+		var q=(cp-m.pos).rotated(Vector3.UP,-m.yaw)
+		if q.z<=.08 or q.z>=9. or absf(q.x)>=4.: continue
+		var visible=false
+		for c in m.frustum_pts:
+			if camera.is_position_in_frustum(c): visible=true; break
+		if not visible: continue
+		var clear=false
+		for pt in m.sight_pts:
+			if not walled(cp,pt): clear=true; break
+		if not clear: continue
+		var s=q.length()+(0. if m.room==here else 2.5)
+		if s<score: score=s; best=i
 	return best
 
 func reflect_view():
 	if panels.is_empty(): return
+	var cp:=camera.position
+	var cr:=camera.rotation
+	if cp.is_equal_approx(last_mirror_pos) and cr.is_equal_approx(last_mirror_rot) and here==last_mirror_here:
+		viewport.render_target_update_mode=SubViewport.UPDATE_ONCE if active_mirror>=0 else SubViewport.UPDATE_DISABLED
+		return
+	last_mirror_pos=cp; last_mirror_rot=cr; last_mirror_here=here
 	var best=facing_mirror()
 	if best!=active_mirror:
-		if active_mirror>=0: panels[active_mirror][1].set_shader_parameter("live",0.)
+		if active_mirror>=0: panels[active_mirror].mat.set_shader_parameter("live",0.)
 		active_mirror=best
 		if best>=0:
-			var info=panels[best][0]
-			# About a millimetre per texel, capped so phones keep a small target.
-			var k=min(1000.,(640. if web else 1024.)/max(info.width,info.get("height",.917)))
-			viewport.size=Vector2i(maxi(16,roundi(info.width*k)),maxi(16,roundi(info.get("height",.917)*k)))
-			panels[best][1].set_shader_parameter("live",1.)
+			viewport.size=panels[best].vp_size
+			panels[best].mat.set_shader_parameter("live",1.)
 	if best<0:
 		viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
 		return
-	var info=panels[best][0]
-	var p=vec(info.pos)
-	var yaw=deg_to_rad(info.yaw)
-	var q=(camera.position-p).rotated(Vector3.UP,-yaw)
-	var d=q.z
-	# q is the eye in the mirror's own frame, so the frustum below never sees world axes.
-	mirror.rotation.y=yaw+PI
-	mirror.position=p+Vector3(q.x,q.y,-d).rotated(Vector3.UP,yaw)
-	mirror.set_frustum(info.get("height",.917),Vector2(q.x,-q.y),d+.006,camera.far)
+	var m=panels[best]
+	var q=(cp-m.pos).rotated(Vector3.UP,-m.yaw)
+	mirror.rotation.y=m.yaw+PI
+	mirror.position=m.pos+Vector3(q.x,q.y,-q.z).rotated(Vector3.UP,m.yaw)
+	mirror.set_frustum(m.height,Vector2(q.x,-q.y),q.z+.006,camera.far)
 	viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 
 func track_room():
-	# Keep the HUD's room on the space the body actually entered, for any blueprint.
-	var id=unit.room_id_at(camera.position)
-	if id==here or id=="":return
+	var cp:=camera.position
+	if cp.distance_squared_to(last_room_pos)<1e-6: return
+	last_room_pos=cp
+	var id=unit.room_id_at(cp)
+	if id==here or id=="": return
 	here=id
 	if room_views.has(id) and unit.room_id_at(unit.viewpoints[view_index].pos)!=id:
 		view_index=room_views[id]
 
-func rail_lean():
-	for rail in spec.rails:
-		var outwards=Vector3(rail.outward[0],0,rail.outward[1])
-		var offset=Vector3(rail.at[0],0,rail.at[1])-camera.position
+func rail_lean() -> Vector3:
+	if rails_data.is_empty() or look.y>=-.18: return Vector3.ZERO
+	var cp:=camera.position
+	for rail in rails_data:
+		var outwards: Vector3=rail.outward
+		var offset=rail.at-cp
 		var dist=offset.dot(outwards)
-		if dist>0 and dist<.65 and abs(offset.cross(outwards).y)<rail.width*.5:
+		if dist>0 and dist<.65 and absf(offset.cross(outwards).y)<rail.half_w:
 			return outwards*.21*(1-smoothstep(.27,.65,dist))*smoothstep(.18,.68,-look.y)
 	return Vector3.ZERO
 
 func jump(i):
 	habitat.leave()
-	if i<0 or i>=unit.viewpoints.size():return
+	if i<0 or i>=unit.viewpoints.size(): return
 	view_index=i
 	var v=unit.viewpoints[i]
 	here=unit.room_id_at(v.pos)
+	last_room_pos=Vector3(INF,INF,INF)
 	lean=Vector3.ZERO
 	camera.position=v.pos
-	if not capture:camera.position.y=unit.floor_height_at(v.pos)+1.57
+	if not capture: camera.position.y=unit.floor_height_at(v.pos)+1.57
 	camera.look_at(v.target)
 	camera.fov=v.fov if capture else (80 if web else 69)
 	look=Vector2(camera.rotation.y,camera.rotation.x)
-	if capture:camera.position+=rail_lean()
+	if capture: camera.position+=rail_lean()
 	stride.reset()
 
 func shoot(path,only):
 	DirAccess.make_dir_recursive_absolute(path)
 	for i in spec.views.size():
-		# Any view can be asked for in any period by its suffix.
 		for t in 4:
 			var id=spec.views[i][0]+["_morning","","_sunset","_night"][t]
-			if not id in only and (only.size()>0 or t==0 or (t>1 and i>0)):continue
-			jump(i)
-			set_time(t)
-			for j in (26 if i==0 or i==1 else 6):
-				await RenderingServer.frame_post_draw
+			if not id in only and (only.size()>0 or t==0 or (t>1 and i>0)): continue
+			jump(i); set_time(t)
+			for j in (26 if i==0 or i==1 else 6): await RenderingServer.frame_post_draw
 			var img=get_viewport().get_texture().get_image()
-			if img.save_png(path+"/"+id+".png")!=OK:
-				get_tree().quit(2)
-				return
+			if img.save_png(path+"/"+id+".png")!=OK: get_tree().quit(2); return
 			print("CAPTURE ",id," ",img.get_size())
-	# QA views of each mirror, only when named (mirror_0, mirror_1 ...): stand inside the
-	# mirror's room, a little off axis, and look at the glass.
 	for i in panels.size():
-		var id="mirror_%d"%i
-		if not id in only:continue
-		var info=panels[i][0]
-		var p=vec(info.pos)
-		var out=Vector3(0,0,1).rotated(Vector3.UP,deg_to_rad(info.yaw))
-		var eye=p+out*.6
+		var id="mirror_%d" % i
+		if not id in only: continue
+		var m=panels[i]
+		var out=Vector3(0,0,1).rotated(Vector3.UP,m.yaw)
+		var eye=m.pos+out*.6
 		for d in [1.4,1.2,1.,.8,.6]:
-			eye=p+out*d+out.cross(Vector3.UP)*.25*d
-			if unit.room_id_at(eye)==info.get("room",unit.room_id_at(eye)):break
-		jump(0)
-		set_time(1)
+			eye=m.pos+out*d+out.cross(Vector3.UP)*.25*d
+			if unit.room_id_at(eye)==m.info.get("room",unit.room_id_at(eye)): break
+		jump(0); set_time(1)
 		camera.position=Vector3(eye.x,unit.floor_height_at(eye)+1.5,eye.z)
-		camera.look_at(p)
+		camera.look_at(m.pos)
 		camera.fov=70
 		here=unit.room_id_at(camera.position)
-		for j in 6:
-			await RenderingServer.frame_post_draw
+		for j in 6: await RenderingServer.frame_post_draw
 		var img=get_viewport().get_texture().get_image()
-		if img.save_png(path+"/"+id+".png")!=OK:
-			get_tree().quit(2)
-			return
-		print("MIRROR ",id," ",info.get("room","")," live ",active_mirror)
+		if img.save_png(path+"/"+id+".png")!=OK: get_tree().quit(2); return
+		print("MIRROR ",id," ",m.room," live ",active_mirror)
 	await finish()
 
 func _process(dt):
-	if not building:return
-	if not capture:track_room()
+	if not building: return
+	if not capture: track_room()
 	if web:
-		var state=[period,lit,habitat.closed,view_index]
-		if state!=last_hud:
-			last_hud=state
+		if period!=last_period or lit!=last_lit or habitat.closed!=last_closed or view_index!=last_view:
+			last_period=period; last_lit=lit; last_closed=habitat.closed; last_view=view_index
 			host.sync(period,lit,habitat.closed,view_index)
-		if hud_paused:return
+		if hud_paused: return
 	reflect_view()
 	track_carried()
-	if screen:screen.uv1_offset=Vector3(.075+.072*sin(Time.get_ticks_msec()*.00019),.072,0)
-	if capture:return
-	if feel.step(dt):return
+	if screen and habitat.playing:
+		screen.uv1_offset=Vector3(.075+.072*sin(Time.get_ticks_msec()*.00019),.072,0)
+	if capture: return
+	if feel.step(dt): return
 	habitat.tick(dt,not splat.showing_splat)
-	# Held keys turn at a steady rate, in radians per second.
 	var yaw_input = int(Input.is_physical_key_pressed(KEY_LEFT)) - int(Input.is_physical_key_pressed(KEY_RIGHT))
 	var pitch_input = int(Input.is_physical_key_pressed(KEY_UP)) - int(Input.is_physical_key_pressed(KEY_DOWN))
 	look.x += (yaw_input - aim.x) * 1.85 * dt
@@ -838,9 +812,9 @@ func _process(dt):
 	camera.position-=lean
 	var prev=camera.position
 	for delta in [Vector3(change.x,0,0),Vector3(0,0,change.z)]:
-		if splat.showing_splat or not unit.blocked(camera.position+delta,.184):camera.position+=delta
+		if splat.showing_splat or not unit.blocked(camera.position+delta,.184): camera.position+=delta
 	stride.moved(camera.position-prev,max(.001,dt))
-	if not splat.showing_splat:camera.position.y=unit.floor_height_at(camera.position)+1.57
+	if not splat.showing_splat: camera.position.y=unit.floor_height_at(camera.position)+1.57
 	lean=Vector3.ZERO if splat.showing_splat else rail_lean()
 	camera.position+=lean
 	camera.rotation=Vector3(look.y,look.x,0)
@@ -848,46 +822,36 @@ func _process(dt):
 
 func _notification(what):
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
-		motion=Vector2.ZERO
-		aim=Vector2.ZERO
-		gaze=-1
-		stick=-1
+		motion=Vector2.ZERO; aim=Vector2.ZERO; gaze=-1; stick=-1
 
 func _unhandled_input(e):
-	if hud_paused or capture or not building or splat.showing_splat or feel.pointer(e):return
-	if e is InputEventMouseButton and e.button_index!=MOUSE_BUTTON_LEFT:return
+	if hud_paused or capture or not building or splat.showing_splat or feel.pointer(e): return
+	if e is InputEventMouseButton and e.button_index!=MOUSE_BUTTON_LEFT: return
 	if e is InputEventMouseButton or e is InputEventScreenTouch:
 		var id=e.index if e is InputEventScreenTouch else -1
-		if e.pressed:
-			press_at=e.position
-			pointer=id
+		if e.pressed: press_at=e.position; pointer=id
 		elif pointer==id:
 			pointer=-2
 			if press_at.distance_to(e.position)<10:
 				var target=habitat.pick(e.position)
-				if target!=null and habitat.seated==null and habitat.held==null:
-					habitat.use(target)
+				if target!=null and habitat.seated==null and habitat.held==null: habitat.use(target)
 
 func _input(e):
-	if hud_paused or capture or not building or feel.input(e):return
+	if hud_paused or capture or not building or feel.input(e): return
 	if e is InputEventScreenTouch:
 		if e.pressed:
 			if e.position.x < get_viewport().get_visible_rect().size.x * .42 and stick == -1:
-				stick=e.index
-				anchor=e.position
-			elif gaze == -1:
-				gaze=e.index
+				stick=e.index; anchor=e.position
+			elif gaze == -1: gaze=e.index
 		else:
-			if e.index == stick:
-				motion=Vector2.ZERO
-				stick=-1
+			if e.index == stick: motion=Vector2.ZERO; stick=-1
 			if e.index == gaze: gaze=-1
 	if e is InputEventScreenDrag:
-		if e.index == stick:
-			motion=((e.position-anchor)/85.).limit_length()
+		if e.index == stick: motion=((e.position-anchor)/85.).limit_length()
 		elif e.index == gaze:
-			look.x-=e.relative.x*1.85/get_viewport().get_visible_rect().size.x
-			look.y=clamp(look.y-e.relative.y*1.85/get_viewport().get_visible_rect().size.x,-1.48,1.43)
+			var w=get_viewport().get_visible_rect().size.x
+			look.x-=e.relative.x*1.85/w
+			look.y=clamp(look.y-e.relative.y*1.85/w,-1.48,1.43)
 	if e is InputEventMouseMotion and e.button_mask&MOUSE_BUTTON_MASK_LEFT and stick==-1 and gaze==-1:
 		look.x-=e.relative.x*.004
 		look.y=clamp(look.y-e.relative.y*.004,-1.48,1.43)
@@ -895,44 +859,40 @@ func _input(e):
 		match e.keycode:
 			KEY_F:
 				if not splat.showing_splat: habitat.use(habitat.selected)
-			KEY_E:
-				lit=not lit
-				set_time(period)
-			KEY_L:set_time((period+1)%4)
-			KEY_C:habitat.closed=not habitat.closed
+			KEY_E: lit=not lit; set_time(period)
+			KEY_L: set_time((period+1)%4)
+			KEY_C: habitat.closed=not habitat.closed
 			KEY_TAB:
 				if not web: toggle_splat()
 			_:
-				if e.keycode>=KEY_1 and e.keycode<=KEY_9:jump(e.keycode-KEY_1)
+				if e.keycode>=KEY_1 and e.keycode<=KEY_9: jump(e.keycode-KEY_1)
 
 func toggle_splat():
 	habitat.leave()
-	# An optional photographic scan for review on the machine that holds it. Never exported.
 	var base=OS.get_environment("MIRASA_SPLAT_DIR")
-	if not spec.get("splat") or base=="":return
+	if not spec.get("splat") or base=="": return
 	base=base.path_join("")
 	if not splat.splat_loaded:
-		if not FileAccess.file_exists(base+"splat_viewpoints.json"):return
-		if not splat.load_splat(base+"out/"+spec.splat+".compressed.ply"):return
+		if not FileAccess.file_exists(base+"splat_viewpoints.json"): return
+		if not splat.load_splat(base+"out/"+spec.splat+".compressed.ply"): return
 		var compositor=Compositor.new()
 		compositor.compositor_effects=[load("res://addons/gdgs/runtime/compositor/gaussian_compositor_effect.gd").new()]
 		world.compositor=compositor
 	splat.set_mode_splat(not splat.showing_splat)
-	for l in lamps:l[0].visible=not splat.showing_splat
+	for l in lamps: l[0].visible=not splat.showing_splat
 	if splat.showing_splat:
 		lean=Vector3.ZERO
 		var v=JSON.parse_string(FileAccess.get_file_as_string(base+"splat_viewpoints.json")).viewpoints[0]
 		camera.position=vec(v.pos)
 		camera.look_at(vec(v.look_at))
 		look=Vector2(camera.rotation.y,camera.rotation.x)
-	else:jump(0)
+	else: jump(0)
 
 func test_walk():
-	var motion=stride.move(0,1,0,1.78,.016)
-	assert(motion.z<0 and motion.z>-.029)
+	var step=stride.move(0,1,0,1.78,.016)
+	assert(step.z<0 and step.z>-.029)
 	stride.moved(Vector3.ZERO,.016)
 	assert(stride.velocity==Vector3.ZERO)
-	# Reachability on a 5 cm orthogonal lattice using the actual walk radius.
 	var start=unit.viewpoints[0].pos
 	var queue=[Vector2i(roundi(start.x*20),roundi(start.z*20))]
 	var seen={}
@@ -940,25 +900,22 @@ func test_walk():
 	var errors=[]
 	while queue.size():
 		var q=queue.pop_back()
-		if q in seen:continue
+		if q in seen: continue
 		var p=Vector3(q.x*.05,1.57,q.y*.05)
 		seen[q]=not unit.blocked(p,.184)
-		if not seen[q]:continue
+		if not seen[q]: continue
 		visited[unit.room_id_at(p)]=true
-		for d in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
-			queue.append(q+d)
+		for d in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]: queue.append(q+d)
 	for r in spec.rooms:
-		if not r.id in visited:errors.append(r.id)
+		if not r.id in visited: errors.append(r.id)
 	for v in unit.viewpoints:
-		if unit.blocked(v.pos,.184):errors.append(v.id)
+		if unit.blocked(v.pos,.184): errors.append(v.id)
 	for b in spec.colliders:
-		if not unit.blocked(vec(b.at),.184):errors.append(b.id)
+		if not unit.blocked(vec(b.at),.184): errors.append(b.id)
 	for op in unit.openings:
-		if op.kind not in ["arch","door"] or op.get("to_room","exterior")=="exterior":continue
-		# An arch that a counter or a sofa closes. Every room is still checked above.
-		if not op.get("passage",true):continue
+		if op.kind not in ["arch","door"] or op.get("to_room","exterior")=="exterior" or not op.get("passage",true): continue
 		var p=Vector3(op.center,0,op.wall_coord) if op.wall_axis=="z" else Vector3(op.wall_coord,0,op.center)
-		if unit.blocked(p,.184):errors.append(op.id)
+		if unit.blocked(p,.184): errors.append(op.id)
 	for path in spec.walks:
 		var route=[]
 		for i in range(1,path.size()):
@@ -968,11 +925,8 @@ func test_walk():
 			for j in range(steps+1):
 				var p=a.lerp(b,float(j)/steps)
 				var id=unit.room_id_at(p)
-				if route.is_empty() or route.back()!=id:route.append(id)
-				if unit.blocked(p,.184):
-					errors.append(p)
-					break
-				# The HUD room follows the body: any room with a view must select one inside it.
+				if route.is_empty() or route.back()!=id: route.append(id)
+				if unit.blocked(p,.184): errors.append(p); break
 				camera.position=p
 				track_room()
 				if room_views.has(id) and unit.room_id_at(unit.viewpoints[view_index].pos)!=id:
@@ -980,5 +934,5 @@ func test_walk():
 		print("WALK ",route)
 	print("Room views ",room_views)
 	print("Rooms ",visited," failures ",errors)
-	for n in [viewport,mirror,camera,world,sun,splat,habitat,feel.audio,feel.measure,feel]:n.free()
+	for n in [viewport,mirror,camera,world,sun,splat,habitat,feel.audio,feel.measure,feel]: n.free()
 	get_tree().quit(0 if errors.is_empty() else 1)

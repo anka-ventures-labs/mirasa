@@ -25,17 +25,16 @@ var tape = preload("res://tape.gd").new()
 var fit = preload("res://fit.gd").new()
 var marks = preload("res://marks.gd").new()
 var furniture := {}
-# Everything that takes up space, as fit.gd wants it, with owner, kind and loose beside it.
 var volumes := []
+var curtain_nodes := []
+var has_entry_door := false
 
-# ---------- mode ----------
 var active := false
 var tool := "tape"
 var hidden := false
 var concealed := []
 var measures := []
 var pin: Node3D
-# ---------- fit ----------
 var presets := PRESETS
 var preset = null
 var quarter := 0
@@ -44,11 +43,7 @@ var verdict := {}
 var ghost: Node3D
 
 func setup(frame, habitat_node, eye, model):
-	unit=frame
-	habitat=habitat_node
-	camera=eye
-	building=model
-	spec=unit.spec
+	unit=frame; habitat=habitat_node; camera=eye; building=model; spec=unit.spec
 	var data=spec.get("measure",{})
 	presets=data.get("presets",PRESETS)
 	for f in spec.get("fixtures",[]):furniture[f.id]=true
@@ -59,25 +54,25 @@ func setup(frame, habitat_node, eye, model):
 	surfaces.soft=drapes
 	tape.surfaces=surfaces
 	if data.has("surfaces"):surfaces.setup(building,data.surfaces,"res://"+data.surfaces.file)
+	for c in spec.get("curtains",[]):
+		var n=building.find_child(c.name,false,false)
+		if n:curtain_nodes.append([n,c])
 	for v in data.get("volumes",[]):
-		var low=habitat.v(v.min)
-		var high=habitat.v(v.max)
+		var low=habitat.v(v.min); var high=habitat.v(v.max)
 		volumes.append({"at":(low+high)*.5,"size":high-low,"flush":v.kind=="wall","owner":v.owner,"kind":v.kind,"loose":v.loose})
 	fit.floors=unit.floors
 	fit.things=volumes
 	fit.ceiling=spec.ceiling_height
 	for a in habitat.items:
 		if a.kind=="slider":
-			var way=habitat.v(a.delta)
-			var along=way.normalized()
+			var way=habitat.v(a.delta); var along=way.normalized()
 			fit.panels.append({"at":habitat.v(a.at)-along*(a.width*.5-.06),"along":way,"size":along.abs()*a.width+Vector3(way.z,0,way.x).normalized().abs()*.09+Vector3.UP*2.})
-		if a.kind!="door":continue
-		var size=habitat.blockers[a.block].size
-		fit.doors.append({"pivot":habitat.v(a.pivot),"at":a.original,"size":size,"angle":a.angle,"rotation":a.yaw})
-		if a.entry:fit.entrance=habitat.v(a.at)
+		elif a.kind=="door":
+			var size=habitat.blockers[a.block].size
+			fit.doors.append({"pivot":habitat.v(a.pivot),"at":a.original,"size":size,"angle":a.angle,"rotation":a.yaw})
+			if a.entry:has_entry_door=true; fit.entrance=habitat.v(a.at)
 
-func available() -> bool:
-	return surfaces.ready()
+func available() -> bool: return surfaces.ready()
 
 func ray(from: Vector3, along: Vector3) -> Dictionary:
 	surfaces.unseen=[habitat.held.mesh] if habitat.held!=null else []
@@ -89,15 +84,16 @@ func at_pixel(pixel: Vector2) -> Dictionary:
 	return ray(camera.project_ray_origin(pixel),camera.project_ray_normal(pixel))
 
 func drapes() -> Array:
-	# The shader bends cloth beyond its mesh, so stand in the box it can reach right now.
-	return spec.get("curtains",[]).map(func(c):
-		var at=building.find_child(c.name,false,false).position
-		var out=lerpf(.5,c.span+.02,clampf(maxf(habitat.travel,habitat.hem),0.,1.))
+	var out_frac:=clampf(maxf(habitat.travel,habitat.hem),0.,1.)
+	var res:=[]
+	for pair in curtain_nodes:
+		var at: Vector3=pair[0].position
+		var c=pair[1]
+		var out=lerpf(.5,c.span+.02,out_frac)
 		var along=Vector3(-c.side*out,0,0) if c.axis=="x" else Vector3(0,0,-c.side*out)
 		var into=Vector3(0,0,c.inward*.36) if c.axis=="x" else Vector3(-c.inward*.36,0,0)
-		return {"name":c.name,"box":AABB(at,Vector3(0,c.height,0)).expand(at+along).expand(at+into)})
-
-# ---------- mode ----------
+		res.append({"name":c.name,"box":AABB(at,Vector3(0,c.height,0)).expand(at+along).expand(at+into)})
+	return res
 
 func start() -> bool:
 	if active:return true
@@ -119,11 +115,7 @@ func stop():
 	reveal()
 	forget()
 	if ghost:ghost.queue_free()
-	ghost=null
-	preset=null
-	verdict={}
-	quarter=0
-	tool="tape"
+	ghost=null; preset=null; verdict={}; quarter=0; tool="tape"
 	changed.emit()
 
 func set_tool(name: String):
@@ -134,7 +126,6 @@ func set_tool(name: String):
 	changed.emit()
 
 func dress():
-	# Each tool shows its own marks only. An old tape across a new bed says nothing.
 	if ghost:ghost.visible=tool=="fit"
 	if pin:pin.visible=tool=="tape"
 	for m in measures:m.node.visible=tool=="tape"
@@ -163,8 +154,6 @@ func tap(pixel: Vector2):
 	elif hit.glass:notice.emit("Glass cannot be measured")
 	elif hit.soft:notice.emit("Curtains cannot be measured")
 	else:add_point(hit)
-
-# ---------- tape ----------
 
 func add_point(hit):
 	var line=tape.add(hit)
@@ -201,20 +190,16 @@ func draw(m):
 	m.node=marks.tape(ends[0],ends[1],format(tape.length(m)))
 	m.node.visible=tool=="tape"
 
-# ---------- loose furniture ----------
-
 func can_hide() -> bool:
 	return not spec.get("loose",[]).is_empty()
 
 func set_hidden(on: bool):
-	# Drawn geometry only. Every collider stays, so the caller stops the body from walking.
 	if not active or on==hidden or not can_hide():return
 	if not on:reveal()
 	else:
 		for item in spec.loose:conceal(building.find_child(item.node,false,false))
 		for a in habitat.items:
 			if a.kind!="move":continue
-			# A prop goes with whatever it stands on now, not where it started.
 			var p=habitat.point_for(a)
 			for v in volumes:
 				if v.loose and absf(p.x-v.at.x)<v.size.x*.5 and absf(p.z-v.at.z)<v.size.z*.5:
@@ -239,8 +224,6 @@ func clear_out(on: bool):
 	hidden=on
 	fit.things=volumes.filter(func(v): return not v.loose) if on else volumes
 	fit.changed()
-
-# ---------- fit ----------
 
 func choose(id: String):
 	for p in presets:
@@ -270,13 +253,10 @@ func settle():
 	changed.emit()
 
 func judge(at: Vector3) -> Dictionary:
-	# A home without a front door in its plan is entered where the visitor stands.
-	if not habitat.items.any(func(a): return a.kind=="door" and a.entry):fit.entrance=habitat.standing()
+	if not has_entry_door:fit.entrance=habitat.standing()
 	var found=fit.judge(preset,at,quarter)
 	if found.reason=="taken":found.reason="furniture" if furniture.has(found.by.owner) else "wall"
 	return found
-
-# ---------- report ----------
 
 func report() -> Dictionary:
 	var out={"active":active,"tool":tool,"snap":tape.snap,"hidden":hidden,"can_hide":can_hide(),
@@ -290,7 +270,6 @@ func report() -> Dictionary:
 		out.text=format(out.metres)
 		out.snapped=tape.snap and (m.sa!=m.a or m.sb!=m.b)
 	if tool=="fit":
-		# Every verdict compares against furniture whose sizes are estimates.
 		out.furniture=true
 		if preset!=null:
 			out.preset=preset.id
