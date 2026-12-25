@@ -3,6 +3,8 @@ extends RefCounted
 # that touches JavaScriptBridge, so the rest of the player runs without a browser.
 var window
 var callback
+var last_place := Vector3(INF, INF, INF)
+var place_dirty := true
 
 func attach(frame: Dictionary, handler: Callable):
 	window=JavaScriptBridge.get_interface("window")
@@ -15,7 +17,13 @@ func prompt(text: String):
 func sync(period: int, lit: bool, closed: bool, view: int):
 	window.syncTour(period,lit,closed,view)
 
+func reset_place():
+	place_dirty=true
+
 func place(x: float, z: float, yaw: float):
+	if not place_dirty and absf(x-last_place.x)<1e-4 and absf(z-last_place.y)<1e-4 and absf(yaw-last_place.z)<1e-4:return
+	last_place=Vector3(x,z,yaw)
+	place_dirty=false
 	window.placePlayer(x,z,yaw)
 
 # True when the page is replacing this pack with the portable one (web/pack-select.js).

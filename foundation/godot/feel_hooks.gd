@@ -1,9 +1,6 @@
 extends Node3D
 # Walking feel, tap-to-walk, sound and measuring, attached to tour.gd in a few lines.
 # tour.gd keeps the scene, the lighting and its input state. While no photo scan is shown, step() moves the camera.
-#
-# Atum World's walker.gd moves the body. Collision, doors, sound and paths all use that one point.
-# Bob and the lean over a rail are added to the camera afterwards and never feed back.
 const Ground := preload("res://ground.gd")
 const HEIGHT := 1.57
 const WALK := 1.25
@@ -15,14 +12,12 @@ signal notice(text: String)
 
 var tour = null
 var walker = preload("res://walker.gd").new()
-# The way to a tapped point.
 var nav = walker.way
 var audio = preload("res://audio.gd").new()
 var measure = preload("res://measure.gd").new()
 var pace := WALK
 var reduced := false
 var hud := false
-# The walker at eye height, without the bob. Setting it is a jump.
 var body: Vector3:
 	get:return walker.body+Vector3.UP*HEIGHT
 	set(at):walker.place(at)
@@ -34,10 +29,9 @@ var touches := {}
 var spoiled := false
 
 func setup(player):
-	tour=player
-	name="Feel"
+	tour=player; name="Feel"
 	pace=float(tour.spec.get("feel",{}).get("walk_speed",WALK))
-	for part in [audio,measure]:add_child(part)
+	add_child(audio); add_child(measure)
 	var h=tour.habitat
 	var ground=Ground.new()
 	ground.floors=tour.unit.floors
@@ -74,7 +68,6 @@ func setup(player):
 			"presets":measure.presets.map(func(p): return {"id":p.id,"name":p.name})}))
 
 static func closed(a) -> bool:
-	# A slider rests parked open and an entry door rests shut. Others rest open.
 	return a.on if a.kind=="slider" else a.on!=a.entry
 
 func set_reduced(on: bool):
@@ -82,18 +75,13 @@ func set_reduced(on: bool):
 	walker.reduced_motion=on
 	tour.habitat.pose_time=0. if on else tour.habitat.POSE_TIME
 
-# ---------- the page ----------
-
 func command(args) -> bool:
-	# True when the verb belongs to this file and tour.gd should not look at it.
 	if tour==null:return false
 	match args[0]:
 		"tap":tap(Vector2(args[1],args[2])*get_viewport().get_visible_rect().size)
 		"measure":
 			if args[1]:
-				stop_walking()
-				measure.start()
-				tell()
+				stop_walking(); measure.start(); tell()
 			else:measure.stop()
 		"tool":use_tool(str(args[1]),str(args[2]))
 		"env":
@@ -104,9 +92,7 @@ func command(args) -> bool:
 			stop_walking()
 			return measure.active
 		"pause":
-			if args[1]:
-				stop_walking()
-				touches.clear()
+			if args[1]:stop_walking(); touches.clear()
 			audio.set_paused(args[1])
 			return false
 		"look","aim":
@@ -136,10 +122,7 @@ func say(text: String):
 	notice.emit(text)
 	if hud:tour.host.window.showNotice(text)
 
-# ---------- taps ----------
-
 func input(e) -> bool:
-	# Before tour._input. Only keys are ever consumed: drags still turn the view there.
 	if tour==null or tour.hud_paused:return false
 	if e is InputEventScreenDrag or (e is InputEventMouseMotion and e.button_mask&MOUSE_BUTTON_MASK_LEFT):
 		if e is InputEventMouseMotion or e.index!=tour.stick:looked=Time.get_ticks_msec()
@@ -149,9 +132,7 @@ func input(e) -> bool:
 	match e.keycode:
 		KEY_T:
 			if measure.active:measure.stop()
-			else:
-				stop_walking()
-				measure.start()
+			else:stop_walking(); measure.start()
 		KEY_N:audio.set_muted(not audio.muted)
 		KEY_ESCAPE:
 			if not measure.active:return false
@@ -160,7 +141,6 @@ func input(e) -> bool:
 	return true
 
 func pointer(e) -> bool:
-	# In place of the tap handler in tour._unhandled_input. The HUD owns taps in a page.
 	if tour==null:return false
 	if tour.web:return hud
 	if not (e is InputEventScreenTouch or (e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT)):return true
@@ -177,8 +157,6 @@ func pointer(e) -> bool:
 	return true
 
 func tap(pixel: Vector2):
-	# Measuring first, then an object in reach, then the floor. Whatever is in front counts:
-	# a tap on a sofa, a pane, a shut door or a wall never walks to the floor behind it.
 	var h=tour.habitat
 	if tour.hud_paused or h.easing!=null or h.seated!=null or h.held!=null or tour.splat.showing_splat:return
 	if measure.active:
@@ -186,11 +164,8 @@ func tap(pixel: Vector2):
 		return
 	var hit=measure.at_pixel(pixel)
 	var item=h.pick(pixel)
-	if item!=null and hit.get("floor",false) and item.kind in ["sit","lie","door"]:
-		# These are big and solid. Seeing the floor there means the finger is beside them.
-		item=null
-	if item!=null and not hit.is_empty() and not hit.soft and hit.distance<h.point_for(item).distance_to(tour.camera.position)-.75:
-		item=null
+	if item!=null and hit.get("floor",false) and item.kind in ["sit","lie","door"]:item=null
+	if item!=null and not hit.is_empty() and not hit.soft and hit.distance<h.point_for(item).distance_to(tour.camera.position)-.75:item=null
 	if item!=null:
 		stop_walking()
 		h.use(item)
@@ -220,8 +195,7 @@ func destination() -> MeshInstance3D:
 	tool.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for i in 49:
 		var d=Vector3(cos(TAU*i/48.),0,sin(TAU*i/48.))
-		tool.add_vertex(d*.18)
-		tool.add_vertex(d*.145)
+		tool.add_vertex(d*.18); tool.add_vertex(d*.145)
 	var n=MeshInstance3D.new()
 	n.mesh=tool.commit()
 	var mat=StandardMaterial3D.new()
@@ -232,7 +206,6 @@ func destination() -> MeshInstance3D:
 	n.material_override=mat
 	n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
-	# Off layer 1, so no mirror shows it.
 	n.layers=LAYER
 	n.visible=false
 	return n
@@ -243,24 +216,17 @@ func mark(point: Vector3, good: bool):
 	ring.visible=true
 	ring_life=INF if good else 1.2
 
-# ---------- the body ----------
-
 func step(dt: float) -> bool:
-	# One frame of looking, walking and drawing. False hands the frame to tour.gd.
 	if tour==null:return false
 	var h=tour.habitat
 	var camera=tour.camera
 	if tour.splat.showing_splat:
-		stop_walking()
-		measure.stop()
-		h.body=null
+		stop_walking(); measure.stop(); h.body=null
 		return false
 	if h.seated==null and h.easing==null and camera.position!=drawn:
-		# Someone else moved the camera: a jump, or a test.
-		stop_walking()
-		body=camera.position
-		drawn=camera.position
-	h.body=body
+		stop_walking(); body=camera.position; drawn=camera.position
+	var b:=body
+	h.body=b
 	h.tick(dt,true)
 	var turn=Vector2(int(Input.is_physical_key_pressed(KEY_LEFT))-int(Input.is_physical_key_pressed(KEY_RIGHT)),
 		int(Input.is_physical_key_pressed(KEY_UP))-int(Input.is_physical_key_pressed(KEY_DOWN)))-tour.aim
@@ -273,28 +239,27 @@ func step(dt: float) -> bool:
 			camera.rotation=Vector3(tour.look.y,tour.look.x,0)
 			drawn=camera.position
 		audio.tick(dt,camera.position)
-		place()
+		place(b)
 		return true
 	travel(dt)
-	camera.position=body
+	b=body
+	camera.position=b
 	tour.lean=Vector3.ZERO
 	camera.position=walker.eye(tour.look.x)+tour.rail_lean()
 	camera.rotation=Vector3(tour.look.y,tour.look.x,0)
 	drawn=camera.position
-	audio.tick(dt,body)
+	audio.tick(dt,b)
 	if ring.visible and ring_life<INF:
 		ring_life-=dt
 		if ring_life<=0.:ring.visible=false
-	place()
+	place(b)
 	return true
 
-func place():
-	if tour.host and tour.show_map:tour.host.place(body.x,body.z,tour.look.x)
+func place(b := body):
+	if tour.host and tour.show_map:tour.host.place(b.x,b.z,tour.look.x)
 
 func wanted() -> Vector2:
-	# Right and forward, from keys and either stick.
 	var stick=tour.motion
-	# A finger that lands on the left of the picture is a tap until it has moved 10 px.
 	if tour.stick!=-1 and stick.length()*85.<TAP*(DisplayServer.screen_get_scale() if tour.web else 1.):stick=Vector2.ZERO
 	return Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A))+stick.x,
 		int(Input.is_key_pressed(KEY_W))-int(Input.is_key_pressed(KEY_S))-stick.y)
@@ -303,7 +268,6 @@ func travel(dt: float):
 	var by=wanted()
 	var fast=HURRY if Input.is_key_pressed(KEY_SHIFT) else pace
 	if by!=Vector2.ZERO:stop_walking()
-	# Furniture that is only hidden is still there. Nobody walks through what they cannot see.
 	if measure.hidden:by=Vector2.ZERO
 	if Time.get_ticks_msec()-looked>350:tour.look.x=walker.face(tour.look.x,dt)
 	var did=walker.step(dt,by,tour.look.x,fast)
@@ -311,5 +275,4 @@ func travel(dt: float):
 
 func _notification(what):
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and tour!=null:
-		stop_walking()
-		touches.clear()
+		stop_walking(); touches.clear()

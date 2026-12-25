@@ -6,12 +6,12 @@ extends Node3D
 const STRIDE := .62
 const LEAK := 4.5
 const PERIOD := .08
+const IDLE_PERIOD := .40
 
 var unit
 var habitat
 var camera: Camera3D
 var manifest = null
-# The browser's window object, or null.
 var page = null
 var muted := false
 var paused := false
@@ -19,12 +19,19 @@ var paused := false
 var walked := 0.
 var take := 0
 var gen := RandomNumberGenerator.new()
+var rooms := {}
 var openings := []
+var door_items := []
+var water_items := []
+var curtain_pt = null
 var last := {}
 var drawn := false
 var age := 1.
+var dirty := true
+var settle := 2
+var last_cam := Vector3(INF, INF, INF)
+var last_rot := Vector2(INF, INF)
 var flowing := {}
-# What was asked for last, for tests: gains by bed and a short log of events.
 var mix := {"room":0.,"bath":0.,"breeze":0.,"open":0.}
 var log := []
 
@@ -40,16 +47,18 @@ func setup(frame, habitat_node, eye, window):
 	gen.seed=7
 	if not FileAccess.file_exists("res://audio.json"):return
 	manifest=JSON.parse_string(FileAccess.get_file_as_string("res://audio.json"))
-	var rooms={}
 	for r in unit.spec.rooms:rooms[r.id]=r
 	for a in habitat.items:
-		if a.kind=="slider":openings.append([a,true])
-		elif a.kind=="window":openings.append([a,false])
-		elif a.kind=="door" and not a.entry:
-			# An inner door to a loggia lets the city in as well.
+		var k: String=a.kind
+		if k in ["door","slider","window"]:door_items.append(a)
+		elif k in ["tap","shower"]:water_items.append(a)
+		elif k=="curtain" and curtain_pt==null:curtain_pt=a.point
+		if k=="slider":openings.append([a,true,habitat.v(a.at)])
+		elif k=="window":openings.append([a,false,habitat.v(a.at)])
+		elif k=="door" and not a.entry:
 			for op in unit.openings:
 				if op.id==a.get("owner","") and rooms.get(op.from_room,{}).get("indoors",true)!=rooms.get(op.to_room,{}).get("indoors",true):
-					openings.append([a,true])
+					openings.append([a,true,habitat.v(a.at)])
 	remember()
 	if page==null:native()
 
@@ -57,93 +66,102 @@ func ready_to_play() -> bool:
 	return manifest!=null
 
 func clips(kind: String):
-	# The HUD asks once it has a running context, so nothing is copied before that.
 	if manifest==null or page==null or not kind in ["ogg","wav"]:return
 	var bytes=FileAccess.get_file_as_bytes("res://"+manifest.files[kind].file)
 	page.tourClips(kind,JSON.stringify(manifest),Marshalls.raw_to_base64(bytes))
 	flowing.clear()
+	dirty=true
+	settle=2
 	age=PERIOD
 
 func remember():
-	for a in habitat.items:
-		if a.kind in ["door","slider","window"]:last[a.node]=a.progress
+	for a in door_items:last[a.node]=a.progress
 	drawn=habitat.closed
 
 func moved(distance: float, body: Vector3, stride: float):
-	# One step for every 0.62 m the body really covered.
 	walked+=distance
 	if walked<STRIDE:return
 	walked=fmod(walked,STRIDE)
-	var room=unit.room_id_at(body)
-	for r in unit.spec.rooms:
-		if r.id!=room:continue
-		take=(take+gen.randi_range(1,3))%4
-		var side=.09*(1. if int(log.size())%2 else -1.)
-		var surface=r.get("audio",{}).get("floor","tile")
-		var soft=0.
-		if manifest!=null and not surface in manifest.surfaces:
-			# Carpet has no clip of its own: a much quieter wooden one.
-			surface="wood"
-			soft=-9.
-		play("step_%s_%d" % [surface,take],body+Vector3.DOWN*1.4+camera.basis.x*side,
-			soft+lerpf(-4.,0.,clampf(stride,0.,1.)),gen.randf_range(.94,1.06))
-		return
+	var r=rooms.get(unit.room_id_at(body))
+	if r==null:return
+	take=(take+gen.randi_range(1,3))%4
+	var side=.09*(1. if int(log.size())%2 else -1.)
+	var surface=r.get("audio",{}).get("floor","tile")
+	var soft=0.
+	if manifest!=null and not surface in manifest.surfaces:
+		surface="wood"
+		soft=-9.
+	play("step_%s_%d" % [surface,take],body+Vector3.DOWN*1.4+camera.basis.x*side,
+		soft+lerpf(-4.,0.,clampf(stride,0.,1.)),gen.randf_range(.94,1.06))
 
 func jumped():
 	walked=0.
 	remember()
+	dirty=true
+	settle=2
 	age=PERIOD
 
 func tick(dt: float, body: Vector3):
 	if manifest==null or paused:return
-	for a in habitat.items:
-		if a.kind in ["door","slider","window"]:
-			var was=last[a.node]
-			if was==a.progress:continue
-			last[a.node]=a.progress
-			var at=habitat.point_for(a)
-			if a.kind=="door":
-				if was in [0.,1.] or a.progress in [0.,1.]:play("latch",at,0. if a.progress in [0.,1.] else -5.)
-			elif was in [0.,1.]:play("roll",at)
+	for a in door_items:
+		var was=last[a.node]
+		if was==a.progress:continue
+		last[a.node]=a.progress
+		dirty=true
+		var at=habitat.point_for(a)
+		if a.kind=="door":
+			if was in [0.,1.] or a.progress in [0.,1.]:play("latch",at,0. if a.progress in [0.,1.] else -5.)
+		elif was in [0.,1.]:play("roll",at)
 	if habitat.closed!=drawn:
 		drawn=habitat.closed
-		for a in habitat.items:
-			if a.kind=="curtain":
-				play("swish",a.point)
-				break
+		if curtain_pt!=null:play("swish",curtain_pt)
 	age+=dt
 	if age<PERIOD:return
-	age=0.
-	level(body)
-	for a in habitat.items:
-		if a.kind in ["tap","shower"] and flowing.get(a.node,false)!=a.on:
+	for a in water_items:
+		if flowing.get(a.node,false)!=a.on:
 			flowing[a.node]=a.on
 			flow(a)
+	var cp:=camera.position
+	var cr:=Vector2(camera.rotation.y,camera.rotation.x)
+	var moved_cam:=cp.distance_squared_to(last_cam)>1e-6 or absf(cr.x-last_rot.x)>1e-4 or absf(cr.y-last_rot.y)>1e-4
+	if dirty or moved_cam:
+		dirty=false
+		settle=2
+		last_cam=cp
+		last_rot=cr
+	if settle>0:
+		settle-=1
+		age=0.
+		level(body)
+	elif page and age>=IDLE_PERIOD:
+		age=0.
+		page.soundTick(cp.x,cp.y,cp.z,cr.x,mix.room,mix.bath,mix.breeze,mix.open)
 
 func level(body: Vector3):
-	var room=unit.room_id_at(body)
-	var kind=""
-	var inside=unit.indoors(body)
-	for r in unit.spec.rooms:
-		if r.id==room:kind=r.kind
+	var r=rooms.get(unit.room_id_at(body))
+	var kind: String=r.kind if r!=null else ""
+	var inside: bool=r.get("indoors",true) if r!=null else unit.indoors(body)
 	var open=0. if inside else 1.
 	for pair in openings:
 		var a=pair[0]
 		var gap=1.-a.progress if pair[1] else a.progress
-		open=maxf(open,gap*clampf(1.-Vector2(body.x-habitat.v(a.at).x,body.z-habitat.v(a.at).z).length()/LEAK,0.,1.))
+		var p: Vector3=pair[2]
+		open=maxf(open,gap*clampf(1.-Vector2(body.x-p.x,body.z-p.z).length()/LEAK,0.,1.))
 	var bath=kind in ["bathroom","wc","toilet"]
-	# Shut windows still let a trace through, dull and far away.
 	mix={"room":0. if bath or not inside else 1.,"bath":1. if bath else 0.,"breeze":lerpf(.1,1.,open),"open":open}
 	if page:
 		page.soundTick(camera.position.x,camera.position.y,camera.position.z,camera.rotation.y,mix.room,mix.bath,mix.breeze,open)
 		return
 	for name in ["room","bath"]:beds[name].volume_db=gain(name,mix[name])
 	beds.breeze.volume_db=gain("breeze",0. if inside else 1.)
-	var best=null
+	var best_at=null
+	var best_d:=INF
 	for pair in openings:
-		if best==null or habitat.v(pair[0].at).distance_to(body)<habitat.v(best.at).distance_to(body):best=pair[0]
+		var p: Vector3=pair[2]
+		var d:=p.distance_squared_to(body)
+		if d<best_d:best_d=d;best_at=p
 	beds.leak.volume_db=gain("breeze",open if inside else 0.)
-	if best:beds.leak.position=habitat.v(best.at)
+	if best_at!=null:beds.leak.position=best_at
 	beds.leak.attenuation_filter_cutoff_hz=lerpf(350.,9000.,open)
 
 func gain(name: String, amount: float) -> float:
@@ -179,8 +197,6 @@ func flow(a):
 		beds[a.node].queue_free()
 		beds.erase(a.node)
 
-# ---------- private native players ----------
-
 func speaker(stream) -> AudioStreamPlayer3D:
 	var p=AudioStreamPlayer3D.new()
 	p.stream=stream
@@ -211,7 +227,6 @@ func native():
 	for i in 6:shots.append(speaker(null))
 
 func set_paused(on: bool):
-	# The HUD silences its own graph in the same task that raises a pause reason.
 	paused=on
 	if page:return
 	for p in beds.values():p.stream_paused=on
@@ -220,6 +235,8 @@ func set_paused(on: bool):
 
 func set_muted(on: bool):
 	muted=on
+	dirty=true
+	settle=2
 	age=PERIOD
 	if page or not on:return
 	for p in beds.values():p.volume_db=-80.
