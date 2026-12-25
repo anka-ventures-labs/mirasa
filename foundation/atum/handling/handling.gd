@@ -477,8 +477,10 @@ func carry(step):
 		var was=snap
 		snap=0.
 		for share in [move_toward(was,1. if placement!=null else 0.,step/.18),was]:
+			# Home in the hand. Trying the share before would leave it a little way out for good.
+			if share==0.: break
 			var to=hand(reach).lerp(preview,smoothstep(0.,1.,share))
-			if share>0. and clear_travel(hand(reach),to,0.) and not touches(Transform3D(best[1],to-best[1]*held.point)):
+			if clear_travel(hand(reach),to,0.) and not touches(Transform3D(best[1],to-best[1]*held.point)):
 				snap=share
 				grip=to
 				break

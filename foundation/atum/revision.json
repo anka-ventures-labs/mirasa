@@ -1,10 +1,10 @@
 {
   "source": "https://github.com/anka-ventures-labs/atum-world",
-  "commit": "4fe9dd01c4a987796be8a3bb055684d16c5ea86c",
+  "commit": "63238a215e3f44ad61c44d64894896f21f5128c1",
   "files": {
     "handling/cloth.gdshaderinc": "3921bbcaa921e23a5602ce203413cdcbfbf620aabf1586c8209fac3c2f75adc5",
     "handling/drape.gdshader": "823b306d227b93617bf838a6c9065a38a44c16a76bce252f7811faab21734db1",
-    "handling/handling.gd": "8a0f0a15025083df58b2af08cc7db7a6a21e0106e50e57fc9d75d05c770481f9",
+    "handling/handling.gd": "0ab13d0dacef0c4f13c7e04ec1d6f451d871ff0f052335e746d85f4162a62e36",
     "handling/sheer.gdshader": "7cd4b9e89c773becf52df14050864bf33168dd52ca742a5ac664e13159839326",
     "interior/__init__.py": "0f7dd92f243020412f12303628f6f94c99cde385c8e9c09dac3eb61f05f5ee9e",
     "interior/__main__.py": "58e24a95c0f7bccff899f87ca45c69e51ee054d1d579c992f6369f0687ee5504",
