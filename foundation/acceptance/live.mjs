@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { mkdir, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { keepCommand, launch, MOBILE, serve } from './chrome.mjs'
+import { floorAt as roomAt, keepCommand, launch, MOBILE, serve, settleFrames, touchSession, waitReady, watchErrors } from './chrome.mjs'
 
 const build = resolve(process.argv[2])
 const shots = join(build, 'live-shots')
@@ -43,16 +43,18 @@ function heldVessels() {
  return found.sort((a,b)=>a.away-b.away)
 }
 
+const floorAt=p=>roomAt(frame,p[0],p[2])
+const facing=(eye,to)=>{const d=to.map((v,i)=>v-eye[i]);return [Math.atan2(-d[0],-d[2]),Math.asin(d[1]/Math.hypot(...d))]}
+
 async function checkHeldVessel(page, {body, item, index}, touch, wait=30000) {
  const name=body.label
  const command=(...a)=>page.evaluate(a=>window.tourCommand(...a),a)
- const settle=(n=30)=>page.evaluate(n=>new Promise(resolve=>{function step(){n--?requestAnimationFrame(step):resolve(true)}step()}),n)
+ const settle=(n=30)=>settleFrames(page,n)
  const {width,height}=page.viewportSize()
  const [,seat,target]=frame.views[index]
  // Boarding a view stands the visitor at walking height on that room's floor.
  const eye=[seat[0],floorAt(seat).floor_y+1.57,seat[2]]
- const facing=to=>{const d=to.map((v,i)=>v-eye[i]);return [Math.atan2(-d[0],-d[2]),Math.asin(d[1]/Math.hypot(...d))]}
- const from=facing(target),to=facing(item.at)
+ const from=facing(eye,target),to=facing(eye,item.at)
  await command('jump',index)
  await command('look',from[0]-to[0],from[1]-to[1])
  try {
@@ -159,12 +161,9 @@ async function checkHeldVessel(page, {body, item, index}, touch, wait=30000) {
 }
 
 async function touchDrag(page) {
- const cdp=await page.context().newCDPSession(page)
- const send=(type,p)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:p?[{x:p[0],y:p[1],id:9}]:[]})
- return {down:p=>send('touchStart',p),move:p=>send('touchMove',p),up:()=>send('touchEnd')}
+ const send=await touchSession(page)
+ return {down:p=>send('touchStart',[{x:p[0],y:p[1],id:9}]),move:p=>send('touchMove',[{x:p[0],y:p[1],id:9}]),up:()=>send('touchEnd')}
 }
-
-const floorAt=p=>frame.rooms.find(r=>p[0]>=r.min[0]&&p[0]<=r.max[0]&&p[2]>=r.min[1]&&p[2]<=r.max[1])
 
 await mkdir(shots,{recursive:true})
 const server=await serve(join(build,'godot'),{base:'/tours/live/'})
@@ -172,7 +171,7 @@ const live=server.origin+'/tours/live/index.html'
 const browser=await launch()
 try {
  const errors=[]
- const frames=()=>page.evaluate(()=>new Promise(resolve=>{let n=6;function step(){if(--n)requestAnimationFrame(step);else resolve(true)}requestAnimationFrame(step)}))
+ const frames=()=>settleFrames(page,6)
  let page
  async function chooseRoom(label){
    if(await page.locator('#look-pad').isVisible()) await page.tap('#dock-toggle')
@@ -184,9 +183,8 @@ try {
  async function load(options,vi=false){
    page=await browser.newPage(options)
    await page.addInitScript(keepCommand)
-   page.on('pageerror',e=>errors.push(e.message))
-   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
-   const ready=page.waitForEvent('console',{predicate:m=>m.text().includes('Imported ')&&m.text().includes('assemblies'),timeout:90000})
+   watchErrors(page,errors)
+   const ready=waitReady(page)
    const start=performance.now()
    if(vi){
      // Hold one download so even a cached local build has a visible loading phase.
@@ -249,8 +247,7 @@ try {
  // ---------- English, on a phone ----------
  await load(MOBILE)
  const before=await capture('mobile-start')
- const cdp=await page.context().newCDPSession(page)
- const send=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
+ const send=await touchSession(page)
  await page.tap('#map')
  await page.waitForFunction(()=>document.querySelector('#player').style.left)
  const marker=()=>page.locator('#player').getAttribute('style')
@@ -287,9 +284,8 @@ try {
      if(away<2.6)tries.push({index,item,eye,target,away})
    }
    for(const {index,item,eye,target} of tries.sort((a,b)=>a.away-b.away)){
-     const facing=to=>{const d=to.map((v,i)=>v-eye[i]);return [Math.atan2(-d[0],-d[2]),Math.asin(d[1]/Math.hypot(...d))]}
      for(const at of [target,item.at]){
-       const from=facing(target),to=facing(at)
+       const from=facing(eye,target),to=facing(eye,at)
        await command('jump',index)
        await command('look',from[0]-to[0],from[1]-to[1])
        await frames()

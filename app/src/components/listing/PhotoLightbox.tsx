@@ -13,7 +13,7 @@ import type { PhotoView } from "@/lib/listings/view-model";
 import { JumpToRoomButton } from "./ListingActions";
 
 export type PhotoLightboxProps = {
-  photos: PhotoView[];
+  photos: Array<Pick<PhotoView, "id" | "src" | "label" | "viewId" | "viewLabel">>;
   initialPhotoId: string | null;
   tourAvailable: boolean;
   copy: {

@@ -165,7 +165,7 @@ def track(shots, still, focal=None, say=print):
     home = next(i for i, s in enumerate(shots) if s[2])
 
     def match(image, camera, reference, seen):
-        return project.register(image, camera, reference, seen, azimuth, elevation)
+        return project.register(image, camera, reference, seen, azimuth, elevation, dirs=dirs)
 
     if focal:
         scale = []
@@ -280,10 +280,17 @@ PATCH = 9  # half a side of a matched patch, in pixels
 ALIKE = 0.8  # least correlation of two views of one patch
 
 
+def _box_sum(a, k):
+    """Exact k x k window sums for every valid top-left corner, via 2D integral image."""
+    s = np.pad(a, ((1, 0), (1, 0))).cumsum(0).cumsum(1)
+    return s[k:, k:] - s[:-k, k:] - s[k:, :-k] + s[:-k, :-k]
+
+
 def pairs(a, b, move, reach, count=140):
     """Points of view ``a`` found again in ``b``. Only patches free of bars take part."""
     (grey, clear), (other, open_) = a, b
     n, h, w = PATCH, *grey.shape
+    k = 2 * n + 1
     flat = lambda m: project.blur(m.astype("f4"), 3)  # noqa: E731
     dy, dx = np.gradient(flat(grey))
     # The weaker of the two directions of change: corners, not the edges between bars.
@@ -291,6 +298,11 @@ def pairs(a, b, move, reach, count=140):
     worth = (xx + yy) / 2 - np.sqrt(((xx - yy) / 2) ** 2 + xy**2)
     worth = np.where(project.blur(clear.astype("f4"), 2) > 0.999, worth, 0)
     worth[: n + 1] = worth[-n - 1 :] = worth[:, : n + 1] = worth[:, -n - 1 :] = 0
+    free_all = _box_sum(open_.astype("i4"), k) == k * k
+    other_f = other.astype("f8")
+    sum_all = _box_sum(other_f, k)
+    sq_all = _box_sum(other_f * other_f, k)
+    norm_all = np.sqrt(np.maximum(sq_all - sum_all * sum_all / (k * k), 0.0))
     found = []
     for _ in range(count):
         y, x = np.unravel_index(worth.argmax(), worth.shape)
@@ -302,17 +314,29 @@ def pairs(a, b, move, reach, count=140):
         y0, y1 = max(n, v - reach), min(h - n - 1, v + reach)
         if x0 >= x1 or y0 >= y1:
             continue
-        cut = np.s_[y0 - n : y1 + n + 1, x0 - n : x1 + n + 1]
-        seen = np.lib.stride_tricks.sliding_window_view(other[cut], (2 * n + 1,) * 2)
-        free = np.lib.stride_tricks.sliding_window_view(open_[cut], (2 * n + 1,) * 2).all((2, 3))
+        free = free_all[y0 - n : y1 - n + 1, x0 - n : x1 - n + 1]
         if free.sum() < 9:
             continue
         ys, xs = np.nonzero(free)
-        seen = seen[ys, xs].reshape(len(ys), -1)
-        seen = seen - seen.mean(1, keepdims=True)
-        want = grey[y - n : y + n + 1, x - n : x + n + 1].ravel()
-        want = want - want.mean()
-        score = seen @ want / np.maximum(np.linalg.norm(seen, axis=1) * np.linalg.norm(want), 1e-6)
+        want2d = grey[y - n : y + n + 1, x - n : x + n + 1].astype("f8")
+        want2d = want2d - want2d.mean()
+        want_norm = float(np.linalg.norm(want2d))
+        cut = np.s_[y0 - n : y1 + n + 1, x0 - n : x1 + n + 1]
+        if len(ys) < 600:
+            seen = np.lib.stride_tricks.sliding_window_view(other[cut], (k, k))
+            dots = seen[ys, xs].reshape(len(ys), -1) @ want2d.ravel()
+        else:
+            patch = other_f[cut]
+            fh, fw = patch.shape[0] + k - 1, patch.shape[1] + k - 1
+            fh = 1 << (fh - 1).bit_length()
+            fw = 1 << (fw - 1).bit_length()
+            corr = np.fft.irfft2(
+                np.fft.rfft2(patch, (fh, fw)) * np.fft.rfft2(want2d[::-1, ::-1], (fh, fw)),
+                (fh, fw),
+            )
+            dots = corr[ys + k - 1, xs + k - 1]
+        norms = norm_all[y0 - n + ys, x0 - n + xs]
+        score = dots / np.maximum(norms * want_norm, 1e-6)
         best = score.argmax()
         # A second, distant peak means a repeated pattern such as windows or railings.
         far = np.hypot(ys - ys[best], xs - xs[best]) > 6
@@ -329,13 +353,17 @@ def rotation(p, q):
 
 def agree(p, q, focal, slack, rng, tries=400):
     """The largest set of matches that one rotation explains: the far field, not a near wall."""
-    best = np.zeros(len(p), bool)
-    for _ in range(tries):
-        pick = rng.choice(len(p), 2, replace=False)
-        fit = np.linalg.norm(p @ rotation(p[pick], q[pick]).T - q, axis=1) * focal < slack
-        if fit.sum() > best.sum():
-            best = fit
-    return best
+    # The seed also drives subsequent frames. Preserve the original pair sequence and tie order.
+    if not tries:
+        return np.zeros(len(p), bool)
+    picks = np.array([rng.choice(len(p), 2, replace=False) for _ in range(tries)])
+    M = q[picks].transpose(0, 2, 1) @ p[picks]
+    u, _, v = np.linalg.svd(M)
+    det = np.linalg.det(u @ v)
+    u[:, :, 2] *= det[:, None]
+    R = u @ v
+    fit = np.linalg.norm(p @ R.transpose(0, 2, 1) - q[None], axis=2) * focal < slack
+    return fit[int(fit.sum(1).argmax())]
 
 
 def angles(R):

@@ -75,7 +75,7 @@
 #tour .hud-panel-tag{display:block;padding:2px 4px 7px;font-size:10px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--hud-dim)}
 #tour .hud-plan-frame{position:relative}
 #tour #plan img{display:block;width:100%;border-radius:9px;border:0}
-#tour #player{position:absolute;width:12px;height:12px;margin:-6px;background:var(--hud-accent);border:2px solid #fff;border-radius:50%;box-shadow:0 1px 5px #000}
+#tour #player{position:absolute;width:12px;height:12px;margin:-6px;background:var(--hud-accent);border:2px solid #fff;border-radius:50%;box-shadow:0 1px 5px #000;will-change:transform}
 #tour #player:before,#tour #player:after{content:"";position:absolute}
 #tour #player:before{bottom:8px;left:-14px;width:36px;height:28px;clip-path:polygon(0 0,100% 0,50% 100%);background:linear-gradient(transparent,#ffbd50d0)}
 #tour #player:after{inset:-3px;border:2px solid #ffbd50;border-radius:50%;animation:hud-pulse 1.6s infinite}
@@ -127,7 +127,7 @@
   background:repeating-conic-gradient(from -3deg,#ffcf81 0deg 6deg,transparent 6deg 90deg);
   mask:radial-gradient(circle,transparent 35px,#000 36px 39px,transparent 40px);
 }
-#tour #stick,#tour #look-stick{width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff,#d9d4cb);box-shadow:0 3px 10px #0009;pointer-events:none}
+#tour #stick,#tour #look-stick{width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff,#d9d4cb);box-shadow:0 3px 10px #0009;pointer-events:none;will-change:transform}
 #tour #look-stick{display:grid;place-items:center;width:38px;height:38px;color:#36250e;background:linear-gradient(#ffdf9d,var(--hud-accent))}
 #tour .hud-legend{
   display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 14px;border-radius:999px;

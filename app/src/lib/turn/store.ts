@@ -1,4 +1,3 @@
-import { toPublicListing } from "@/lib/listings/loader";
 import { randomUUID } from "node:crypto";
 import type { ChatMessagePart } from "@anka-ventures/expert-react";
 import type { Pool, PoolClient } from "pg";
@@ -9,6 +8,7 @@ import {
   reserveEntitlement,
   settleEntitlement,
 } from "@/lib/ledger";
+import { toPublicListing } from "@/lib/listings/loader";
 import type { ListingDossierV1, Locale } from "@/lib/mira/types";
 import type {
   ConversationRecord,
@@ -150,12 +150,13 @@ export interface TurnStore {
   ): Promise<{ id: string; status: "pending" | "verified" | "suspended" } | null>;
 }
 
-interface TurnDbRow {
+export interface TurnDbRow<TEffect = HostEffect> {
   expired?: boolean;
   id: string;
   conversation_id: string;
   account_id: string;
   listing_id: string | null;
+  conv_draft_id?: string | null;
   idempotency_key: string;
   input_hmac: Buffer;
   tier: TurnTier;
@@ -168,7 +169,7 @@ interface TurnDbRow {
   canonical_text: string | null;
   assistant_text: string | null;
   parts_json: ChatMessagePart[] | null;
-  effects_json: HostEffect[] | null;
+  effects_json: TEffect[] | null;
   entitlement_hold_id: string | null;
   usage_event_id: string | null;
   cost_microusd: string | number | null;
@@ -177,12 +178,40 @@ interface TurnDbRow {
   committed_at: Date | string | null;
 }
 
-function toIso(val: Date | string | null): string | null {
+interface ConversationDbRow {
+  id: string;
+  account_id: string;
+  listing_id: string | null;
+  draft_id: string | null;
+  surface: TurnSurface;
+  skill: TurnSkillId;
+  locale: Locale;
+  created_at: Date | string;
+  updated_at: Date | string;
+  last_turn_at: Date | string | null;
+}
+
+export function toIso(val: Date | string | null): string | null {
   if (!val) return null;
   return val instanceof Date ? val.toISOString() : String(val);
 }
 
-function mapTurnRow(row: TurnDbRow): ConversationTurnRecord {
+function mapConversationRow(row: ConversationDbRow): ConversationRecord {
+  return {
+    id: row.id,
+    accountId: row.account_id,
+    listingId: row.listing_id,
+    draftId: row.draft_id,
+    surface: row.surface,
+    skill: row.skill,
+    locale: row.locale,
+    createdAt: toIso(row.created_at) ?? new Date().toISOString(),
+    updatedAt: toIso(row.updated_at) ?? new Date().toISOString(),
+    lastTurnAt: toIso(row.last_turn_at),
+  };
+}
+
+export function mapTurnRow<TEffect = HostEffect>(row: TurnDbRow<TEffect>) {
   return {
     id: row.id,
     conversationId: row.conversation_id,
@@ -216,7 +245,7 @@ function mapTurnRow(row: TurnDbRow): ConversationTurnRecord {
   };
 }
 
-async function checkConsentWithClient(
+export async function checkConsentWithClient(
   client: Pool | PoolClient,
   accountId: string,
 ): Promise<ConsentCheckResult> {
@@ -246,9 +275,7 @@ async function checkConsentWithClient(
     if (row.action === "withdraw") {
       return { active: false, latestSeq: maxSeq, reason: "withdrawn" };
     }
-    if (row.action === "grant") {
-      hasGrant = true;
-    }
+    if (row.action === "grant") hasGrant = true;
   }
 
   return hasGrant
@@ -302,6 +329,415 @@ export async function recordConsentReceipt(
   return { seq: Number(res.rows[0]?.seq ?? 0) };
 }
 
+export async function getOrCreateScopedConversation(
+  pool: Pool,
+  input: {
+    conversationId?: string;
+    initialId?: string;
+    accountId: string;
+    listingId: string | null;
+    draftId: string | null;
+    surface: TurnSurface;
+    skill: TurnSkillId;
+    locale: Locale;
+    requireSkillMatch?: boolean;
+  },
+): Promise<
+  | { ok: true; conversation: ConversationRecord }
+  | { ok: false; reason: "forbidden" | "not_found" }
+> {
+  if (input.conversationId) {
+    const res = await pool.query<ConversationDbRow>(
+      `SELECT id, account_id, listing_id, draft_id, surface, skill, locale,
+              created_at, updated_at, last_turn_at
+         FROM public.conversations
+        WHERE id = $1::uuid
+        LIMIT 1`,
+      [input.conversationId],
+    );
+    const row = res.rows[0];
+    if (!row) return { ok: false, reason: "not_found" };
+    if (
+      row.account_id !== input.accountId ||
+      row.listing_id !== input.listingId ||
+      row.draft_id !== input.draftId ||
+      row.surface !== input.surface ||
+      (input.requireSkillMatch && row.skill !== input.skill)
+    ) {
+      return { ok: false, reason: "forbidden" };
+    }
+    return { ok: true, conversation: mapConversationRow(row) };
+  }
+
+  const ins = await pool.query<ConversationDbRow>(
+    `INSERT INTO public.conversations (id, account_id, listing_id, draft_id, surface, skill, locale)
+     VALUES (coalesce($7::uuid, gen_random_uuid()), $1::uuid, $2::uuid, $3::uuid, $4, $5, $6)
+     ON CONFLICT (id) DO UPDATE SET id = excluded.id
+     RETURNING id, account_id, listing_id, draft_id, surface, skill, locale,
+               created_at, updated_at, last_turn_at`,
+    [
+      input.accountId,
+      input.listingId,
+      input.draftId,
+      input.surface,
+      input.skill,
+      input.locale,
+      input.initialId,
+    ],
+  );
+  return { ok: true, conversation: mapConversationRow(ins.rows[0]) };
+}
+
+export async function getRecentVerifiedHistoryRows(
+  pool: Pool,
+  conversationId: string,
+  limit: number,
+): Promise<HistoryTurnPair[]> {
+  const safeLimit = Math.max(0, Math.min(limit, 6));
+  if (safeLimit === 0) return [];
+  const res = await pool.query<{
+    user_text_redacted: string | null;
+    canonical_text: string | null;
+  }>(
+    `SELECT user_text_redacted, canonical_text
+       FROM public.chat_turn_history_v
+      WHERE conversation_id = $1::uuid
+        AND status = 'committed'
+        AND user_text_redacted IS NOT NULL
+        AND canonical_text IS NOT NULL
+      ORDER BY created_at DESC
+      LIMIT $2`,
+    [conversationId, safeLimit],
+  );
+  return res.rows.reverse().map((r) => ({
+    userTextRedacted: r.user_text_redacted!,
+    canonicalText: r.canonical_text!,
+  }));
+}
+
+export async function findAccountByAuthUserIdRow(
+  pool: Pool,
+  authUserId: string,
+): Promise<{ id: string; status: "pending" | "verified" | "suspended" } | null> {
+  const res = await pool.query<{
+    id: string;
+    status: "pending" | "verified" | "suspended";
+  }>(
+    `SELECT id, status FROM public.accounts WHERE auth_user_id = $1 LIMIT 1`,
+    [authUserId],
+  );
+  return res.rows[0] ?? null;
+}
+
+export async function admitTurnTx<TEffect, TTurn>(
+  pool: Pool,
+  input: {
+    turnId: string;
+    conversationId: string;
+    accountId: string;
+    listingId: string | null;
+    idempotencyKey: string;
+    inputHmacBuffer: Buffer;
+    tier: TurnTier;
+    locale: Locale;
+    dossierVersion: number | null;
+    userTextRedacted: string;
+    reserveMessage: boolean;
+    holdTtlSeconds?: number;
+  },
+  hooks: {
+    findExisting: (client: Pool | PoolClient) => Promise<TTurn | null>;
+    mapInserted: (row: TurnDbRow<TEffect>) => TTurn;
+  },
+): Promise<
+  | { kind: "admitted"; turn: TTurn; holdId: string | null; messagesRemaining: number }
+  | { kind: "existing"; turn: TTurn }
+  | { kind: "quota_exhausted"; available: number }
+  | { kind: "account_ineligible" }
+  | { kind: "consent_required" }
+> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    const accRes = await client.query<{ status: string }>(
+      `SELECT status FROM public.accounts WHERE id = $1::uuid LIMIT 1`,
+      [input.accountId],
+    );
+    if (!accRes.rows[0] || accRes.rows[0].status !== "verified") {
+      await client.query("ROLLBACK");
+      return { kind: "account_ineligible" };
+    }
+
+    const consent = await checkConsentWithClient(client, input.accountId);
+    if (!consent.active) {
+      await client.query("ROLLBACK");
+      return { kind: "consent_required" };
+    }
+
+    // Serialize duplicate requests before checking replay and reserving a hold.
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [input.idempotencyKey]);
+    const existing = await hooks.findExisting(client);
+    if (existing) {
+      await client.query("ROLLBACK");
+      return { kind: "existing", turn: existing };
+    }
+
+    let holdId: string | null = null;
+    let messagesRemaining = 0;
+
+    if (input.reserveMessage) {
+      // Lock order #1: B1 SECURITY DEFINER locks accounts row FOR NO KEY UPDATE first
+      const reserveRes = await reserveEntitlement(
+        {
+          accountId: input.accountId,
+          kind: "chat_message",
+          scopeKey: chatTurnScope(input.turnId),
+          ttlSeconds: input.holdTtlSeconds ?? 120,
+        },
+        { db: client },
+      );
+
+      if (reserveRes.kind === "refused") {
+        await client.query("ROLLBACK");
+        if (reserveRes.reason === "account_ineligible") {
+          return { kind: "account_ineligible" };
+        }
+        return { kind: "quota_exhausted", available: reserveRes.available ?? 0 };
+      }
+
+      holdId = reserveRes.hold.holdId;
+      messagesRemaining = reserveRes.availableAfter;
+    }
+
+    const insertRes = await client.query<TurnDbRow<TEffect>>(
+      `INSERT INTO public.conversation_turns (
+         id, conversation_id, account_id, listing_id, idempotency_key,
+         input_hmac, tier, status, locale, dossier_version,
+         user_text_redacted, entitlement_hold_id
+       )
+       VALUES (
+         $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5,
+         $6, $7, 'admitted', $8, $9,
+         $10, $11::uuid
+       )
+       RETURNING *`,
+      [
+        input.turnId,
+        input.conversationId,
+        input.accountId,
+        input.listingId,
+        input.idempotencyKey,
+        input.inputHmacBuffer,
+        input.tier,
+        input.locale,
+        input.dossierVersion,
+        input.userTextRedacted,
+        holdId,
+      ],
+    );
+
+    await client.query("COMMIT");
+    return {
+      kind: "admitted",
+      turn: hooks.mapInserted(insertRes.rows[0]),
+      holdId,
+      messagesRemaining,
+    };
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    const pgCode =
+      err && typeof err === "object" && "code" in err
+        ? String((err as { code?: unknown }).code)
+        : "";
+    if (pgCode === "23505") {
+      const existing = await hooks.findExisting(pool);
+      if (existing) return { kind: "existing", turn: existing };
+    }
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export async function commitTurnTx<TEffect, TTurn, TScopeReason extends string>(
+  pool: Pool,
+  input: {
+    turnId: string;
+    accountId: string;
+    holdId: string | null;
+    expectedConsentSeq: number;
+    gateOutcome: TurnGateOutcome;
+    canonicalText: string;
+    assistantText: string;
+    parts: readonly ChatMessagePart[];
+    effects: readonly TEffect[];
+    usageEventId: string | null;
+    costMicroUsd: number | null;
+    chargeMessage: boolean;
+  },
+  verifyScope: (client: PoolClient) => Promise<TScopeReason | null>,
+  mapUpdated: (row: TurnDbRow<TEffect>) => TTurn,
+): Promise<
+  | { kind: "committed"; turn: TTurn }
+  | {
+      kind: "aborted_conflict";
+      reason: "consent_withdrawn" | "hold_expired" | "turn_not_admitted" | TScopeReason;
+    }
+> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    // Lock order #1: settle hold FIRST via B1 SECURITY DEFINER (locks accounts row first).
+    if (input.chargeMessage && input.holdId) {
+      const settleRes = await settleEntitlement(
+        { accountId: input.accountId, holdId: input.holdId },
+        { db: client },
+      );
+      if (settleRes.kind === "refused") {
+        await client.query("ROLLBACK");
+        return { kind: "aborted_conflict", reason: "hold_expired" };
+      }
+    }
+
+    const consent = await checkConsentWithClient(client, input.accountId);
+    if (!consent.active || consent.latestSeq !== input.expectedConsentSeq) {
+      await client.query("ROLLBACK");
+      return { kind: "aborted_conflict", reason: "consent_withdrawn" };
+    }
+
+    const scopeFailure = await verifyScope(client);
+    if (scopeFailure) {
+      await client.query("ROLLBACK");
+      return { kind: "aborted_conflict", reason: scopeFailure };
+    }
+
+    const turnCheck = await client.query<{ status: string }>(
+      `SELECT status FROM public.conversation_turns WHERE id = $1::uuid FOR UPDATE`,
+      [input.turnId],
+    );
+    if (!turnCheck.rows[0] || turnCheck.rows[0].status !== "admitted") {
+      await client.query("ROLLBACK");
+      return { kind: "aborted_conflict", reason: "turn_not_admitted" };
+    }
+
+    const updated = await client.query<TurnDbRow<TEffect>>(
+      `UPDATE public.conversation_turns
+          SET status = 'committed',
+              gate_outcome = $2,
+              charged = $3,
+              canonical_text = $4,
+              assistant_text = $5,
+              parts_json = $6::jsonb,
+              effects_json = $7::jsonb,
+              usage_event_id = $8::uuid,
+              cost_microusd = $9::bigint,
+              committed_at = now()
+        WHERE id = $1::uuid
+          AND status = 'admitted'
+        RETURNING *`,
+      [
+        input.turnId,
+        input.gateOutcome,
+        Boolean(input.chargeMessage && input.holdId),
+        input.canonicalText,
+        input.assistantText,
+        JSON.stringify(input.parts),
+        JSON.stringify(input.effects),
+        input.usageEventId,
+        input.costMicroUsd,
+      ],
+    );
+
+    await client.query(
+      `UPDATE public.conversations
+          SET updated_at = now(),
+              last_turn_at = now()
+        WHERE id = $1::uuid`,
+      [updated.rows[0].conversation_id],
+    );
+
+    await client.query("COMMIT");
+    return { kind: "committed", turn: mapUpdated(updated.rows[0]) };
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export async function failOrFallbackTurnTx<TEffect, TTurn>(
+  pool: Pool,
+  input: {
+    turnId: string;
+    accountId: string;
+    holdId: string | null;
+    targetStatus: "failed" | "fallback";
+    assistantText: string | null;
+    parts: readonly ChatMessagePart[] | null;
+    effects: readonly TEffect[] | null;
+    failureReason: string;
+    usageEventId: string | null;
+    costMicroUsd: number | null;
+  },
+  mapUpdated: (row: TurnDbRow<TEffect>) => TTurn,
+): Promise<TTurn | null> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    if (input.holdId) {
+      await releaseEntitlement(
+        {
+          accountId: input.accountId,
+          holdId: input.holdId,
+          reason:
+            input.failureReason.replace(/[^a-z0-9_]/gi, "_").slice(0, 64) ||
+            "turn_failed",
+        },
+        { db: client },
+      );
+    }
+
+    const updated = await client.query<TurnDbRow<TEffect>>(
+      `UPDATE public.conversation_turns
+          SET status = $2,
+              gate_outcome = CASE WHEN $2 = 'fallback' THEN 'fallback' ELSE gate_outcome END,
+              charged = false,
+              assistant_text = $3,
+              parts_json = $4::jsonb,
+              effects_json = $5::jsonb,
+              failure_reason = $6,
+              usage_event_id = $7::uuid,
+              cost_microusd = $8::bigint,
+              committed_at = now()
+        WHERE id = $1::uuid
+          AND status = 'admitted'
+        RETURNING *`,
+      [
+        input.turnId,
+        input.targetStatus,
+        input.assistantText,
+        input.parts ? JSON.stringify(input.parts) : null,
+        input.effects ? JSON.stringify(input.effects) : null,
+        input.failureReason,
+        input.usageEventId,
+        input.costMicroUsd,
+      ],
+    );
+
+    await client.query("COMMIT");
+    return updated.rows[0] ? mapUpdated(updated.rows[0]) : null;
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 /**
  * PostgreSQL TurnStore backed by `mirasa_app` role pool.
  * Strictly respects B1's lock order: calls B1's SECURITY DEFINER hold functions
@@ -314,6 +750,17 @@ export function createPgTurnStore(explicitPool?: Pool): TurnStore {
       throw new Error("createPgTurnStore: app database pool is not configured.");
     }
     return p;
+  };
+
+  const findTurnByKey = async (
+    db: Pool | PoolClient,
+    idempotencyKey: string,
+  ): Promise<ConversationTurnRecord | null> => {
+    const res = await db.query<TurnDbRow>(
+      `SELECT * FROM public.chat_turn_history_v WHERE idempotency_key = $1 LIMIT 1`,
+      [idempotencyKey],
+    );
+    return res.rows[0] ? mapTurnRow(res.rows[0]) : null;
   };
 
   return {
@@ -343,10 +790,15 @@ export function createPgTurnStore(explicitPool?: Pool): TurnStore {
 
       const row = res.rows[0];
       if (!row) return null;
-      const listing = toPublicListing(row.slug, {
-        dossier: row.dossier_body,
-        unitPrecision: row.unit_precision === "building_only" ? "hidden" : row.unit_precision,
-      }, "postgres");
+      const listing = toPublicListing(
+        row.slug,
+        {
+          dossier: row.dossier_body,
+          unitPrecision:
+            row.unit_precision === "building_only" ? "hidden" : row.unit_precision,
+        },
+        "postgres",
+      );
       if (!listing) return null;
       return {
         listingId: row.id,
@@ -358,423 +810,60 @@ export function createPgTurnStore(explicitPool?: Pool): TurnStore {
       };
     },
 
-    async getOrCreateConversation(input) {
-      const pool = resolvePool();
-      if (input.conversationId) {
-        const res = await pool.query<{
-          id: string;
-          account_id: string;
-          listing_id: string | null;
-          draft_id: string | null;
-          surface: TurnSurface;
-          skill: TurnSkillId;
-          locale: Locale;
-          created_at: Date | string;
-          updated_at: Date | string;
-          last_turn_at: Date | string | null;
-        }>(
-          `SELECT id, account_id, listing_id, draft_id, surface, skill, locale,
-                  created_at, updated_at, last_turn_at
-             FROM public.conversations
-            WHERE id = $1::uuid
-            LIMIT 1`,
-          [input.conversationId],
-        );
-        const row = res.rows[0];
-        if (!row) {
-          return { ok: false, reason: "not_found" };
-        }
-        // Strict ownership + single-listing scope check (I5, §3.6)
-        if (
-          row.account_id !== input.accountId ||
-          row.listing_id !== input.listingId ||
-          row.surface !== input.surface
-        ) {
-          return { ok: false, reason: "forbidden" };
-        }
-        return {
-          ok: true,
-          conversation: {
-            id: row.id,
-            accountId: row.account_id,
-            listingId: row.listing_id,
-            draftId: row.draft_id,
-            surface: row.surface,
-            skill: row.skill,
-            locale: row.locale,
-            createdAt: toIso(row.created_at) ?? new Date().toISOString(),
-            updatedAt: toIso(row.updated_at) ?? new Date().toISOString(),
-            lastTurnAt: toIso(row.last_turn_at),
-          },
-        };
-      }
+    getOrCreateConversation(input) {
+      return getOrCreateScopedConversation(resolvePool(), {
+        ...input,
+        draftId: null,
+      });
+    },
 
-      const ins = await pool.query<{
-        id: string;
-        account_id: string;
-        listing_id: string | null;
-        draft_id: string | null;
-        surface: TurnSurface;
-        skill: TurnSkillId;
-        locale: Locale;
-        created_at: Date | string;
-        updated_at: Date | string;
-        last_turn_at: Date | string | null;
-      }>(
-        `INSERT INTO public.conversations (id, account_id, listing_id, surface, skill, locale)
-         VALUES (coalesce($6::uuid, gen_random_uuid()), $1::uuid, $2::uuid, $3, $4, $5)
-         ON CONFLICT (id) DO UPDATE SET id = excluded.id
-         RETURNING id, account_id, listing_id, draft_id, surface, skill, locale,
-                   created_at, updated_at, last_turn_at`,
-        [
-          input.accountId,
-          input.listingId,
-          input.surface,
-          input.skill,
-          input.locale,
-          input.initialId,
-        ],
-      );
-      const row = ins.rows[0];
-      return {
-        ok: true,
-        conversation: {
-          id: row.id,
-          accountId: row.account_id,
-          listingId: row.listing_id,
-          draftId: row.draft_id,
-          surface: row.surface,
-          skill: row.skill,
-          locale: row.locale,
-          createdAt: toIso(row.created_at) ?? new Date().toISOString(),
-          updatedAt: toIso(row.updated_at) ?? new Date().toISOString(),
-          lastTurnAt: toIso(row.last_turn_at),
+    checkAccountConsent(accountId) {
+      return checkConsentWithClient(resolvePool(), accountId);
+    },
+
+    findTurnByIdempotencyKey(idempotencyKey) {
+      return findTurnByKey(resolvePool(), idempotencyKey);
+    },
+
+    getRecentVerifiedHistory(conversationId, limit) {
+      return getRecentVerifiedHistoryRows(resolvePool(), conversationId, limit);
+    },
+
+    admitTurnAtomic(input) {
+      return admitTurnTx<HostEffect, ConversationTurnRecord>(resolvePool(), input, {
+        findExisting: (db) => findTurnByKey(db, input.idempotencyKey),
+        mapInserted: mapTurnRow,
+      });
+    },
+
+    commitTurnAtomic(input) {
+      return commitTurnTx(
+        resolvePool(),
+        input,
+        async (client) => {
+          const listRes = await client.query<{ dossier_version: number }>(
+            `SELECT dossier_version
+               FROM public.public_listings_view
+              WHERE id = $1::uuid
+              LIMIT 1`,
+            [input.listingId],
+          );
+          if (!listRes.rows[0]) return "listing_unavailable";
+          if (listRes.rows[0].dossier_version !== input.expectedDossierVersion) {
+            return "stale_dossier_version";
+          }
+          return null;
         },
-      };
-    },
-
-    async checkAccountConsent(accountId) {
-      const pool = resolvePool();
-      return checkConsentWithClient(pool, accountId);
-    },
-
-    async findTurnByIdempotencyKey(idempotencyKey) {
-      const pool = resolvePool();
-      const res = await pool.query<TurnDbRow>(
-        `SELECT * FROM public.chat_turn_history_v WHERE idempotency_key = $1 LIMIT 1`,
-        [idempotencyKey],
+        mapTurnRow,
       );
-      return res.rows[0] ? mapTurnRow(res.rows[0]) : null;
     },
 
-    async getRecentVerifiedHistory(conversationId, limit) {
-      const pool = resolvePool();
-      const safeLimit = Math.max(0, Math.min(limit, 6));
-      if (safeLimit === 0) return [];
-
-      const res = await pool.query<{
-        user_text_redacted: string | null;
-        canonical_text: string | null;
-      }>(
-        `SELECT user_text_redacted, canonical_text
-           FROM public.chat_turn_history_v
-          WHERE conversation_id = $1::uuid
-            AND status = 'committed'
-            AND user_text_redacted IS NOT NULL
-            AND canonical_text IS NOT NULL
-          ORDER BY created_at DESC
-          LIMIT $2`,
-        [conversationId, safeLimit],
-      );
-      return res.rows
-        .reverse()
-        .map((r) => ({
-          userTextRedacted: r.user_text_redacted!,
-          canonicalText: r.canonical_text!,
-        }));
+    failOrFallbackTurnAtomic(input) {
+      return failOrFallbackTurnTx(resolvePool(), input, mapTurnRow);
     },
 
-    async admitTurnAtomic(input) {
-      const pool = resolvePool();
-      const client = await pool.connect();
-      try {
-        await client.query("BEGIN");
-
-        const accRes = await client.query<{ status: string }>(
-          `SELECT status FROM public.accounts WHERE id = $1::uuid LIMIT 1`,
-          [input.accountId],
-        );
-        if (!accRes.rows[0] || accRes.rows[0].status !== "verified") {
-          await client.query("ROLLBACK");
-          return { kind: "account_ineligible" };
-        }
-
-        const consent = await checkConsentWithClient(client, input.accountId);
-        if (!consent.active) {
-          await client.query("ROLLBACK");
-          return { kind: "consent_required" };
-        }
-
-        // Fast-path replay check inside transaction
-        // Serialize duplicate requests before checking replay and reserving a hold.
-        await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [input.idempotencyKey]);
-        const existingRes = await client.query<TurnDbRow>(
-          `SELECT * FROM public.chat_turn_history_v WHERE idempotency_key = $1 LIMIT 1`,
-          [input.idempotencyKey],
-        );
-        if (existingRes.rows[0]) {
-          await client.query("ROLLBACK");
-          return { kind: "existing", turn: mapTurnRow(existingRes.rows[0]) };
-        }
-
-        let holdId: string | null = null;
-        let messagesRemaining = 0;
-
-        if (input.reserveMessage) {
-          // Lock order #1: B1 SECURITY DEFINER locks accounts row FOR NO KEY UPDATE first
-          const reserveRes = await reserveEntitlement(
-            {
-              accountId: input.accountId,
-              kind: "chat_message",
-              scopeKey: chatTurnScope(input.turnId),
-              ttlSeconds: input.holdTtlSeconds ?? 120,
-            },
-            { db: client },
-          );
-
-          if (reserveRes.kind === "refused") {
-            await client.query("ROLLBACK");
-            if (reserveRes.reason === "account_ineligible") {
-              return { kind: "account_ineligible" };
-            }
-            return {
-              kind: "quota_exhausted",
-              available: reserveRes.available ?? 0,
-            };
-          }
-
-          holdId = reserveRes.hold.holdId;
-          messagesRemaining = reserveRes.availableAfter;
-        }
-
-        const insertRes = await client.query<TurnDbRow>(
-          `INSERT INTO public.conversation_turns (
-             id, conversation_id, account_id, listing_id, idempotency_key,
-             input_hmac, tier, status, locale, dossier_version,
-             user_text_redacted, entitlement_hold_id
-           )
-           VALUES (
-             $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5,
-             $6, $7, 'admitted', $8, $9,
-             $10, $11::uuid
-           )
-           RETURNING *`,
-          [
-            input.turnId,
-            input.conversationId,
-            input.accountId,
-            input.listingId,
-            input.idempotencyKey,
-            input.inputHmacBuffer,
-            input.tier,
-            input.locale,
-            input.dossierVersion,
-            input.userTextRedacted,
-            holdId,
-          ],
-        );
-
-        await client.query("COMMIT");
-        return {
-          kind: "admitted",
-          turn: mapTurnRow(insertRes.rows[0]),
-          holdId,
-          messagesRemaining,
-        };
-      } catch (err) {
-        await client.query("ROLLBACK").catch(() => undefined);
-        // Handle concurrent duplicate idempotency_key race cleanly
-        const pgCode =
-          err && typeof err === "object" && "code" in err
-            ? String((err as { code?: unknown }).code)
-            : "";
-        if (pgCode === "23505") {
-          const existing = await this.findTurnByIdempotencyKey(
-            input.idempotencyKey,
-          );
-          if (existing) {
-            return { kind: "existing", turn: existing };
-          }
-        }
-        throw err;
-      } finally {
-        client.release();
-      }
-    },
-
-    async commitTurnAtomic(input) {
-      const pool = resolvePool();
-      const client = await pool.connect();
-      try {
-        await client.query("BEGIN");
-
-        // Lock order #1: settle hold FIRST via B1 SECURITY DEFINER (locks accounts row first).
-        // If any subsequent check fails, ROLLBACK reverts the settlement atomically!
-        if (input.chargeMessage && input.holdId) {
-          const settleRes = await settleEntitlement(
-            { accountId: input.accountId, holdId: input.holdId },
-            { db: client },
-          );
-          if (settleRes.kind === "refused") {
-            await client.query("ROLLBACK");
-            return { kind: "aborted_conflict", reason: "hold_expired" };
-          }
-        }
-
-        // Recheck active consent and checkpoint sequence
-        const consent = await checkConsentWithClient(client, input.accountId);
-        if (!consent.active || consent.latestSeq !== input.expectedConsentSeq) {
-          await client.query("ROLLBACK");
-          return { kind: "aborted_conflict", reason: "consent_withdrawn" };
-        }
-
-        // Recheck listing is still published and at the expected dossier version
-        const listRes = await client.query<{ dossier_version: number }>(
-          `SELECT dossier_version
-             FROM public.public_listings_view
-            WHERE id = $1::uuid
-            LIMIT 1`,
-          [input.listingId],
-        );
-        if (!listRes.rows[0]) {
-          await client.query("ROLLBACK");
-          return { kind: "aborted_conflict", reason: "listing_unavailable" };
-        }
-        if (listRes.rows[0].dossier_version !== input.expectedDossierVersion) {
-          await client.query("ROLLBACK");
-          return { kind: "aborted_conflict", reason: "stale_dossier_version" };
-        }
-
-        // Lock turn row and verify still 'admitted' (terminal immutability!)
-        const turnCheck = await client.query<{ status: string }>(
-          `SELECT status FROM public.conversation_turns WHERE id = $1::uuid FOR UPDATE`,
-          [input.turnId],
-        );
-        if (!turnCheck.rows[0] || turnCheck.rows[0].status !== "admitted") {
-          await client.query("ROLLBACK");
-          return { kind: "aborted_conflict", reason: "turn_not_admitted" };
-        }
-
-        const updated = await client.query<TurnDbRow>(
-          `UPDATE public.conversation_turns
-              SET status = 'committed',
-                  gate_outcome = $2,
-                  charged = $3,
-                  canonical_text = $4,
-                  assistant_text = $5,
-                  parts_json = $6::jsonb,
-                  effects_json = $7::jsonb,
-                  usage_event_id = $8::uuid,
-                  cost_microusd = $9::bigint,
-                  committed_at = now()
-            WHERE id = $1::uuid
-              AND status = 'admitted'
-            RETURNING *`,
-          [
-            input.turnId,
-            input.gateOutcome,
-            Boolean(input.chargeMessage && input.holdId),
-            input.canonicalText,
-            input.assistantText,
-            JSON.stringify(input.parts),
-            JSON.stringify(input.effects),
-            input.usageEventId,
-            input.costMicroUsd,
-          ],
-        );
-
-        await client.query(
-          `UPDATE public.conversations
-              SET updated_at = now(),
-                  last_turn_at = now()
-            WHERE id = $1::uuid`,
-          [updated.rows[0].conversation_id],
-        );
-
-        await client.query("COMMIT");
-        return { kind: "committed", turn: mapTurnRow(updated.rows[0]) };
-      } catch (err) {
-        await client.query("ROLLBACK").catch(() => undefined);
-        throw err;
-      } finally {
-        client.release();
-      }
-    },
-
-    async failOrFallbackTurnAtomic(input) {
-      const pool = resolvePool();
-      const client = await pool.connect();
-      try {
-        await client.query("BEGIN");
-
-        if (input.holdId) {
-          await releaseEntitlement(
-            {
-              accountId: input.accountId,
-              holdId: input.holdId,
-              reason: input.failureReason.replace(/[^a-z0-9_]/gi, "_").slice(0, 64) || "turn_failed",
-            },
-            { db: client },
-          );
-        }
-
-        const updated = await client.query<TurnDbRow>(
-          `UPDATE public.conversation_turns
-              SET status = $2,
-                  gate_outcome = CASE WHEN $2 = 'fallback' THEN 'fallback' ELSE gate_outcome END,
-                  charged = false,
-                  assistant_text = $3,
-                  parts_json = $4::jsonb,
-                  effects_json = $5::jsonb,
-                  failure_reason = $6,
-                  usage_event_id = $7::uuid,
-                  cost_microusd = $8::bigint,
-                  committed_at = now()
-            WHERE id = $1::uuid
-              AND status = 'admitted'
-            RETURNING *`,
-          [
-            input.turnId,
-            input.targetStatus,
-            input.assistantText,
-            input.parts ? JSON.stringify(input.parts) : null,
-            input.effects ? JSON.stringify(input.effects) : null,
-            input.failureReason,
-            input.usageEventId,
-            input.costMicroUsd,
-          ],
-        );
-
-        await client.query("COMMIT");
-        return updated.rows[0] ? mapTurnRow(updated.rows[0]) : null;
-      } catch (err) {
-        await client.query("ROLLBACK").catch(() => undefined);
-        throw err;
-      } finally {
-        client.release();
-      }
-    },
-
-    async findAccountByAuthUserId(authUserId) {
-      const pool = resolvePool();
-      const res = await pool.query<{
-        id: string;
-        status: "pending" | "verified" | "suspended";
-      }>(
-        `SELECT id, status FROM public.accounts WHERE auth_user_id = $1 LIMIT 1`,
-        [authUserId],
-      );
-      return res.rows[0] ?? null;
+    findAccountByAuthUserId(authUserId) {
+      return findAccountByAuthUserIdRow(resolvePool(), authUserId);
     },
   };
 }

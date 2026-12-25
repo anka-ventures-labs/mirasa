@@ -383,10 +383,18 @@ export async function executePublicPropertyTool(
             ctx.locale,
           );
           if (display) {
+            const label =
+              fieldKey === "list_price"
+                ? ctx.dossier.property_type === "ResidentialLease"
+                  ? copy.listing.rent_price_label
+                  : copy.listing.sale_price_label
+                : ctx.locale === "vi"
+                  ? def.label_vi
+                  : def.label_en;
             effects.push({
               type: "fact.card",
               field_key: fieldKey,
-              label: ctx.locale === "vi" ? def.label_vi : def.label_en,
+              label,
               state: entry.state,
               display,
               provenance: entry.provenance,

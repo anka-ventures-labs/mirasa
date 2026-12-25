@@ -18,7 +18,8 @@ export async function sendFromHandler(
   let response: Response;
   try {
     const headers = new Headers();
-    for (const [name, value] of Object.entries(req.headers)) {
+    for (const name in req.headers) {
+      const value = req.headers[name];
       if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(", ") : value);
     }
     // Only the path matters here. Handlers read the host from its header.
@@ -29,6 +30,12 @@ export async function sendFromHandler(
     response = new Response(null, { status: 500, headers: { "Cache-Control": policy } });
   }
 
+  // Client disconnected while headers/storage were resolving: tear down upstream body immediately.
+  if (res.destroyed || res.writableEnded) {
+    await response.body?.cancel().catch(() => undefined);
+    return;
+  }
+
   res.statusCode = response.status;
   response.headers.forEach((value, name) => res.setHeader(name, value));
   if (!response.body || req.method === "HEAD") {
@@ -36,13 +43,22 @@ export async function sendFromHandler(
     res.end();
     return;
   }
+
+  const upstream = Readable.fromWeb(response.body as Parameters<typeof Readable.fromWeb>[0]);
+  const onClose = () => {
+    if (!res.writableFinished && !upstream.destroyed) upstream.destroy();
+  };
+  res.once("close", onClose);
   try {
-    await pipeline(Readable.fromWeb(response.body as Parameters<typeof Readable.fromWeb>[0]), res);
+    await pipeline(upstream, res);
   } catch (err) {
     // The visitor left, or storage failed half way. The socket is closed either way, so a
     // short body cannot pass for a whole one.
     if ((err as NodeJS.ErrnoException).code !== "ERR_STREAM_PREMATURE_CLOSE") {
       console.error("[delivery] stream failed", err);
     }
+  } finally {
+    res.off("close", onClose);
+    if (!upstream.destroyed) upstream.destroy();
   }
 }

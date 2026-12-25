@@ -150,9 +150,9 @@ class World:
         got = self.scene.run(np.ascontiguousarray(start, "f4"), np.ascontiguousarray(d, "f4"), output=1)
         return got["primID"].astype("i8"), got["tfar"], got["u"], got["v"]
 
-    def radiance(self, start, d, bounce=1):
+    def radiance(self, start, d, bounce=1, hit=None):
         """(rays, 2, 3): the sky and the lamp response seen along each ray."""
-        k, far, u, v = self.hit(start, d)
+        k, far, u, v = self.hit(start, d) if hit is None else hit
         out = np.zeros((len(d), 2, 3), "f4")
         miss = k < 0
         out[miss, 0] = sky(d[miss])
@@ -195,23 +195,25 @@ class World:
         (x, y, z), (w, h, l) = probe["pos"], probe["size"]
         floor = y - h / 2
         t = np.linspace(-0.3, 0.3, 7)
-        grid = [(x + a * w, floor + e, z + b * l) for e in (1.55, 1.3) for a in t for b in t]
+        # Only the Embree inputs are single precision. Score and round the original positions.
+        grid = np.array([(x + a * w, floor + e, z + b * l) for e in (1.55, 1.3) for a in t for b in t])
         spread = np.arange(256) + 0.5
         polar, turn = np.arccos(1 - 2 * spread / 256), np.pi * (1 + 5**0.5) * spread
         d = np.stack([np.cos(turn) * np.sin(polar), np.cos(polar), np.sin(turn) * np.sin(polar)], 1)
-        best, score = None, -np.inf
-        for at in grid:
-            k, far, _, _ = self.hit(np.broadcast_to(np.array(at, "f4"), d.shape), d.astype("f4"))
-            known = k >= 0
-            inside = (known & ((self.n[np.maximum(k, 0)] * d).sum(1) > 0)).mean()
-            near = float(far[known].min()) if known.any() else 9.0
-            away = np.hypot((at[0] - x) / w, (at[2] - z) / l)
-            value = min(near, 0.7) - 0.5 * away - 20 * (inside > 0.2)
-            if value > score:
-                best, score, clear = at, value, near
+        m = len(grid)
+        k, far, _, _ = self.hit(np.repeat(grid.astype("f4"), 256, 0), np.tile(d.astype("f4"), (m, 1)))
+        k, far = k.reshape(m, 256), far.reshape(m, 256)
+        known = k >= 0
+        inside = (known & ((self.n[np.maximum(k, 0)] * d[None]).sum(2) > 0)).mean(1)
+        near = np.where(known, far, np.inf).min(1)
+        near = np.where(known.any(1), near, 9.0).astype(float)
+        away = np.hypot((grid[:, 0] - x) / w, (grid[:, 2] - z) / l)
+        values = np.minimum(near, 0.7) - 0.5 * away - 20 * (inside > 0.2)
+        best = int(np.argmax(values))
+        clear = float(near[best])
         if clear < CLEARANCE / 3:
             raise ValueError(f"No free reflection point in {probe.get('group', 'a room')}")
-        return [round(float(v), 4) for v in best], clear
+        return [round(float(v), 4) for v in grid[best]], clear
 
 
 def lobes(source, weight, d, rough):
@@ -220,57 +222,80 @@ def lobes(source, weight, d, rough):
     alpha = max(rough, 0.05) ** 2
     power = max(0.5 / alpha**2 - 0.5, 1.0)
     out = np.empty((len(d), *value.shape[1:]), "f4")
-    flat = value.reshape(len(value), -1)
+    flat = np.ascontiguousarray(value.reshape(len(value), -1), "f4")
+    cutoff = 0.0 if power <= 1.0 else float((1e-10) ** (1.0 / power))
     for j in range(0, len(d), 2048):
-        cos = np.maximum(d[j : j + 2048] @ dirs.T, 0)
-        w = cos**power * weight
+        cos = d[j : j + 2048] @ dirs.T
+        if power <= 1.0:
+            w = np.maximum(cos, 0.0)
+        else:
+            w = np.zeros_like(cos)
+            mask = cos > cutoff
+            if mask.any():
+                w[mask] = np.power(cos[mask], power, dtype="f4")
+        w *= weight
         out[j : j + 2048] = ((w @ flat) / np.maximum(w.sum(1, keepdims=True), 1e-9)).reshape(
             -1, *value.shape[1:]
         )
     return out
 
 
-def cube(world, at, n):
-    """Both responses as one atlas of linear radiance and distance, sky block first."""
-    place, width, block = layout(n)
+def _source_grid():
+    dirs, solid = [], []
+    k = (np.arange(32) + 0.5) / 16 - 1
+    u, v = np.meshgrid(k, -k)
+    w = ((1 + u * u + v * v) ** -1.5).ravel()
+    for face in range(6):
+        dirs.append(aim(face, u, v).reshape(-1, 3))
+        solid.append(w)
+    return np.concatenate(dirs).astype("f4"), np.concatenate(solid).astype("f4")
+
+
+_SOURCE_DIRS, _SOURCE_WEIGHT = _source_grid()
+
+
+def _paste(atlas, place, block, n, level, face, value):
+    x, y = place[level, face]
+    size = (n >> level) + 2 * PAD
+    for response in range(2):
+        part = atlas[y + response * block : y + response * block + size, x : x + size]
+        part[..., :3] = value[..., 3 * response : 3 * response + 3]
+        part[..., 3] = value[..., 6]
+
+
+def _level0(world, at, n, place, width, block):
     atlas = np.zeros((2 * block, width, 4), "f4")
     start = np.array(at, "f4")
-
-    def paste(level, face, value):
-        x, y = place[level, face]
-        size = (n >> level) + 2 * PAD
-        for response in range(2):
-            part = atlas[y + response * block : y + response * block + size, x : x + size]
-            part[..., :3] = value[..., 3 * response : 3 * response + 3]
-            part[..., 3] = value[..., 6]
-
     split = 2 if n >= 128 else 3
-    dirs, values, solid = [], [], []
+    values = []
     for face in range(6):
         d = square(face, n, split=split)
         shape = d.shape[:2]
         rays = np.broadcast_to(start, (d[..., 0].size, 3)), d.reshape(-1, 3)
-        k, far, _, _ = world.hit(*rays)
+        hit = world.hit(*rays)
+        k, far = hit[0], hit[1]
         away = np.where(k < 0, REACH, np.minimum(far, REACH)) / REACH
-        got = np.concatenate([world.radiance(*rays).reshape(-1, 6), away[:, None]], 1)
+        rad = world.radiance(*rays, hit=hit) if isinstance(world, World) else world.radiance(*rays)
+        got = np.concatenate([rad.reshape(-1, 6), away[:, None]], 1)
         got = got.reshape(shape[0] // split, split, shape[1] // split, split, 7).mean((1, 3))
-        paste(0, face, got)
+        _paste(atlas, place, block, n, 0, face, got)
         # A 32 pixel cube, by area, is plenty of source for the rough levels.
         inner = got[PAD:-PAD, PAD:-PAD]
         step = n // 32
-        small = inner.reshape(32, step, 32, step, 7).mean((1, 3))
-        k = (np.arange(32) + 0.5) / 16 - 1
-        u, v = np.meshgrid(k, -k)
-        dirs.append(aim(face, u, v).reshape(-1, 3))
-        values.append(small.reshape(-1, 7))
-        solid.append(((1 + u * u + v * v) ** -1.5).ravel())
-    source = np.concatenate(dirs).astype("f4"), np.concatenate(values)
-    weight = np.concatenate(solid).astype("f4")
+        values.append(inner.reshape(32, step, 32, step, 7).mean((1, 3)).reshape(-1, 7))
+    return atlas, np.concatenate(values)
+
+
+def cube(world, at, n):
+    """Both responses as one atlas of linear radiance and distance, sky block first."""
+    place, width, block = layout(n)
+    atlas, values = _level0(world, at, n, place, width, block)
+    source = _SOURCE_DIRS, values
     for level in range(1, LEVELS):
         for face in range(6):
             d = square(face, n >> level)
-            got = lobes(source, weight, d.reshape(-1, 3), ROUGH[level])
-            paste(level, face, got.reshape(*d.shape[:2], 7))
+            got = lobes(source, _SOURCE_WEIGHT, d.reshape(-1, 3), ROUGH[level])
+            _paste(atlas, place, block, n, level, face, got.reshape(*d.shape[:2], 7))
     return atlas, block
 
 
@@ -297,8 +322,21 @@ def render(s, cache, folder):
         probe["capture"], probe["clearance"] = world.free(probe)
         probe["clearance"] = round(probe["clearance"], 3)
         probe["atlas"] = f"probe{i}"
-        for n in SIZES:
-            image, scales = encode(*cube(world, probe["capture"], n))
+    if not probes:
+        return 0
+    for n in SIZES:
+        place, width, block = layout(n)
+        atlases, sources = zip(*(_level0(world, p["capture"], n, place, width, block) for p in probes))
+        stacked = np.stack(sources, axis=1)
+        for level in range(1, LEVELS):
+            for face in range(6):
+                d = square(face, n >> level)
+                got = lobes((_SOURCE_DIRS, stacked), _SOURCE_WEIGHT, d.reshape(-1, 3), ROUGH[level])
+                got = got.reshape(*d.shape[:2], len(probes), 7)
+                for i, atlas in enumerate(atlases):
+                    _paste(atlas, place, block, n, level, face, got[:, :, i])
+        for i, (probe, atlas) in enumerate(zip(probes, atlases)):
+            image, scales = encode(atlas, block)
             probe[f"scale{n}"] = scales
             Image.fromarray(image).save(folder / f"probe{n}/probe{i}.png")
     return len(probes)

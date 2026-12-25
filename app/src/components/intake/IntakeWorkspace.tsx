@@ -13,7 +13,7 @@ import { completeAccountSignup, getAccountSession } from "@/lib/listings/client-
 import { interpolate } from "@/lib/listings/interpolate";
 import type { Locale } from "@/lib/listings/schema";
 import type { MediaKind } from "@/lib/uploads/constants";
-import { containsExactUnitToken } from "@/lib/intake/schema";
+import { containsExactUnitToken } from "@/lib/intake/unit-token";
 import {
   buildAttestationPatch,
   buildSubmitBody,

@@ -14,6 +14,7 @@
 import { cache } from "react";
 import zr3Fixture from "../../../../contracts/fixtures/zr3-1615.listing.json";
 import brokerFixture from "../../../../contracts/fixtures/broker-floor-band.listing.json";
+import { getPool } from "@/lib/db/pool";
 import { isFixtureMode } from "./config";
 import { toPublicDossier } from "./privacy";
 import { listingV1, unitPrecision, type ListingV1, type UnitPrecision } from "./schema";
@@ -36,6 +37,8 @@ export interface ListingSource {
   listIndexable?(): Promise<IndexableListing[]>;
   /** Indexable slugs to show off, best first. */
   listFeatured?(): Promise<string[]>;
+  /** Single-query featured listing records, best first (avoids listFeatured + findPublishedBySlug waterfall). */
+  findFeaturedRecords?(): Promise<Array<ListingRecord & { slug: string }>>;
   /** Every home in the public catalogue, newest first: the home page searches over these. */
   listCatalog?(): Promise<Array<ListingRecord & { slug: string }>>;
 }
@@ -102,7 +105,6 @@ function recordOf(row: ListingRow): ListingRecord {
 export const postgresListingSource: ListingSource = {
   kind: "postgres",
   async findPublishedBySlug(slug) {
-    const { getPool } = await import("@/lib/db/pool");
     const pool = getPool("app");
     if (!pool) return null;
     const res = await pool.query<ListingRow>(
@@ -114,11 +116,9 @@ export const postgresListingSource: ListingSource = {
       [slug],
     );
     const row = res.rows[0];
-    if (!row) return null;
-    return recordOf(row);
+    return row ? recordOf(row) : null;
   },
   async listIndexable() {
-    const { getPool } = await import("@/lib/db/pool");
     const pool = getPool("app");
     if (!pool) return [];
     const res = await pool.query<{ slug: string; modification_timestamp: Date | null }>(
@@ -130,7 +130,6 @@ export const postgresListingSource: ListingSource = {
     return res.rows.map((r) => ({ slug: r.slug, modifiedAt: r.modification_timestamp }));
   },
   async listFeatured() {
-    const { getPool } = await import("@/lib/db/pool");
     const pool = getPool("app");
     if (!pool) return [];
     // The pilot first while it is public, then the newest. A home whose building is withheld
@@ -145,8 +144,22 @@ export const postgresListingSource: ListingSource = {
     );
     return res.rows.map((r) => r.slug);
   },
+  async findFeaturedRecords() {
+    const pool = getPool("app");
+    if (!pool) return [];
+    const res = await pool.query<ListingRow & { slug: string }>(
+      `SELECT p.slug, p.dossier_body, p.unit_precision, p.noindex, p.dossier_sha256,
+              public.listing_asset_key(p.id) AS asset_key
+         FROM public.catalog_listings_v v
+         JOIN public_listings_view p ON p.id = v.id
+         LEFT JOIN app_config c ON c.key = 'pilot_listing_slug' AND c.value = to_jsonb(v.slug)
+        WHERE v.unit_precision <> 'hidden'
+        ORDER BY (c.key IS NOT NULL) DESC, v.published_at DESC NULLS LAST, v.id
+        LIMIT 5`,
+    );
+    return res.rows.map((r) => ({ slug: r.slug, ...recordOf(r) }));
+  },
   async listCatalog() {
-    const { getPool } = await import("@/lib/db/pool");
     const pool = getPool("app");
     if (!pool) return [];
     const res = await pool.query<ListingRow & { slug: string }>(
@@ -210,6 +223,13 @@ export async function loadFeaturedListing(
   source: ListingSource = defaultListingSource(),
 ): Promise<PublicListing | null> {
   try {
+    if (source.findFeaturedRecords) {
+      for (const record of await source.findFeaturedRecords()) {
+        const listing = toPublicListing(record.slug, record, source.kind);
+        if (listing && !listing.dossier.noindex) return listing;
+      }
+      return null;
+    }
     for (const slug of (await source.listFeatured?.()) ?? []) {
       const listing = await loadPublishedListing(slug, source);
       if (listing && !listing.dossier.noindex) return listing;

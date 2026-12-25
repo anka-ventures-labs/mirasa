@@ -19,7 +19,6 @@ import type { Locale } from "@/lib/listings/schema";
 import { interpolate } from "@/lib/listings/interpolate";
 import type { TourMode } from "@/lib/listings/config";
 import { CubeIcon } from "@/components/listing/ListingActions";
-import { buildMockTourDocument } from "./mock-tour";
 import { TourBridgeHost } from "./TourBridgeHost";
 import { useOptionalMira } from "./MiraContext";
 
@@ -290,7 +289,11 @@ export function TourStage({ locale, tour, photos, toursOrigin, tourMode, initial
         }
       }, LOAD_TIMEOUT_MS);
       if (tourMode === "mock") {
-        el.srcdoc = buildMockTourDocument({ parentOrigin, views: tour.views, photos });
+        void import("./mock-tour").then(({ buildMockTourDocument }) => {
+          if (iframeRef.current === el) {
+            el.srcdoc = buildMockTourDocument({ parentOrigin, views: tour.views, photos });
+          }
+        });
       } else {
         el.src = tourSrc;
       }

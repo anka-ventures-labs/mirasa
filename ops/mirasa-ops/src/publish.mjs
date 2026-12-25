@@ -2,19 +2,20 @@
  * `mirasa-ops publish --pilot <buildDir> [--dry-run] [--api-url ...] [--token ...]`
  * `mirasa-ops publish <jobId> <buildDir> [--plan verified|estimated] [--facts f.json] [--dry-run] ...`
  *
- * 1. Runs `buildTourBundle` (which runs `verifyExport` and fails closed on any EXIF/GPS/XMP,
- *    digest mismatch, or missing required Godot/poster/og files).
+ * 1. Runs `buildTourBundleAsync` (parallel verification + single-pass manifest assembly;
+ *    fails closed on any EXIF/GPS/XMP, digest mismatch, or missing required files).
  * 2. On `--dry-run`, stops cleanly without performing any upload or API mutation.
  * 3. On live publish, requests short-lived scoped PUT URLs from `POST /api/ops/objects/staging-sign`,
- *    uploads every manifest file + `bundle.json`, and commits via `POST /api/ops/pilot/publish`
- *    or `POST /api/ops/jobs/<jobId>/publish`.
+ *    uploads every manifest file + `bundle.json` with bounded concurrency and retry/backoff,
+ *    and commits via `POST /api/ops/pilot/publish` or `POST /api/ops/jobs/<jobId>/publish`.
  */
 
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { buildTourBundle, sha256Hex } from "./bundle.mjs";
+import { readFile } from "node:fs/promises";
+import { buildTourBundleAsync, sha256Hex } from "./bundle.mjs";
 import { opsApiRequest, resolveOpsConnection } from "./http.mjs";
-import { resolveOpsToken } from "./login.mjs";
+import { mapLimit } from "./verify-export.mjs";
 
 // The designated pilot listing, for `publish --pilot` without its own flags.
 export const PILOT = {
@@ -23,6 +24,12 @@ export const PILOT = {
   publicId: "home-c7df42ec5af94f26",
   databaseId: "vn-hn-vop-zr3-1615",
 };
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const RETRY_AFTER_MS = [1000, 4000, 12000];
+export const UPLOAD_CONCURRENCY = 5;
 
 /** A shared-engine shell shows nothing until its engine is installed on the tours host. */
 function requireEngine(built, engineInstalled) {
@@ -34,10 +41,22 @@ function requireEngine(built, engineInstalled) {
   }
 }
 
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-const RETRY_AFTER_MS = [1000, 4000, 12000];
+function dryRunSummary(built, extra) {
+  return {
+    ok: true,
+    dryRun: true,
+    ...extra,
+    site_id: built.manifest.site_id,
+    bundle_sha256: built.bundleSha256,
+    initial_bytes: built.manifest.initial_bytes,
+    file_count: built.manifest.files.length,
+    photo_count: built.manifest.photos.length,
+    has_video: Boolean(built.manifest.video),
+    plan_status: built.manifest.plan.status,
+    shared_engine_id: built.verification.summary.sharedEngineId,
+    manifest: built.manifest,
+  };
+}
 
 /**
  * Send one staged file, again if the connection or the server drops it. The signed address takes
@@ -71,6 +90,7 @@ async function stageBundleObjects({
   baseUrl,
   authHeaders,
   fetchImpl = fetch,
+  concurrency = UPLOAD_CONCURRENCY,
 }) {
   const publicationId = `pub-${built.bundleSha256.slice(0, 16)}-${randomUUID().slice(0, 8)}`;
   const manifestBuf = Buffer.from(built.canonicalManifestJson, "utf8");
@@ -103,22 +123,19 @@ async function stageBundleObjects({
 
   if (!signRes.ok) {
     const errText = await signRes.text();
-    throw new Error(
-      `staging-sign failed with HTTP ${signRes.status}: ${errText}`,
-    );
+    throw new Error(`staging-sign failed with HTTP ${signRes.status}: ${errText}`);
   }
 
   const signData = await signRes.json();
 
-  // 2. Upload all manifest files + bundle.json directly to signed staging URLs
-  for (const upload of signData.uploads) {
+  // 2. Upload all manifest files + bundle.json concurrently (bounded) to signed staging URLs
+  await mapLimit(signData.uploads, concurrency, async (upload) => {
     const bodyBuf =
       upload.path === "bundle.json"
         ? manifestBuf
-        : readFileSync(built.filePathsMap.get(upload.path));
-
+        : await readFile(built.filePathsMap.get(upload.path));
     await putStaged(fetchImpl, upload, bodyBuf);
-  }
+  });
 
   return signData;
 }
@@ -146,7 +163,7 @@ export async function publishPilot(options) {
     fetchImpl = fetch,
   } = options;
 
-  const built = buildTourBundle(buildDir, {
+  const built = await buildTourBundleAsync(buildDir, {
     listingKey,
     pilot: listingKey === PILOT.listingKey ? PILOT : undefined,
     siteId,
@@ -159,82 +176,40 @@ export async function publishPilot(options) {
     sourceCommit,
   });
 
-  if (dryRun) {
-    return {
-      ok: true,
-      dryRun: true,
-      slug,
-      site_id: built.manifest.site_id,
-      bundle_sha256: built.bundleSha256,
-      initial_bytes: built.manifest.initial_bytes,
-      file_count: built.manifest.files.length,
-      photo_count: built.manifest.photos.length,
-      has_video: Boolean(built.manifest.video),
-      plan_status: built.manifest.plan.status,
-      shared_engine_id: built.verification.summary.sharedEngineId,
-      manifest: built.manifest,
-    };
-  }
+  if (dryRun) return dryRunSummary(built, { slug });
 
   requireEngine(built, engineInstalled);
-  const baseUrl = (apiUrl || process.env.MIRASA_OPS_API_URL || "")
-    .trim()
-    .replace(/\/+$/, "");
-  if (!baseUrl) {
-    throw new Error(
-      "Missing --api-url (or MIRASA_OPS_API_URL env var) for live publish",
-    );
-  }
-
-  const token = resolveOpsToken({ cliToken, account });
-  if (!token) {
-    throw new Error(
-      "Missing ops token: run `mirasa-ops login`, pass --token, or set MIRASA_OPS_TOKEN",
-    );
-  }
-
-  const authHeaders = {
-    Authorization: `Bearer ${token}`,
-    "Content-Type": "application/json",
-    ...(ingressSecret ? { "X-Mirasa-Ops-Ingress": ingressSecret } : {}),
-  };
+  const conn = resolveOpsConnection({ apiUrl, token: cliToken, ingressSecret, account });
+  const authHeaders = { ...conn.headers, "Content-Type": "application/json" };
 
   const signData = await stageBundleObjects({
     built,
-    baseUrl,
+    baseUrl: conn.baseUrl,
     authHeaders,
     fetchImpl,
   });
 
-  // 3. Commit atomically via POST /api/ops/pilot/publish
-  const dossier = dossierPath
-    ? JSON.parse(readFileSync(dossierPath, "utf8"))
-    : undefined;
-
-  const commitRes = await fetchImpl(`${baseUrl}/api/ops/pilot/publish`, {
+  const dossier = dossierPath ? JSON.parse(readFileSync(dossierPath, "utf8")) : undefined;
+  const commitRes = await fetchImpl(`${conn.baseUrl}/api/ops/pilot/publish`, {
     method: "POST",
     headers: authHeaders,
     body: JSON.stringify({
       slug,
       staging_prefix: signData.staging_prefix,
       manifest: built.manifest,
-      ...(built.verification.summary.sharedEngineId ? { engine_id: built.verification.summary.sharedEngineId } : {}),
+      ...(built.verification.summary.sharedEngineId
+        ? { engine_id: built.verification.summary.sharedEngineId }
+        : {}),
       ...(dossier ? { dossier } : {}),
     }),
   });
 
   const commitBody = await commitRes.json().catch(() => ({}));
   if (!commitRes.ok) {
-    throw new Error(
-      `pilot/publish failed with HTTP ${commitRes.status}: ${JSON.stringify(commitBody)}`,
-    );
+    throw new Error(`pilot/publish failed with HTTP ${commitRes.status}: ${JSON.stringify(commitBody)}`);
   }
 
-  return {
-    ok: true,
-    dryRun: false,
-    ...commitBody,
-  };
+  return { ok: true, dryRun: false, ...commitBody };
 }
 
 /**
@@ -275,19 +250,13 @@ export async function publishJob(options) {
   let facts;
   if (factsPath) {
     const parsedFacts = JSON.parse(readFileSync(factsPath, "utf8"));
-    if (
-      !parsedFacts ||
-      typeof parsedFacts !== "object" ||
-      Array.isArray(parsedFacts)
-    ) {
+    if (!parsedFacts || typeof parsedFacts !== "object" || Array.isArray(parsedFacts)) {
       throw new Error(`--facts file must contain a JSON object: ${factsPath}`);
     }
     facts = parsedFacts;
   }
 
-  const dossier = dossierPath
-    ? JSON.parse(readFileSync(dossierPath, "utf8"))
-    : undefined;
+  const dossier = dossierPath ? JSON.parse(readFileSync(dossierPath, "utf8")) : undefined;
 
   let resolvedRevision = expectedRevision;
   let resolvedListingKey = listingKey ?? jobId;
@@ -303,18 +272,12 @@ export async function publishJob(options) {
       endpoint: `/api/ops/jobs/${encodeURIComponent(jobId)}`,
       fetchImpl,
     });
-    if (resolvedRevision === undefined) {
-      resolvedRevision = Number(detail?.job?.revision);
-    }
-    if (!listingKey && detail?.job?.listing_id) {
-      resolvedListingKey = String(detail.job.listing_id);
-    }
-    if (!resolvedSlug && detail?.listing?.slug) {
-      resolvedSlug = String(detail.listing.slug);
-    }
+    if (resolvedRevision === undefined) resolvedRevision = Number(detail?.job?.revision);
+    if (!listingKey && detail?.job?.listing_id) resolvedListingKey = String(detail.job.listing_id);
+    if (!resolvedSlug && detail?.listing?.slug) resolvedSlug = String(detail.listing.slug);
   }
 
-  const built = buildTourBundle(buildDir, {
+  const built = await buildTourBundleAsync(buildDir, {
     listingKey: resolvedListingKey,
     siteId,
     planStatus,
@@ -327,46 +290,23 @@ export async function publishJob(options) {
   });
 
   if (dryRun) {
-    return {
-      ok: true,
-      dryRun: true,
+    return dryRunSummary(built, {
       job_id: jobId,
       slug: resolvedSlug ?? null,
-      site_id: built.manifest.site_id,
-      bundle_sha256: built.bundleSha256,
-      initial_bytes: built.manifest.initial_bytes,
-      file_count: built.manifest.files.length,
-      photo_count: built.manifest.photos.length,
-      has_video: Boolean(built.manifest.video),
-      plan_status: built.manifest.plan.status,
-      shared_engine_id: built.verification.summary.sharedEngineId,
       facts_loaded: Boolean(facts),
-      manifest: built.manifest,
-    };
+    });
   }
 
   if (!Number.isInteger(resolvedRevision) || resolvedRevision < 1) {
-    throw new Error(
-      `Missing valid expected revision for job ${jobId} (pass --revision <n>)`,
-    );
+    throw new Error(`Missing valid expected revision for job ${jobId} (pass --revision <n>)`);
   }
 
   requireEngine(built, engineInstalled);
-  const conn = resolveOpsConnection({
-    apiUrl,
-    token: cliToken,
-    ingressSecret,
-    account,
-  });
-  const authHeaders = {
-    ...conn.headers,
-    "Content-Type": "application/json",
-  };
-
+  const conn = resolveOpsConnection({ apiUrl, token: cliToken, ingressSecret, account });
   const signData = await stageBundleObjects({
     built,
     baseUrl: conn.baseUrl,
-    authHeaders,
+    authHeaders: { ...conn.headers, "Content-Type": "application/json" },
     fetchImpl,
   });
 
@@ -381,7 +321,9 @@ export async function publishJob(options) {
       expected_revision: resolvedRevision,
       staging_prefix: signData.staging_prefix,
       manifest: built.manifest,
-      ...(built.verification.summary.sharedEngineId ? { engine_id: built.verification.summary.sharedEngineId } : {}),
+      ...(built.verification.summary.sharedEngineId
+        ? { engine_id: built.verification.summary.sharedEngineId }
+        : {}),
       ...(resolvedSlug ? { slug: resolvedSlug } : {}),
       ...(title ? { title } : {}),
       ...(facts ? { facts } : {}),
@@ -391,9 +333,5 @@ export async function publishJob(options) {
     fetchImpl,
   });
 
-  return {
-    ok: true,
-    dryRun: false,
-    ...commitBody,
-  };
+  return { ok: true, dryRun: false, ...commitBody };
 }

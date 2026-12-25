@@ -13,12 +13,12 @@ import {
   formatMoney,
   formatMoneyCompact,
   formatNumber,
-  PLACE_KEYS,
+  PLACE_KEY_SET,
   placeName,
 } from "./format";
-import { bundleUrl, mediaLabel, photoId, posterUrl, sortedMedia, stillUrl, videoPosterUrl } from "./media";
+import { bundleUrl, mediaLabel, photoId, posterUrl, stillUrl, videoPosterUrl } from "./media";
 import { listingDisplayTitle } from "./projection";
-import type { FactEntry, ListingV1, Locale } from "./schema";
+import type { FactEntry, ListingV1, Locale, MediaEntry } from "./schema";
 
 export type FactRow = {
   key: string;
@@ -164,7 +164,7 @@ export function factValueText(key: string, fact: FactEntry, locale: Locale): str
   const v = fact.value;
   if (Array.isArray(v)) return itemListText(v, locale);
   if (typeof v === "string") {
-    if (PLACE_KEYS.includes(key)) return v;
+    if (PLACE_KEY_SET.has(key)) return v;
     const table = enumLabelTable(key, getCopy(locale));
     return table?.[v] ?? null;
   }
@@ -299,11 +299,25 @@ export function buildListingView(
     }
   }
 
-  // Media
+  // Media (single pass over dossier.media)
   const views = dossier.tour?.views ?? [];
   const viewLabels = new Map(views.map((v) => [v.id, roomLabel(v.id, v.label[locale], locale)]));
+  const photoEntries: MediaEntry[] = [];
+  let videoMedia: MediaEntry | undefined;
+  let tourMedia: MediaEntry | undefined;
+  for (const m of dossier.media) {
+    if (m.media_category === "Photo") {
+      photoEntries.push(m);
+    } else if (m.media_category === "Video") {
+      if (!videoMedia || m.order < videoMedia.order) videoMedia = m;
+    } else if (m.media_category === "UnbrandedVirtualTour") {
+      if (!tourMedia || m.order < tourMedia.order) tourMedia = m;
+    }
+  }
+  photoEntries.sort((a, b) => a.order - b.order);
+
   const photos: PhotoView[] = [];
-  for (const m of sortedMedia(dossier, "Photo")) {
+  for (const m of photoEntries) {
     const id = photoId(m);
     const src = bundleUrl(dossier, config.assetBase, m.path);
     if (!id || !src) continue;
@@ -320,7 +334,6 @@ export function buildListingView(
     });
   }
 
-  const videoMedia = sortedMedia(dossier, "Video")[0];
   const videoSrc = videoMedia ? bundleUrl(dossier, config.assetBase, videoMedia.path) : null;
   const video =
     videoMedia && videoSrc
@@ -333,7 +346,6 @@ export function buildListingView(
         }
       : null;
 
-  const tourMedia = sortedMedia(dossier, "UnbrandedVirtualTour")[0];
   const tourPath = tourMedia?.path ?? "godot/index.html";
   const tourSrc = dossier.tour ? bundleUrl(dossier, config.toursOrigin, tourPath) : null;
   const tour =

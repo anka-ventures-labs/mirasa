@@ -107,10 +107,11 @@ class Space:
                 spots = spots[~there]
         self.eyes = np.array(reached)
 
-    def light_up(self, build, nodes, frame, pages):
+    def light_up(self, build, nodes, frame, pages, doc=None):
         """Give every triangle its place on the lightmap and its mean colour."""
-        doc = (build / "web/unit.glb").read_bytes()
-        doc = json.loads(doc[20 : 20 + int.from_bytes(doc[12:16], "little")])
+        if doc is None:
+            raw = (build / "web/unit.glb").read_bytes()
+            doc = json.loads(raw[20 : 20 + int.from_bytes(raw[12:16], "little")])
         paint, means = {}, {}
         for m in doc["materials"]:
             p = m["pbrMetallicRoughness"]
@@ -630,7 +631,7 @@ def loaded(path):
     return json.loads(path.read_text()) if path.is_file() else None
 
 
-def built(build, nodes, frame):
+def built(build, nodes, frame, digest=None, glb_doc=None, cached_pages=None):
     """Run every light gate that this build has material for."""
     from foundation.verify import load_glb
 
@@ -652,22 +653,30 @@ def built(build, nodes, frame):
     for tier, size in ATLAS.items():
         if tier not in tiers or tiers[tier]["size"] != size or tiers[tier]["gutter"] < GUTTER[tier]:
             problems.append(("L2", f"{tier}: a finished build has pages of {size} texels"))
-    digest = sha256((build / "web/unit.glb").read_bytes()).hexdigest()
+    if digest is None:
+        digest = sha256((build / "web/unit.glb").read_bytes()).hexdigest()
     if kept.get("glb_sha256") != digest:
         problems.append(("L1", "charts.json does not describe this scene"))
         return dict(problems=problems, skipped=skipped, report=report)
-    scenes = {t: nodes if t == "native" or "native" not in tiers else load_glb(build / PROJECT[t])[0] for t in tiers}
+    web_digest = digest
+    if "native" in tiers and "web" in tiers:
+        web_nodes, web_digest = load_glb(build / PROJECT["web"])
+        scenes = {"native": nodes, "web": web_nodes}
+    else:
+        scenes = {t: nodes for t in tiers}
     if len(scenes) == 2:
         same_scene(scenes["native"], scenes["web"], problems)
     space = Space(nodes, frame)
     owners = (loaded(build / "semantics.json") or {}).get("owners", {})
     for tier in tiers:
         report[tier] = {}
-        pages = Pages(build, tier, tiers[tier])
+        pages = cached_pages.get(tier) if cached_pages else None
+        if pages is None:
+            pages = Pages(build, tier, tiers[tier])
         l1(kept, scenes[tier], tier, frame, problems, report)
         l2(kept, scenes[tier], tier, frame, problems, report)
         l3(kept, tier, pages, problems)
-        space.light_up(build, scenes[tier], frame, pages)
+        space.light_up(build, scenes[tier], frame, pages, doc=glb_doc)
         # The owners' triangles are numbered as in the native scene.
         l4(kept, scenes[tier], space, tier, pages, problems, report, owners if scenes[tier] is nodes else {})
         l5(kept, scenes[tier], space, tier, pages, problems, report)
@@ -685,7 +694,7 @@ def built(build, nodes, frame):
         problems.append(("L6", "light-check.json is about another export"))
     else:
         l6(browser, problems, report)
-    digests = {digest, sha256((build / PROJECT["web"]).read_bytes()).hexdigest()}
+    digests = {digest, web_digest}
     waits = l7(nodes, loaded(build / "light-shader.json") or {}, digests, problems, report)
     waits = waits or alike(build, problems, report)
     if waits:

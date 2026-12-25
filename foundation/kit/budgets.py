@@ -13,9 +13,11 @@ graphics memory a build passes with a notice.
 """
 
 import json
+import os
 import re
 import subprocess
 import unicodedata
+from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from pathlib import Path
 
@@ -65,11 +67,16 @@ def g1(player, report, problems):
     shell = (player / "index.html").read_text()
     tested = tested_formats(shell)
     packs = report["packs"] = {}
+    kinds, scenes = [], set()
     for name, tier in PACKS.items():
         if not (player / name).is_file():
             problems.append(("G1", f"{name} is missing"))
             continue
-        used = pack.memory(player / name)
+        with pack.Pack(player / name) as pck:
+            used = pck.memory()
+            kinds.append({n for n in pck.names() if not n.startswith("tex/")})
+            if "unit.bin" in pck.entries:
+                scenes.add(sha256(pck.view("unit.bin")).hexdigest())
         aim, ceiling = MEMORY[tier]
         total = used["total"] / MB
         formats = {}
@@ -101,10 +108,9 @@ def g1(player, report, problems):
                            count=len(used["textures"]), formats=dict(sorted(formats.items())))  # fmt: skip
     if set(packs) == set(PACKS):
         # One scene and one set of code. Only textures may differ.
-        kinds = [{n for n in pack.names(player / p) if not n.startswith("tex/")} for p in PACKS]
-        scenes = {sha256(pack.read(player / p, "unit.bin")).hexdigest() for p in PACKS}
         if len(scenes) != 1 or kinds[0] != kinds[1] or kinds[0] != kinds[2]:
             problems.append(("G1", "the packs do not hold the same scene"))
+    return scenes
 
 
 def uploads(browser, report, problems):
@@ -134,15 +140,24 @@ def g2(player, report, problems):
     """Everything a visit asks for before the first frame, as the wire carries it."""
     shell = (player / "index.html").read_text()
     backdrop = re.search(r'<img id="tour-backdrop"[^>]*\ssrc="(photos/[0-9a-f]{64}\.jpg)"', shell)
-    size = {}
-    for name in ("index.html", *PACKS, *ENGINE):
-        small = player / f"{name}.br"
-        if not small.is_file():
+    names = ("index.html", *PACKS, *ENGINE)
+    for name in names:
+        if not (player / f"{name}.br").is_file():
             problems.append(("G2", f"{name}.br is missing"))
             return
-        if decoded(small) != digest(player / name):
+
+    def _check(name):
+        small = player / f"{name}.br"
+        return name, decoded(small) == digest(player / name), small.stat().st_size
+
+    workers = min(4, os.cpu_count() or 2)
+    with ThreadPoolExecutor(workers) as pool:
+        checked = list(pool.map(_check, names))
+    size = {}
+    for name, ok, sz in checked:
+        if not ok:
             problems.append(("G2", f"{name}.br does not decode to {name}"))
-        size[name] = small.stat().st_size
+        size[name] = sz
     plain = ["blueprint.png", *([backdrop[1]] if backdrop else [])]
     engine = sum(size[n] for n in ENGINE)
     page = size["index.html"] + sum((player / n).stat().st_size for n in plain)
@@ -161,18 +176,20 @@ def g2(player, report, problems):
                 problems.append(("G2", f"{name}: {what} transfers {got / MB:.2f} MB, budget {budget}"))
 
 
-def g3(build, nodes, browser, report, problems):
-    path = build / "web/unit.glb"
-    data = path.read_bytes()
-    doc = json.loads(data[20 : 20 + int.from_bytes(data[12:16], "little")])
+def g3(build, nodes, browser, report, problems, glb_info=None):
+    if glb_info is None:
+        data = (build / "web/unit.glb").read_bytes()
+        doc, glb_size = json.loads(data[20 : 20 + int.from_bytes(data[12:16], "little")]), len(data)
+    else:
+        doc, glb_size = glb_info
     if doc.get("images") or doc.get("textures"):
         problems.append(("G3", "the scene file still holds textures"))
     count = sum(len(p["i"]) for prims in nodes.values() for p in prims.values())
-    report["triangles"], report["scene_bytes"] = count, len(data)
+    report["triangles"], report["scene_bytes"] = count, glb_size
     if count > TRIANGLES:
         problems.append(("G3", f"{count:,} triangles, limit {TRIANGLES:,}"))
-    if len(data) > SCENE_BYTES * MB:
-        problems.append(("G3", f"the scene is {len(data) / MB:.1f} MB, budget {SCENE_BYTES}"))
+    if glb_size > SCENE_BYTES * MB:
+        problems.append(("G3", f"the scene is {glb_size / MB:.1f} MB, budget {SCENE_BYTES}"))
     views = [v for case in browser.values() for v in case.get("views", {}).items()]
     if views:
         name, worst = max(views, key=lambda v: v[1]["draws"])
@@ -299,35 +316,38 @@ def p4(folder, build, frame, report, problems):
                 problems.append(("P4", f"{path.relative_to(build)} must not be there"))
 
 
-def built(folder, build, nodes):
+def built(folder, build, nodes, frame=None, glb_info=None):
     """Run every gate that this build has material for."""
     build = Path(build)
     problems, skipped = [], {}
     report = dict(packs={}, notices=[])
-    frame = json.loads((build / "web/unit_frame.json").read_text())
+    if frame is None:
+        frame = json.loads((build / "web/unit_frame.json").read_text())
     player = build / "godot"
     wire = build / "delivery/godot"
     browser = {}
     record = build / "web-check.json"
     ready = (player / "index.pck").is_file()
     if ready:
-        g1(player, report, problems)
+        held = g1(player, report, problems)
         checked = build / "light/web/unit.glb"
         if checked.is_file() and report["packs"]:
-            held = {sha256(pack.read(player / n, "unit.bin")).hexdigest() for n in report["packs"]}
             if held != {digest(checked)}:
                 problems.append(("G1", "the packs hold another scene than the one that was checked"))
     else:
         skipped["G1"] = "needs an export"
+    pack_digests = {}
     if (wire / "index.pck").is_file():
         g2(wire, report, problems)
-        if ready and any(digest(wire / n) != digest(player / n) for n in PACKS if (player / n).is_file()):
-            problems.append(("G2", "the delivery export holds other packs than the standalone one"))
+        if ready:
+            pack_digests = {n: digest(player / n) for n in PACKS if (player / n).is_file()}
+            if any(digest(wire / n) != pack_digests[n] for n in pack_digests):
+                problems.append(("G2", "the delivery export holds other packs than the standalone one"))
     else:
         skipped["G2"] = "needs a delivery export"
     if record.is_file() and ready:
         kept = json.loads(record.read_text())
-        current = {n: digest(player / n) for n in PACKS if (player / n).is_file()}
+        current = pack_digests or {n: digest(player / n) for n in PACKS if (player / n).is_file()}
         if kept["packs"] == current:
             browser = kept["cases"]
         else:
@@ -337,7 +357,7 @@ def built(folder, build, nodes):
     uploads(browser, report, problems)
     if not browser:
         skipped["W1"] = "needs web_check.mjs"
-    g3(build, nodes, browser, report, problems)
+    g3(build, nodes, browser, report, problems, glb_info=glb_info)
     reason = w7(build, frame, nodes, browser, report, problems)
     if reason:
         skipped["W7"] = reason

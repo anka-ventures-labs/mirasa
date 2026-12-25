@@ -358,22 +358,27 @@ def manhattan_angle(xz: np.ndarray, bins: int = 56) -> tuple[float, float]:
         return 0.0, 0.0
     pts = pts - np.median(pts, axis=0)
     radius = float(np.percentile(np.linalg.norm(pts, axis=1), 97)) or 1.0
-    edges = np.linspace(-radius, radius, bins + 1)
+    x, z = pts[:, 0], pts[:, 1]
 
-    def score(theta_deg: float) -> float:
-        rot = rotate_xz(pts, -theta_deg)
-        hu = np.histogram(rot[:, 0], bins=edges)[0].astype(float)
-        hv = np.histogram(rot[:, 1], bins=edges)[0].astype(float)
-        return float((hu**2).sum() + (hv**2).sum())
+    def score(theta_deg: float, nb: int) -> float:
+        rad = math.radians(-theta_deg)
+        c, s = math.cos(rad), math.sin(rad)
+        inv = nb / (2.0 * radius)
+        total = 0.0
+        for v in (x * c - z * s, x * s + z * c):
+            valid = (v >= -radius) & (v <= radius)
+            idx = np.minimum(((v[valid] + radius) * inv).astype(np.int64), nb - 1)
+            h = np.bincount(idx, minlength=nb).astype(float)
+            total += float((h * h).sum())
+        return total
 
     coarse = np.arange(0.0, 90.0, 1.0)
-    scores = np.array([score(t) for t in coarse])
+    scores = np.array([score(t, bins) for t in coarse])
     best = float(coarse[int(scores.argmax())])
     # Finer bins for the second pass, and the middle of the winning plateau:
     # every angle that keeps a wall inside one bin scores the same.
-    edges = np.linspace(-radius, radius, 4 * bins + 1)
     fine = np.arange(best - 1.0, best + 1.01, 0.1)
-    fine_scores = np.array([score(t) for t in fine])
+    fine_scores = np.array([score(t, 4 * bins) for t in fine])
     best = float(fine[fine_scores >= fine_scores.max() * (1 - 1e-9)].mean()) % 90.0
     if best > 45.0:
         best -= 90.0
@@ -603,11 +608,11 @@ def detect_bottlenecks(cam_xz: np.ndarray, wall_xz: np.ndarray, frames: np.ndarr
 # --------------------------------------------------------------------------
 def _triangulation(model: SparseModel, centers: np.ndarray, pose_ok: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Per point: widest angle between observing rays, and distance to the nearest observer."""
-    row = {int(i): k for k, i in enumerate(model.image_ids)}
+    row = {int(i): k for k, i in enumerate(model.image_ids) if pose_ok[k]}
     angles = np.zeros(len(model.xyz))
     depth = np.full(len(model.xyz), np.inf)
     for p, track in enumerate(model.tracks):
-        rows = [row[int(i)] for i in track if int(i) in row and pose_ok[row[int(i)]]]
+        rows = [row[int(i)] for i in track if int(i) in row]
         if len(rows) < 2:
             continue
         rays = centers[rows[:16]] - model.xyz[p]
@@ -842,17 +847,19 @@ def analyze_sparse(
         for ev in a["metrics"]["turn_events"]:
             events.append({**{k: v for k, v in ev.items() if not k.startswith("_")}, "cluster": a["metrics"]["cluster_id"]})
     events.sort(key=lambda e: (e["frame_start"], e["frame_end"]))
+    by_cluster_ev, by_trans = {}, {}
     for k, ev in enumerate(events, 1):
         ev["id"] = k
-    # Carry the global numbering back onto each cluster's own events.
+        if "cluster" in ev:
+            by_cluster_ev.setdefault((ev["cluster"], ev["kind"], ev["frame_start"]), k)
+        else:
+            by_trans.setdefault((ev["kind"], ev["frame_start"]), k)
     for a in analyses:
+        cid = a["metrics"]["cluster_id"]
         for ev in a["metrics"]["turn_events"]:
-            match = next(
-                g for g in events if g.get("cluster") == a["metrics"]["cluster_id"] and g["kind"] == ev["kind"] and g["frame_start"] == ev["frame_start"]
-            )
-            ev["id"] = match["id"]
+            ev["id"] = by_cluster_ev[cid, ev["kind"], ev["frame_start"]]
     for tr in transitions:
-        tr["id"] = next(g["id"] for g in events if g["kind"] == tr["kind"] and g["frame_start"] == tr["frame_start"])
+        tr["id"] = by_trans[tr["kind"], tr["frame_start"]]
 
     registered = sorted({int(f) for a in analyses for f in a["render"]["frames"]})
     missing = sorted(set(range(1, total_frames + 1)) - set(registered))
@@ -917,11 +924,11 @@ def _heatmap(wall_xz: np.ndarray, lo: np.ndarray, scale: float, size: tuple) -> 
         iz = ((wall_xz[:, 1] - lo[1]) * scale / cell).astype(int)
         ok = (ix >= 0) & (ix < gw) & (iz >= 0) & (iz < gh)
         np.add.at(grid, (iz[ok], ix[ok]), 1.0)
-    kernel = np.array([1, 4, 6, 4, 1], dtype=float)
-    kernel /= kernel.sum()
     for _ in range(2):
-        grid = np.apply_along_axis(lambda r: np.convolve(r, kernel, mode="same"), 1, grid)
-        grid = np.apply_along_axis(lambda r: np.convolve(r, kernel, mode="same"), 0, grid)
+        p = np.pad(grid, ((0, 0), (2, 2)))
+        grid = (p[:, :-4] + 4 * p[:, 1:-3] + 6 * p[:, 2:-2] + 4 * p[:, 3:-1] + p[:, 4:]) / 16.0
+        p = np.pad(grid, ((2, 2), (0, 0)))
+        grid = (p[:-4] + 4 * p[1:-3] + 6 * p[2:-2] + 4 * p[3:-1] + p[4:]) / 16.0
     top = np.percentile(grid[grid > 0], 97) if (grid > 0).any() else 1.0
     level = np.clip(grid / max(top, 1e-9), 0, 1) ** 0.6
     rgba = np.zeros((gh, gw, 4), dtype=np.uint8)
@@ -972,11 +979,11 @@ def _draw_map_panel(canvas: Image.Image, box: tuple, cluster: dict, rd: dict, fo
     # Measured footprint box.
     a, b = px(fp["bounds_min"]), px(fp["bounds_max"])
     for k in range(0, int(b[0] - a[0]), 16):
-        draw.line([(a[0] + k, a[1]), (min(a[0] + k + 8, b[0]), a[1])], fill=MUTED, width=1)
-        draw.line([(a[0] + k, b[1]), (min(a[0] + k + 8, b[0]), b[1])], fill=MUTED, width=1)
+        for y in (a[1], b[1]):
+            draw.line([(a[0] + k, y), (min(a[0] + k + 8, b[0]), y)], fill=MUTED, width=1)
     for k in range(0, int(b[1] - a[1]), 16):
-        draw.line([(a[0], a[1] + k), (a[0], min(a[1] + k + 8, b[1]))], fill=MUTED, width=1)
-        draw.line([(b[0], a[1] + k), (b[0], min(a[1] + k + 8, b[1]))], fill=MUTED, width=1)
+        for x in (a[0], b[0]):
+            draw.line([(x, a[1] + k), (x, min(a[1] + k + 8, b[1]))], fill=MUTED, width=1)
 
     ok = np.where(rd["pose_ok"])[0]
     cam, fwd = rd["cam_xz"], rd["fwd_xz"]

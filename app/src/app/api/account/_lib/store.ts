@@ -1,5 +1,5 @@
 import type { Pool } from "pg";
-import { getPool, requirePool } from "@/lib/db/pool";
+import { requirePool } from "@/lib/db/pool";
 import { getAccountBalances, type AccountBalances } from "@/lib/ledger";
 import {
   completeAccountSignup,
@@ -239,9 +239,4 @@ export function createPgAccountStore(pools: PgAccountStorePools = {}): AccountSt
       }));
     },
   };
-}
-
-/** True when both role pools needed by the account routes are configured. */
-export function isAccountStoreConfigured(): boolean {
-  return Boolean(getPool("app") && getPool("auth"));
 }

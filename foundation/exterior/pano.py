@@ -153,14 +153,17 @@ def inpaint(rgb, hole):
     """Fill holes from their surroundings, coarse to fine, so nothing leaves a mark."""
     known = np.where(hole[..., None], 0, np.nan_to_num(rgb)).astype("f4")
     weight = (~hole).astype("f4")[..., None]
+    packed = np.concatenate([known, weight], axis=-1)
     out, need = known.copy(), hole.copy()
     for radius in (2, 5, 12, 30, 80, 200):
         if not need.any():
             break
-        w = blur(weight, radius)
+        blurred = blur(packed, radius)
+        w = blurred[..., -1:]
         good = need & (w[..., 0] > 0.02)
-        out[good] = (blur(known, radius) / np.maximum(w, 1e-6))[good]
-        need &= ~good
+        if good.any():
+            out[good] = blurred[..., :-1][good] / np.maximum(w[good], 1e-6)
+            need &= ~good
     return out
 
 
@@ -432,16 +435,17 @@ def side_view(side, shots):
     az, el = side["azimuth"], side["elevation"]
     d = project.strip(az, el, (w, h))
     dark = side["source"].get("bars_below", 70)
-    stacks = []
-    for limit in (dark, 0.6 * dark):
-        # Dark leaves fail the first limit too. The second one lets them back in.
-        stack = []
-        for image, camera in shots:
-            clear = past_bars(image, limit)[1].astype("f4")
-            u, v, ok = camera.pixels(d)
-            ok &= sample(blur(clear, 1)[..., None], u, v)[..., 0] > 0.99
-            stack.append(np.where(ok[..., None], sample(image, u, v), np.nan).astype("f2"))
-        stacks.append(np.array(stack))
+    # Project and sample each shot once, then apply both bar thresholds to the same pixels.
+    stacks = [[], []]
+    for image, camera in shots:
+        u, v, ok = camera.pixels(d)
+        rgb = sample(image, u, v).astype("f2")
+        grey = encoded(image) @ GREY
+        for stack, limit in zip(stacks, (dark, 0.6 * dark)):
+            clear = (blur((grey < limit).astype("f4"), 2) < 0.02).astype("f4")
+            keep = ok & (sample(blur(clear, 1)[..., None], u, v)[..., 0] > 0.99)
+            stack.append(np.where(keep[..., None], rgb, np.float16(np.nan)))
+    stacks = [np.array(s) for s in stacks]
     # Phones change exposure as they turn. Bring every frame to the common middle.
     few = stacks[0][:, ::4, ::4].astype("f4")
     step = np.ones((len(few), 3), "f4")

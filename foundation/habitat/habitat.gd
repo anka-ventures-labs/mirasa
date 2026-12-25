@@ -5,6 +5,8 @@ var film: StandardMaterial3D
 var focus: Button
 var playing := true
 var source_color: Color
+var is_web := OS.has_feature("web")
+var last_prompt := ""
 
 func setup(model, data, blocks, eye, screen=null):
 	film=screen
@@ -14,12 +16,11 @@ func setup(model, data, blocks, eye, screen=null):
 	reaches.tv=3.9
 	weave=data_texture(model)
 	for c in data.get("curtains",[]):
-		# ``inward`` is signed in the wall's own frame, which is mirrored for a wall of constant x.
 		c.front=-c.inward if c.axis=="z" else c.inward
 	super(model,data,blocks,eye)
 	for a in items:
-		# Doors inside a home are drawn standing open, the entry shut.
 		if a.kind=="door": a.shut=a.entry
+	if is_web: return
 	focus=Button.new()
 	focus.focus_mode=Control.FOCUS_NONE
 	focus.set_anchors_preset(Control.PRESET_CENTER)
@@ -51,5 +52,9 @@ func act(a) -> void:
 
 func tick(dt,enabled):
 	super(dt,enabled)
-	focus.visible=enabled and prompt!="" and not OS.has_feature("web")
-	focus.text="F   "+prompt
+	if is_web or focus==null: return
+	var vis: bool=enabled and prompt!=""
+	if focus.visible!=vis: focus.visible=vis
+	if vis and prompt!=last_prompt:
+		last_prompt=prompt
+		focus.text="F   "+prompt
