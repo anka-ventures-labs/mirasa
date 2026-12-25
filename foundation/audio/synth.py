@@ -112,7 +112,7 @@ def bath(gen, n, rate):
 
 
 def breeze(gen, n, rate):
-    # Air past a sixteenth-floor rail, with the city as a low bed far below. Stereo.
+    # Air past a high rail, with the city as a low bed far below. Stereo.
     low = noise(gen, n, rate, lambda f: band(40, 180)(f) / np.sqrt(f))
     sides = []
     for _ in range(2):
@@ -193,10 +193,13 @@ def swish(gen, t, rate):
 
 
 # name: maker, seconds, Vorbis rate, PCM seconds and rate, level at the ear in dBFS
+# The three beds are what a quiet home sounds like, and nobody should notice them: ``room`` is ventilation and
+# a fridge, ``bath`` an extractor, ``breeze`` the street. Good headphones play the low half that a phone's
+# speaker drops, so a bed that a phone brings out clearly is a loud hum in them.
 LOOPS = {
-    "room": (room, 8.0, 16000, 4.0, 8000, -41),
-    "bath": (bath, 8.0, 16000, 4.0, 8000, -38),
-    "breeze": (breeze, 12.0, 22050, 4.0, 11025, -28),
+    "room": (room, 8.0, 16000, 4.0, 8000, -56),
+    "bath": (bath, 8.0, 16000, 4.0, 8000, -50),
+    "breeze": (breeze, 12.0, 22050, 4.0, 11025, -32),
     "tap": (tap, 3.0, 22050, 1.6, 16000, -25),
     "shower": (shower, 4.0, 22050, 1.8, 16000, -22),
 }

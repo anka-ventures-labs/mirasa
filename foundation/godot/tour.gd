@@ -41,6 +41,7 @@ const DAYLIGHT := 2.8
 var waiting := false # Lamps that are off by day until somebody touches the switch
 var habitat = preload("res://habitat.gd").new()
 var feel = preload("res://feel_hooks.gd").new()
+var sharp = preload("res://sharp.gd").new()
 var press_at := Vector2.ZERO
 var pointer := -2
 var capture := false
@@ -109,6 +110,13 @@ func _ready():
 		if host.refused(lost): return
 		host.attach(spec,web_action)
 		habitat.prompt_changed.connect(host.prompt)
+	if not capture:
+		var dense=DisplayServer.screen_get_scale()
+		if not web and dense>1. and get_window().mode==Window.MODE_WINDOWED:
+			# The window's size is in the screen's own pixels now.
+			get_window().size=Vector2i(get_window().size*dense)
+			get_window().move_to_center()
+		add_child(sharp)
 	add_child(feel)
 	feel.setup(self)
 	if "--interactions" in args:
@@ -942,6 +950,7 @@ func _process(dt):
 	track_carried()
 	if screen:screen.uv1_offset=Vector3(.075+.072*sin(Time.get_ticks_msec()*.00019),.072,0)
 	if capture:return
+	sharp.frame(dt)
 	if feel.step(dt):return
 	habitat.tick(dt,not splat.showing_splat)
 	# Held keys turn at a steady rate, in radians per second.

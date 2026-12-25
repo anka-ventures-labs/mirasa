@@ -63,6 +63,7 @@ RUNTIME = [
     "godot/feel_hooks.gd",
     "godot/measure.gd",
     "godot/audio.gd",
+    "godot/sharp.gd",
     "godot/surface.gdshader",
     "godot/pano.gdshader",
     "godot/sky.gdshader",

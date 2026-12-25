@@ -64,6 +64,7 @@ SCRIPTS = [
     "splat.gd",
     "feel_hooks.gd",
     "measure.gd",
+    "sharp.gd",
     "audio.gd",
 ]
 SHADERS = [
@@ -158,7 +159,7 @@ def exported(name):
 
 
 def delivered(name):
-    if name in ("engine_manifest.json", "web/unit_frame.json", "poster.jpg", "og.jpg"):
+    if name in ("engine_manifest.json", "web/unit_frame.json", "poster.jpg", "og.jpg", "tour-still.jpg"):
         return True
     top, _, rest = name.partition("/")
     if top == "engine":
@@ -231,9 +232,10 @@ def project(tier, softer=()):
     if "lightmap" in frame:
         shutil.copy(root / "light/web/unit.glb", dest / "unit.bin")
     (dest / "project.godot").write_text(
-        config.replace("[application]", "[application]\nboot_splash/show_image=false")
+        config.replace("[application]", "[application]\nboot_splash/show_image=false").replace(
+            "[display]", '[display]\nwindow/stretch/aspect="expand"'
+        )
         + f"""
-window/stretch/aspect="expand"
 
 [input_devices]
 pointing/emulate_mouse_from_touch=false

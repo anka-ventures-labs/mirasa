@@ -192,6 +192,18 @@ its entry. Gate IDs are explained at the top of `foundation/verify.py`.
   through a model of a phone's speaker. `foundation/acceptance/iphone.py` runs the tour in an iPhone web view and reads
   which audio category iOS chose. Only a real phone proves it.
 
+### 37. A loud hum in a shut home
+- **Symptom:** a steady noise in every room, whatever the doors and windows do.
+- **Cause:** the beds of `foundation/audio/synth.py` (ventilation, extractor, street) were set for a phone's speaker, which drops
+  their low half. Headphones and a computer play all of it.
+- **Check:** `test_a_shut_home_is_quiet` measures the whole range. Steps, latches and water stay loud enough for a phone.
+
+### 38. Blocks on a sharp screen
+- **Symptom:** jagged edges on a Retina Mac or an iPhone, and a clean picture in every check.
+- **Cause:** the canvas had one pixel for each that the page counts, and the browser stretched it. The checks run at that scale.
+- **Check:** look at the tour with `deviceScaleFactor` 2 and 3. `sharp.gd` sets how many pixels the rooms get, and gives some back
+  when the picture runs slowly.
+
 ### 23. A maker's mark
 - **Symptom:** a real trademark on an appliance.
 - **Cause:** it was copied from the photo.
