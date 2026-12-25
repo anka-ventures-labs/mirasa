@@ -1,5 +1,6 @@
 shader_type spatial;
-render_mode depth_prepass_alpha;
+// Opaque, and it never writes ALPHA: a shader that does is drawn with the see-through things, and in the Compatibility
+// renderer on a phone or a Mac it then leaves no depth, so the sheer behind it shows in front.
 #include "cloth.gdshaderinc"
 varying float up;
 varying float loose;
@@ -9,7 +10,7 @@ void vertex(){
 	hang(41.,0.,TIME,VERTEX,NORMAL,UV);
 }
 void fragment(){
-	ALBEDO=tint.rgb*mix(vec3(1.),texture(weave,UV).rgb,sheer?.13:.64);
+	ALBEDO=tint.rgb*mix(vec3(1.),texture(weave,UV).rgb,.64);
 	EMISSION=ALBEDO*around;
 	if (tied) {
 		// The band that holds it.
@@ -18,5 +19,4 @@ void fragment(){
 		NORMAL=normalize(mix(NORMAL,VIEW,.7*band));
 	}
 	ROUGHNESS=.91;
-	ALPHA=sheer?.33:1.;
 }

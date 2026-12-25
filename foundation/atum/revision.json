@@ -1,11 +1,11 @@
 {
   "source": "https://github.com/anka-ventures-labs/atum-world",
-  "commit": "0b74202fddd84746c598812e6bd212776b715f6f",
+  "commit": "4fe9dd01c4a987796be8a3bb055684d16c5ea86c",
   "files": {
     "handling/cloth.gdshaderinc": "3921bbcaa921e23a5602ce203413cdcbfbf620aabf1586c8209fac3c2f75adc5",
-    "handling/drape.gdshader": "d7e662879832bd78694507d6b2c0badc58497f4feaadec59d16cc7f4ad1fd55e",
-    "handling/handling.gd": "7f462478ddab0c43630df6eae393c27fd7c92ac6ffa9c5cededb6476bdd76ab0",
-    "handling/sheer.gdshader": "3c7cc63d9a59898f3f5896e5998ac9224982dce6fc868a5a88b9e92db4590cf9",
+    "handling/drape.gdshader": "823b306d227b93617bf838a6c9065a38a44c16a76bce252f7811faab21734db1",
+    "handling/handling.gd": "8a0f0a15025083df58b2af08cc7db7a6a21e0106e50e57fc9d75d05c770481f9",
+    "handling/sheer.gdshader": "7cd4b9e89c773becf52df14050864bf33168dd52ca742a5ac664e13159839326",
     "interior/__init__.py": "0f7dd92f243020412f12303628f6f94c99cde385c8e9c09dac3eb61f05f5ee9e",
     "interior/__main__.py": "58e24a95c0f7bccff899f87ca45c69e51ee054d1d579c992f6369f0687ee5504",
     "interior/assemble.py": "3c628e023501330e27cfdbda7782d131f718cd35aae172b783e6f9af92b26fb3",
@@ -49,6 +49,7 @@
     "pointing/__init__.py": "948092949cdbef9b7ea032aaf204ebfc854fd9fb1b75326d8cd2f937b0c82dda",
     "pointing/aerial.py": "d9e22c5fb0b04c9648ca6fb0067b9c4fbaf31d3b4c945c87663d0c99057b6460",
     "pointing/along.py": "9e0e90e962d22e258263c8a902d198826443bf541c00325381d944a6724c84c2",
+    "pointing/crowns.py": "f292baadaa857c2153a7de8951448793cc9325ed0afe78221413f48f5489be0e",
     "pointing/ground.py": "1f7e2119353eeaa1518b987aaf542448bcf8d825c79eba00c600de01da48875a",
     "pointing/kerbside.py": "db47a5c21f2aebd46223e1e6d24707f74ed7fd462e3207d4bf761bc1d42f6747",
     "pointing/lidar.py": "d439c7a0dafd1b15f18c5a3842fb164aa4ec23ab973cba93bd1c7b11bae3b15c",
