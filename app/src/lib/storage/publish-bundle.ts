@@ -72,19 +72,19 @@ async function runConcurrent<T>(
 ): Promise<BundleRejection | null> {
   let next = 0;
   let rejection: BundleRejection | null = null;
-  let failure: unknown = null;
+  let failure: { error: unknown } | undefined;
   const worker = async () => {
     while (!rejection && !failure && next < items.length) {
       try {
         const res = await fn(items[next++]);
         if (res && !rejection) rejection = res;
       } catch (err) {
-        if (!failure) failure = err;
+        failure ??= { error: err };
       }
     }
   };
   await Promise.all(Array.from({ length: Math.min(PUBLISH_CONCURRENCY, items.length) }, worker));
-  if (failure) throw failure;
+  if (failure) throw failure.error;
   return rejection;
 }
 
@@ -148,6 +148,10 @@ async function verifySidecarStream(
         });
       }
     }
+  } catch (error) {
+    decoder.destroy();
+    await decoderDone;
+    throw error;
   } finally {
     reader.releaseLock();
   }
@@ -268,7 +272,10 @@ export async function verifyStagedBundle(
       key: `${stagingPrefix}${file.path}`,
     });
     if (!object) return reject("staged_object_missing", { path: file.path });
-    if (!object.etag) throw new Error("Missing staged object ETag");
+    if (!object.etag) {
+      await object.body.cancel().catch(() => undefined);
+      throw new Error("Missing staged object ETag");
+    }
     etags.set(file.path, object.etag);
 
     const source = sidecarSourceOf(file.path);

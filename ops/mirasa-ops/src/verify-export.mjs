@@ -48,13 +48,20 @@ export const getVerifiedFileCache = (verification) => verifiedCaches.get(verific
 export async function mapLimit(items, limit, fn) {
   const results = new Array(items.length);
   let next = 0;
+  let failure;
   const worker = async () => {
-    while (next < items.length) {
+    while (!failure && next < items.length) {
       const idx = next++;
-      results[idx] = await fn(items[idx], idx);
+      try {
+        results[idx] = await fn(items[idx], idx);
+      } catch (error) {
+        // Stop scheduling PUTs and drain the other in-flight requests before reporting failure.
+        failure ??= { error };
+      }
     }
   };
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  if (failure) throw failure.error;
   return results;
 }
 

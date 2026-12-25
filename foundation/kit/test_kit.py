@@ -291,6 +291,21 @@ class Agnostic(unittest.TestCase):
     def test_engine_is_clean(self):
         self.assertEqual(list(gates.lint()), [])
 
+    def test_unicode_building_in_another_unit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name, building in (("first", "Harbour"), ("second", "Thành Phố")):
+                home = root / "units" / name
+                home.mkdir(parents=True)
+                data = dict(unit=dict(id=name, building=building), evidence=dict(plan={}))
+                (home / "blueprint.json").write_text(json.dumps(data))
+            (root / "web").mkdir()
+            (root / "web/unit_frame.json").write_text("{}")
+            (root / "web/scene.bin").write_bytes("THÀNH PHỐ".encode())
+            found = list(gates.foreign(root / "units/first", root))
+            self.assertEqual(len(found), 1)
+            self.assertIn("thành phố", found[0])
+
     def test_planted_names(self):
         private = "/" + "Users/someone/kit"
         for text in ("# tower9", 'x = "0412"', "HARBOUR = 1", gates.BRANDS.split()[0], private):

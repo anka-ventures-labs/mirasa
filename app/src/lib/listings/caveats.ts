@@ -1,28 +1,29 @@
-const WORD_RE = /[\p{L}\p{N}]+/gu;
 const TRAILING_PUNCT_RE = /[.!?]$/;
-const SENTENCE_SPLIT_RE = /[.!?](?:\s|$)/;
 
-/**
- * True when a short unpunctuated badge ("Taxes and fees not included") is already
- * restated in most of the same words by the opening sentence of `next`.
- */
+// Only suppress a known exclusion when the note actually states that exclusion.
+// Word overlap alone can erase a price or a warning such as "Taxes and fees not included".
 export function isRedundantCaveatBadge(badge: string, next: string): boolean {
-  if (TRAILING_PUNCT_RE.test(badge)) return false;
-  const own = badge.toLocaleLowerCase("vi").match(WORD_RE);
-  if (!own?.length) return false;
-  const firstSentence = next.split(SENTENCE_SPLIT_RE)[0] ?? "";
-  const said = new Set(firstSentence.toLocaleLowerCase("vi").match(WORD_RE) ?? []);
-  let hits = 0;
-  for (const w of own) {
-    if (said.has(w)) hits += 1;
+  const opening = next.split(/[.!?;](?:\s|$)/, 1)[0]!.trim().toLowerCase().replace(/\s+/g, " ");
+  const label = badge.toLowerCase();
+  if (label === "taxes and fees not included" || label === "taxes and management fees not included") {
+    const subject = opening
+      .replace(/^(?:(?:the )?(?:rent|price) (?:excludes|does not include)|not inclusive of) (?:any )?/, "")
+      .replace(/ (?:are )?not included(?: in (?:the )?(?:rent|price))?$/, "");
+    if (subject === opening) return false;
+    return label.includes("management")
+      ? /^(?:taxes and management fees?|management fees?, (?:utilities, )?and taxes)$/.test(subject)
+      : /^taxes (?:and|or) fees$/.test(subject);
   }
-  return hits / own.length >= 0.6;
+  if (label === "chưa bao gồm thuế và phí" || label === "chưa bao gồm thuế và phí quản lý") {
+    const subject = opening.replace(/^(?:giá (?:thuê|bán) )?(?:chưa|không) bao gồm /, "");
+    if (subject === opening) return false;
+    return label.endsWith("quản lý")
+      ? /^(?:thuế và phí quản lý|phí quản lý, điện nước và thuế phát sinh)$/.test(subject)
+      : /^thuế (?:và phí|hay bất kỳ loại phí nào)$/.test(subject);
+  }
+  return false;
 }
 
-/**
- * Join caveats as sentences. A short badge ("Taxes and fees not included") is omitted
- * only when the sentence after it says the same in most of the same words; otherwise it stays.
- */
 export function joinCaveats(caveats: readonly string[]): string {
   const kept = caveats.filter((caveat, i) => {
     const next = caveats[i + 1];

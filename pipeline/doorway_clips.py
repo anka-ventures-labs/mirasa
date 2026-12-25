@@ -484,14 +484,18 @@ def extract_evidence(
         for stale in hero_dir.glob("hero_*.jpg"):
             stale.unlink()
     hero_dir.mkdir(parents=True, exist_ok=True)
-    with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 2)) as pool:
-        frames = list(pool.map(lambda h: extract_frame(video, h["t_sec"]), heroes))
-    for hero, frame in zip(heroes, frames):
+    # Keep at most one full-resolution frame per worker, even on long walkthroughs.
+    def save_hero(hero):
+        frame = extract_frame(video, hero["t_sec"])
         if frame is None:
-            continue
+            return
         hero["file"] = f"hero_{hero['segment']}_{hero['rank']}_t{hero['t_sec']:05.1f}s.jpg"
         hero["path"] = str(hero_dir / hero["file"])
-        frame.save(hero_dir / hero["file"], quality=92)
+        with frame:
+            frame.save(hero["path"], quality=92)
+
+    with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 2)) as pool:
+        list(pool.map(save_hero, heroes))
     return {
         "video": info,
         "event_source": source,

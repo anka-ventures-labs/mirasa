@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT))
 
 from foundation import compile as compiler  # noqa: E402
 from foundation.exterior import build as outside  # noqa: E402
-from foundation.exterior import pano, project  # noqa: E402
+from foundation.exterior import align, pano, project  # noqa: E402
 from foundation.kit import batch, blueprint, budgets, pack  # noqa: E402
 from foundation.materials import probes, surface  # noqa: E402
 
@@ -59,6 +59,21 @@ def cached(name, tail):
 
 
 class ExteriorTests(unittest.TestCase):
+    def test_batched_agreement_preserves_seeded_frame_sequence(self):
+        rng = np.random.default_rng(8)
+        p = rng.normal(size=(60, 3))
+        p /= np.linalg.norm(p, axis=1, keepdims=True)
+        q = p + rng.normal(size=p.shape) * 0.004
+        q /= np.linalg.norm(q, axis=1, keepdims=True)
+        old, new = np.random.default_rng(7), np.random.default_rng(7)
+        for _ in range(2):
+            fits = []
+            for _ in range(50):
+                pick = old.choice(len(p), 2, replace=False)
+                rotation = align.rotation(p[pick], q[pick])
+                fits.append(np.linalg.norm(p @ rotation.T - q, axis=1) * 750 < 3)
+            np.testing.assert_array_equal(align.agree(p, q, 750, 3, new, 50), max(fits, key=np.sum))
+
     def test_generic_is_the_safe_default(self):
         for spec in (None, {"mode": "generic", "schema": "mirasa.unit-exterior/1"}):
             unit, chosen, _ = blueprint.load(SMOKE)
@@ -209,6 +224,12 @@ class Labelled:
 
 
 class ProbeTests(unittest.TestCase):
+    def test_capture_rounded_before_float32_cast(self):
+        world = Labelled()
+        world.n = np.zeros((1, 3))
+        probe = dict(pos=[4.12345, 1.5, 4.1], size=[2, 3, 4])
+        self.assertEqual(probes.World.free(world, probe)[0], [4.1235, 1.55, 4.1])
+
     def atlas(self, n):
         raw, block = probes.cube(Labelled(), (0, 0, 0), n)
         return probes.encode(raw, block)
@@ -286,6 +307,12 @@ class PackTests(unittest.TestCase):
             path.write_bytes(gdpc(files).replace(b"scene", b"scEne"))
             with self.assertRaisesRegex(ValueError, "Damaged"):
                 pack.entries(path)
+            path.write_bytes(gdpc({"broken.ctex": b"oops"}))
+            with self.assertRaisesRegex(ValueError, "Unexpected texture format"):
+                pack.memory(path)
+            path.write_bytes(gdpc({"sky0.bin": b"oops"}))
+            with self.assertRaises(OSError):
+                pack.memory(path)
 
     def test_tiers_write_explicit_settings(self):
         rng = np.random.default_rng(3)

@@ -195,17 +195,18 @@ class World:
         (x, y, z), (w, h, l) = probe["pos"], probe["size"]
         floor = y - h / 2
         t = np.linspace(-0.3, 0.3, 7)
-        grid = np.array([(x + a * w, floor + e, z + b * l) for e in (1.55, 1.3) for a in t for b in t], "f4")
+        # Only the Embree inputs are single precision. Score and round the original positions.
+        grid = np.array([(x + a * w, floor + e, z + b * l) for e in (1.55, 1.3) for a in t for b in t])
         spread = np.arange(256) + 0.5
         polar, turn = np.arccos(1 - 2 * spread / 256), np.pi * (1 + 5**0.5) * spread
-        d = np.stack([np.cos(turn) * np.sin(polar), np.cos(polar), np.sin(turn) * np.sin(polar)], 1).astype("f4")
+        d = np.stack([np.cos(turn) * np.sin(polar), np.cos(polar), np.sin(turn) * np.sin(polar)], 1)
         m = len(grid)
-        k, far, _, _ = self.hit(np.repeat(grid, 256, 0), np.tile(d, (m, 1)))
+        k, far, _, _ = self.hit(np.repeat(grid.astype("f4"), 256, 0), np.tile(d.astype("f4"), (m, 1)))
         k, far = k.reshape(m, 256), far.reshape(m, 256)
         known = k >= 0
         inside = (known & ((self.n[np.maximum(k, 0)] * d[None]).sum(2) > 0)).mean(1)
         near = np.where(known, far, np.inf).min(1)
-        near = np.where(known.any(1), near, 9.0)
+        near = np.where(known.any(1), near, 9.0).astype(float)
         away = np.hypot((grid[:, 0] - x) / w, (grid[:, 2] - z) / l)
         values = np.minimum(near, 0.7) - 0.5 * away - 20 * (inside > 0.2)
         best = int(np.argmax(values))
