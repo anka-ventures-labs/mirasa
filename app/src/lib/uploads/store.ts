@@ -575,22 +575,24 @@ export function createPgUploadStore(
 
     async listDraftWithAssets(draftId: string) {
       const pool = getDbPool();
-      const draftRes = await pool.query<DraftRow>(
-        `SELECT ${DRAFT_COLUMNS} FROM public.draft_access_v WHERE id = $1`,
-        [draftId],
-      );
+      const [draftRes, assetsRes] = await Promise.all([
+        pool.query<DraftRow>(
+          `SELECT ${DRAFT_COLUMNS} FROM public.draft_access_v WHERE id = $1`,
+          [draftId],
+        ),
+        pool.query<AssetRow>(
+          `SELECT ${ASSET_COLUMNS}
+             FROM public.media_assets
+            WHERE draft_id = $1
+              AND status <> 'deleted'
+              AND NOT EXISTS (SELECT 1 FROM public.expired_drafts_v WHERE draft_id = $1)
+            ORDER BY created_at ASC`,
+          [draftId],
+        ),
+      ]);
       if (!draftRes.rows[0]) {
         return null;
       }
-      const assetsRes = await pool.query<AssetRow>(
-        `SELECT ${ASSET_COLUMNS}
-           FROM public.media_assets
-          WHERE draft_id = $1
-            AND status <> 'deleted'
-            AND NOT EXISTS (SELECT 1 FROM public.expired_drafts_v WHERE draft_id = $1)
-          ORDER BY created_at ASC`,
-        [draftId],
-      );
       return {
         draft: mapDraftRow(draftRes.rows[0]),
         assets: assetsRes.rows.map(mapAssetRow),

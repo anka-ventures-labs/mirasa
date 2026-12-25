@@ -4,8 +4,11 @@
  * Zero external npm dependencies.
  */
 
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { openSync, readSync, closeSync, statSync } from "node:fs";
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
 
 const EXIF_SIG = Buffer.from("Exif\0\0", "ascii");
 const XMP_SIG = Buffer.from("http://ns.adobe.com/xap/1.0/\0", "ascii");
@@ -324,11 +327,18 @@ export function stripJpegMetadataLossless(buf) {
   return Buffer.concat(outChunks);
 }
 
-/**
- * Inspect top-level MP4 boxes to confirm `moov` appears before `mdat` (+faststart),
- * and optionally inspect streams/metadata with `ffprobe`.
- */
-export function inspectMp4File(filePath, { useFfprobe = true } = {}) {
+const FFPROBE_ARGS = [
+  "-v",
+  "quiet",
+  "-print_format",
+  "json",
+  "-show_format",
+  "-show_streams",
+];
+
+const FORBIDDEN_MP4_TAG_RE = /(location|gps|iso6709|make|model|apple|creation_time|com\.apple)/i;
+
+function inspectMp4Boxes(filePath) {
   const size = statSync(filePath).size;
   const fd = openSync(filePath, "r");
   let offset = 0;
@@ -357,33 +367,21 @@ export function inspectMp4File(filePath, { useFfprobe = true } = {}) {
   }
 
   const fastStart = moovOffset !== -1 && (mdatOffset === -1 || moovOffset < mdatOffset);
-  const findings = [];
-  if (!fastStart) {
-    findings.push("MP4 moov atom does not precede mdat (not +faststart)");
-  }
+  const findings = fastStart ? [] : ["MP4 moov atom does not precede mdat (not +faststart)"];
+  return { validMp4: moovOffset !== -1, fastStart, bytes: size, findings };
+}
 
+function finalizeMp4Inspection(base, ffprobeRaw) {
   let width = null;
   let height = null;
   let durationSec = null;
   let codec = null;
   let audioStripped = true;
+  const findings = [...base.findings];
 
-  if (useFfprobe) {
+  if (ffprobeRaw) {
     try {
-      const raw = execFileSync(
-        "ffprobe",
-        [
-          "-v",
-          "quiet",
-          "-print_format",
-          "json",
-          "-show_format",
-          "-show_streams",
-          filePath,
-        ],
-        { encoding: "utf8", timeout: 15_000 },
-      );
-      const parsed = JSON.parse(raw);
+      const parsed = JSON.parse(ffprobeRaw);
       const streams = Array.isArray(parsed.streams) ? parsed.streams : [];
       const audioStreams = streams.filter((s) => s.codec_type === "audio");
       const videoStream = streams.find((s) => s.codec_type === "video");
@@ -408,27 +406,63 @@ export function inspectMp4File(filePath, { useFfprobe = true } = {}) {
         durationSec = Math.round(rawDur * 100) / 100;
       }
 
-      const formatTags = parsed.format?.tags ?? {};
-      const forbiddenTagPattern = /(location|gps|iso6709|make|model|apple|creation_time|com\.apple)/i;
-      for (const key of Object.keys(formatTags)) {
-        if (forbiddenTagPattern.test(key)) {
+      for (const key of Object.keys(parsed.format?.tags ?? {})) {
+        if (FORBIDDEN_MP4_TAG_RE.test(key)) {
           findings.push(`Forbidden MP4 metadata tag present: ${key}`);
         }
       }
     } catch {
-      // ffprobe unavailable or failed; rely on box inspection
+      // ffprobe output invalid; rely on box inspection
     }
   }
 
   return {
-    validMp4: moovOffset !== -1,
-    fastStart,
+    validMp4: base.validMp4,
+    fastStart: base.fastStart,
     audioStripped,
     codec,
     width,
     height,
     durationSec,
-    bytes: size,
+    bytes: base.bytes,
     findings,
   };
+}
+
+/**
+ * Inspect top-level MP4 boxes to confirm `moov` appears before `mdat` (+faststart),
+ * and optionally inspect streams/metadata with `ffprobe`.
+ */
+export function inspectMp4File(filePath, { useFfprobe = true } = {}) {
+  const base = inspectMp4Boxes(filePath);
+  let raw = null;
+  if (useFfprobe) {
+    try {
+      raw = execFileSync("ffprobe", [...FFPROBE_ARGS, filePath], {
+        encoding: "utf8",
+        timeout: 15_000,
+      });
+    } catch {
+      // ffprobe unavailable or failed; rely on box inspection
+    }
+  }
+  return finalizeMp4Inspection(base, raw);
+}
+
+/** Async counterpart so `ffprobe` runs off the event loop in parallel with other checks. */
+export async function inspectMp4FileAsync(filePath, { useFfprobe = true } = {}) {
+  const base = inspectMp4Boxes(filePath);
+  let raw = null;
+  if (useFfprobe) {
+    try {
+      const { stdout } = await execFileAsync("ffprobe", [...FFPROBE_ARGS, filePath], {
+        encoding: "utf8",
+        timeout: 15_000,
+      });
+      raw = stdout;
+    } catch {
+      // ffprobe unavailable or failed; rely on box inspection
+    }
+  }
+  return finalizeMp4Inspection(base, raw);
 }

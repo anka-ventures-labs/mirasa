@@ -19,15 +19,18 @@ session-logs/2026-12-22-t1ab-vessels-brotli.md.
 """
 
 from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
 from pathlib import Path
 import argparse
+import io
 import json
-from hashlib import sha256
+import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import zipfile
 
 from PIL import Image
@@ -194,6 +197,26 @@ def flag(value):
     return str(bool(value)).lower()
 
 
+with zipfile.ZipFile(template) as _archive:
+    TEMPLATE_ENGINE = {name: _archive.read(name.replace("index", "godot", 1)) for name in ENGINE}
+
+_SKIES_SCALED = {}
+
+
+def _stage_sky(name, limit):
+    key = (name, limit)
+    if key not in _SKIES_SCALED:
+        with Image.open(src / name) as sky:
+            if max(sky.size) > limit:
+                sky.thumbnail((limit, limit), Image.Resampling.LANCZOS)
+                buf = io.BytesIO()
+                sky.save(buf, "WEBP", quality=90, method=6)
+                _SKIES_SCALED[key] = buf.getvalue()
+            else:
+                _SKIES_SCALED[key] = None
+    return _SKIES_SCALED[key]
+
+
 def project(tier):
     """A clean project for one pack. Return the names of its textures."""
     plan = surface.TIERS[tier]
@@ -204,10 +227,9 @@ def project(tier):
         shutil.copy(src / name, dest / name)
     (dest / "main.tscn").write_text(scene)
     for name in SKIES:
-        with Image.open(src / name) as sky:
-            if max(sky.size) > plan["sky"]:
-                sky.thumbnail((plan["sky"], plan["sky"]), Image.Resampling.LANCZOS)
-                sky.save(dest / name, "WEBP", quality=90, method=6)
+        data = _stage_sky(name, plan["sky"])
+        if data is not None:
+            (dest / name).write_bytes(data)
     made = surface.stage(root / "tex", dest / "tex", frame["maps"], frame["heroes"], tier)
     if "lightmap" in frame:
         # Every pack takes the Web tier: its own pages, and the scene whose UV2 fits them.
@@ -261,18 +283,15 @@ def export(tier, folder):
     made = names(folder)
     if made != {"index.html", "index.pck", *ENGINE} | STOCK:
         raise ValueError(f"Unexpected Godot Web export: {sorted(made)}")
-    with zipfile.ZipFile(template) as archive:
-        for name in ENGINE:
-            if (
-                archive.read(name.replace("index", "godot", 1))
-                != (folder / name).read_bytes()
-            ):
-                raise ValueError(f"Engine file differs from the template: {name}")
-    contents = pack.names(folder / "index.pck")
-    if contents != set(SOURCES) | {"project.binary"} | textures:
-        odd = contents ^ (set(SOURCES) | {"project.binary"} | textures)
-        raise ValueError(f"Unexpected files in the {tier} pack: {sorted(odd)}")
-    used = pack.memory(folder / "index.pck")
+    for name in ENGINE:
+        if TEMPLATE_ENGINE[name] != (folder / name).read_bytes():
+            raise ValueError(f"Engine file differs from the template: {name}")
+    with pack.Pack(folder / "index.pck") as pck:
+        contents = pck.names()
+        if contents != set(SOURCES) | {"project.binary"} | textures:
+            odd = contents ^ (set(SOURCES) | {"project.binary"} | textures)
+            raise ValueError(f"Unexpected files in the {tier} pack: {sorted(odd)}")
+        used = pck.memory()
     wrong = {n: t["format"] for n, t in used["textures"].items()
              if t["family"] not in ALLOWED[tier]}  # fmt: skip
     if wrong:
@@ -376,22 +395,43 @@ for photo in photos:
     shutil.copyfile(original, stage / photo["src"])
 
 
-def compress(path):
-    """Write path.br and prove that it decodes to the same bytes."""
-    packed = path.with_name(path.name + ".br")
-    subprocess.run(
-        ["brotli", f"--quality={QUALITY}", f"--lgwin={WINDOW}"]
-        + ["--no-copy-stat", "-o", packed, path],
-        check=True,
-    )
-    with subprocess.Popen(["brotli", "-dc", packed], stdout=subprocess.PIPE) as run:
+def _brotli_cache_dir():
+    base = os.environ.get("XDG_CACHE_HOME") or "~/.cache"
+    return Path(base).expanduser() / "mirasa/brotli"
+
+
+def _decode_sha(path):
+    with subprocess.Popen(["brotli", "-dc", path], stdout=subprocess.PIPE) as run:
         h = sha256()
         while block := run.stdout.read(1 << 20):
             h.update(block)
-    if run.returncode or h.hexdigest() != digest(path):
+    return None if run.returncode else h.hexdigest()
+
+
+def compress(path, raw_sha, brotli_ver):
+    """Write path.br (using content-addressed cache when valid) and verify round-trip."""
+    packed = path.with_name(path.name + ".br")
+    cache_dir = _brotli_cache_dir()
+    cached = cache_dir / f"{raw_sha}-v{brotli_ver}-q{QUALITY}-w{WINDOW}.br"
+    if cached.is_file() and _decode_sha(cached) == raw_sha:
+        shutil.copyfile(cached, packed)
+        packed.chmod(0o644)
+        return packed
+    subprocess.run(
+        ["brotli", f"--quality={QUALITY}", f"--lgwin={WINDOW}", "--no-copy-stat", "-o", packed, path],
+        check=True,
+    )
+    if _decode_sha(packed) != raw_sha:
         raise ValueError(f"Brotli round trip failed: {path.name}")
     # brotli leaves the file readable by its owner alone, which a web server is not.
     packed.chmod(0o644)
+    try:
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        tmp = cache_dir / f".{raw_sha}.{os.getpid()}.{threading.get_ident()}.tmp"
+        shutil.copyfile(packed, tmp)
+        os.replace(tmp, cached)
+    except OSError:
+        pass
     return packed
 
 
@@ -399,8 +439,8 @@ def version(*cmd):
     return subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
 
 
-def facts(path):
-    return {"bytes": path.stat().st_size, "sha256": digest(path)}
+def facts(path, sha=None):
+    return {"bytes": path.stat().st_size, "sha256": sha or digest(path)}
 
 
 def deliver(folder):
@@ -427,32 +467,36 @@ def deliver(folder):
     page = page.replace(engine_script, f'<script src="{base}.js"></script>')
     (player / "index.html").write_text(page)
 
-    # The largest two take the time, and each needs about 250 MB.
+    brotli_ver = version("brotli", "--version").split()[-1]
+    raw_shas = identities | {n: digest(player / n) for n in ("index.html", *PACKS)}
     large = sorted(
-        [player / n for n in ("index.html", *PACKS, *ENGINE)],
-        key=lambda path: -path.stat().st_size,
+        [(player / n, raw_shas[n]) for n in ("index.html", *PACKS, *ENGINE)],
+        key=lambda item: -item[0].stat().st_size,
     )
-    with ThreadPoolExecutor(2) as pool:
-        list(pool.map(compress, large))
+    workers = min(4, os.cpu_count() or 2)
+    with ThreadPoolExecutor(workers) as pool:
+        list(pool.map(lambda item: compress(item[0], item[1], brotli_ver), large))
 
     shared = folder / "engine" / engine
     shared.mkdir(parents=True)
+    br_facts = {}
     for name in ENGINE:
         for file in (name, name + ".br"):
             shutil.copyfile(player / file, shared / file)
+        br_facts[name] = facts(player / (name + ".br"))
     manifest = {
         "schema": "mirasa.engine/1",
         "engine_id": engine,
         "godot_version": version("godot", "--version").strip(),
         "template_sha256": digest(template),
         "brotli": {
-            "version": version("brotli", "--version").split()[-1],
+            "version": brotli_ver,
             "quality": QUALITY,
             "lgwin": WINDOW,
         },
         "files": {
-            name: facts(player / name)
-            | {"content_type": kind, "br": facts(player / (name + ".br"))}
+            name: facts(player / name, identities[name])
+            | {"content_type": kind, "br": br_facts[name]}
             for name, kind in ENGINE.items()
         },
     }
@@ -466,10 +510,7 @@ def deliver(folder):
         if (root / name).is_file() and not (root / name).is_symlink():
             shutil.copyfile(root / name, folder / name)
     for name in (*PACKS, *ENGINE):
-        raw, small = (
-            facts(player / name)["bytes"],
-            facts(player / (name + ".br"))["bytes"],
-        )
+        raw, small = (player / name).stat().st_size, (player / (name + ".br")).stat().st_size
         print(f"{name}: {raw} bytes, {small} with Brotli")
 
 

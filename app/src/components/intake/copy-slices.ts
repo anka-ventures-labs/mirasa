@@ -83,10 +83,16 @@ export function intentLabels(locale: Locale): IntakeUiCopy["intent"] {
   };
 }
 
+const intakeUiCopyCache = new Map<Locale, IntakeUiCopy>();
+const createLandingCopyCache = new Map<Locale, CreateLandingCopy>();
+const rightsDigestCache = new Map<Locale, Promise<string>>();
+
 export function buildIntakeUiCopy(locale: Locale): IntakeUiCopy {
+  const cached = intakeUiCopyCache.get(locale);
+  if (cached) return cached;
   const copy = getCopy(locale);
   const F = copy.listing.fact_states;
-  return {
+  const built: IntakeUiCopy = {
     intake: copy.intake,
     supportEmail: copy.site.footer.support_email,
     common: {
@@ -127,11 +133,15 @@ export function buildIntakeUiCopy(locale: Locale): IntakeUiCopy {
       chat_messages_remaining: copy.auth_account.account.chat_messages_remaining,
     },
   };
+  intakeUiCopyCache.set(locale, built);
+  return built;
 }
 
 export function buildCreateLandingCopy(locale: Locale): CreateLandingCopy {
+  const cached = createLandingCopyCache.get(locale);
+  if (cached) return cached;
   const copy = getCopy(locale);
-  return {
+  const built: CreateLandingCopy = {
     landing: copy.intake.landing,
     sampleCta: copy.landing.hero.view_listing_cta,
     referral: { card_title: copy.auth_account.referral.card_title, card_body: copy.auth_account.referral.card_body },
@@ -153,6 +163,8 @@ export function buildCreateLandingCopy(locale: Locale): CreateLandingCopy {
       rate_limited: copy.common.rate_limited,
     },
   };
+  createLandingCopyCache.set(locale, built);
+  return built;
 }
 
 /** The exact attestation text the review card shows, in display order. */
@@ -167,6 +179,11 @@ export function rightsNoticeVersion(locale: Locale): string {
   return `mirasa-copy/${COPY_VERSION}:${RIGHTS_NOTICE_KEY}:${locale}`;
 }
 
-export async function rightsNoticeDigest(locale: Locale): Promise<string> {
-  return digestNotice(rightsNoticeText(locale));
+export function rightsNoticeDigest(locale: Locale): Promise<string> {
+  let cached = rightsDigestCache.get(locale);
+  if (!cached) {
+    cached = digestNotice(rightsNoticeText(locale));
+    rightsDigestCache.set(locale, cached);
+  }
+  return cached;
 }

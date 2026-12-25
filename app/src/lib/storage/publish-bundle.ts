@@ -1,6 +1,4 @@
 import { createHash } from "node:crypto";
-import { Readable, Writable } from "node:stream";
-import { pipeline } from "node:stream/promises";
 import { createBrotliDecompress } from "node:zlib";
 import { sha256Hex } from "@/lib/security/verify";
 import {
@@ -28,7 +26,6 @@ import { SourceObjectChangedError, type StoragePort } from "./types";
 
 const MiB = 1024 * 1024;
 const MAX_MANIFEST_BYTES = 4 * MiB;
-/** Same as the largest object staging-sign accepts. */
 const MAX_FILE_BYTES = 256 * MiB;
 /** Input, output and total work of Brotli decoding. Today's pack is 18 MiB, 42 MiB decoded. */
 export const SIDECAR_LIMITS = {
@@ -36,6 +33,9 @@ export const SIDECAR_LIMITS = {
   decodedBytes: 128 * MiB,
   totalBytes: 512 * MiB,
 } as const;
+
+const PUBLISH_CONCURRENCY = 5;
+const ROOT_JPEG_PATHS = new Set(["poster.jpg", "tour-still.jpg", "og.jpg"]);
 
 export interface BundleRejection {
   ok: false;
@@ -66,34 +66,110 @@ export type VerifiedStaging = {
   etags: ReadonlyMap<string, string>;
 };
 
-/** Does `encoded` decode to exactly this file? Stops as soon as the output is too long. */
-async function decodesTo(encoded: Buffer, identity: TourBundleFileEntry): Promise<boolean> {
-  const hash = createHash("sha256");
-  let bytes = 0;
+async function runConcurrent<T>(
+  items: readonly T[],
+  fn: (item: T) => Promise<BundleRejection | null>,
+): Promise<BundleRejection | null> {
+  let next = 0;
+  let rejection: BundleRejection | null = null;
+  let failure: { error: unknown } | undefined;
+  const worker = async () => {
+    while (!rejection && !failure && next < items.length) {
+      try {
+        const res = await fn(items[next++]);
+        if (res && !rejection) rejection = res;
+      } catch (err) {
+        failure ??= { error: err };
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(PUBLISH_CONCURRENCY, items.length) }, worker));
+  if (failure) throw failure.error;
+  return rejection;
+}
+
+/** Single-pass streaming SHA-256 + Brotli decode with expansion-bomb and trailing-byte guards. */
+async function verifySidecarStream(
+  stream: ReadableStream<Uint8Array>,
+  file: TourBundleFileEntry,
+  identity: TourBundleFileEntry,
+): Promise<"ok" | "staged_digest_mismatch" | "sidecar_decode_mismatch"> {
+  const encodedHash = createHash("sha256");
+  const decodedHash = createHash("sha256");
   const decoder = createBrotliDecompress();
+  let encodedBytes = 0;
+  let decodedBytes = 0;
+  let decodeFailed = false;
+  let decoderClosed = false;
+
+  const decoderDone = new Promise<void>((resolve) => {
+    const finish = () => {
+      decoderClosed = true;
+      resolve();
+    };
+    decoder.once("end", finish).once("close", finish).once("error", () => {
+      decodeFailed = true;
+      finish();
+    });
+  });
+
+  decoder.on("data", (chunk: Buffer) => {
+    if (decodeFailed) return;
+    decodedBytes += chunk.byteLength;
+    if (decodedBytes > identity.bytes) {
+      decodeFailed = true;
+      decoder.destroy();
+    } else {
+      decodedHash.update(chunk);
+    }
+  });
+
+  const reader = stream.getReader();
   try {
-    await pipeline(
-      Readable.from([encoded]),
-      decoder,
-      new Writable({
-        write(chunk: Buffer, _encoding, done) {
-          bytes += chunk.byteLength;
-          if (bytes > identity.bytes) return done(new Error("Decoded output too long"));
-          hash.update(chunk);
-          done();
-        },
-      }),
-    );
-  } catch {
-    // The input is already in memory, so this can only be the data's fault.
-    return false;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value?.byteLength) continue;
+      encodedBytes += value.byteLength;
+      if (encodedBytes > file.bytes) {
+        decoder.destroy();
+        await reader.cancel().catch(() => undefined);
+        await decoderDone;
+        return "staged_digest_mismatch";
+      }
+      encodedHash.update(value);
+      if (!decodeFailed && !decoderClosed && !decoder.write(value)) {
+        await new Promise<void>((resolve) => {
+          const onEvent = () => {
+            decoder.off("drain", onEvent).off("close", onEvent).off("error", onEvent);
+            resolve();
+          };
+          decoder.once("drain", onEvent).once("close", onEvent).once("error", onEvent);
+        });
+      }
+    }
+  } catch (error) {
+    decoder.destroy();
+    await decoderDone;
+    throw error;
+  } finally {
+    reader.releaseLock();
   }
-  // Node ignores bytes after the end of the stream. A browser may not.
-  return (
-    decoder.bytesWritten === encoded.byteLength &&
-    bytes === identity.bytes &&
-    hash.digest("hex") === identity.sha256
-  );
+
+  if (encodedBytes !== file.bytes || encodedHash.digest("hex") !== file.sha256) {
+    decoder.destroy();
+    await decoderDone;
+    return "staged_digest_mismatch";
+  }
+  if (!decodeFailed && !decoderClosed) decoder.end();
+  await decoderDone;
+
+  return !decodeFailed &&
+    decoder.bytesWritten === file.bytes &&
+    decodedBytes === identity.bytes &&
+    decodedHash.digest("hex") === identity.sha256
+    ? "ok"
+    : "sidecar_decode_mismatch";
 }
 
 function checkLimits(files: readonly TourBundleFileEntry[]): BundleRejection | null {
@@ -114,10 +190,6 @@ function checkLimits(files: readonly TourBundleFileEntry[]): BundleRejection | n
   return null;
 }
 
-/**
- * A player that loads `/engine/<id>/index` works only if that engine has been released, and
- * only together with the files it was exported with. Read-only: publishing never adds one.
- */
 async function checkSharedEngine(shell: string, input: StagedBundleInput): Promise<BundleRejection | null> {
   const mentions = shell.match(/\/engine\//g)?.length ?? 0;
   if (mentions === 0) {
@@ -168,11 +240,6 @@ async function checkSharedEngine(shell: string, input: StagedBundleInput): Promi
   return null;
 }
 
-/**
- * Check `bundle.json` and every listed file in staging: presence, length and SHA-256, that
- * photographs carry no metadata, that each Brotli sibling decodes to the file it stands for,
- * and that a shared engine is approved.
- */
 export async function verifyStagedBundle(
   input: StagedBundleInput,
 ): Promise<VerifiedStaging | BundleRejection> {
@@ -198,46 +265,47 @@ export async function verifyStagedBundle(
 
   const byPath = new Map(manifest.files.map((file) => [file.path, file]));
   const etags = new Map<string, string>();
-  for (const file of manifest.files) {
+
+  const rejection = await runConcurrent(manifest.files, async (file) => {
     const object = await storage.getObjectStream({
       bucket: privateBucket,
       key: `${stagingPrefix}${file.path}`,
     });
     if (!object) return reject("staged_object_missing", { path: file.path });
-    if (!object.etag) throw new Error("Missing staged object ETag");
+    if (!object.etag) {
+      await object.body.cancel().catch(() => undefined);
+      throw new Error("Missing staged object ETag");
+    }
     etags.set(file.path, object.etag);
+
+    const source = sidecarSourceOf(file.path);
+    if (source) {
+      const outcome = await verifySidecarStream(object.body, file, byPath.get(source)!);
+      return outcome === "ok" ? null : reject(outcome, { path: file.path });
+    }
+
+    const isPhoto = file.path.startsWith("godot/photos/") || ROOT_JPEG_PATHS.has(file.path);
+    const isShell = file.path === "godot/index.html";
+    if (!isPhoto && !isShell) {
+      return (await streamMatches(object.body, file)) ? null : reject("staged_digest_mismatch", { path: file.path });
+    }
 
     const bytes = await readStreamToBuffer(object.body, file.bytes);
     if (bytes?.byteLength !== file.bytes || sha256Hex(bytes) !== file.sha256) {
       return reject("staged_digest_mismatch", { path: file.path });
     }
-
-    const source = sidecarSourceOf(file.path);
-    if (source && !(await decodesTo(bytes, byPath.get(source)!))) {
-      return reject("sidecar_decode_mismatch", { path: file.path });
-    }
-
-    if (file.path.startsWith("godot/photos/") || ["poster.jpg", "tour-still.jpg", "og.jpg"].includes(file.path)) {
+    if (isPhoto) {
       const inspection = inspectJpegBufferMetadata(bytes);
       if (!inspection.validJpeg || inspection.hasForbiddenMetadata) {
         return reject("staged_photo_metadata_violation", { path: file.path, findings: inspection.findings });
       }
     }
+    return isShell ? checkSharedEngine(bytes.toString("utf8"), input) : null;
+  });
 
-    if (file.path === "godot/index.html") {
-      const refused = await checkSharedEngine(bytes.toString("utf8"), input);
-      if (refused) return refused;
-    }
-  }
-  return { ok: true, etags };
+  return rejection ?? { ok: true, etags };
 }
 
-/**
- * Copy the verified objects to `public/tours/<propertyId>/<bundleSha>/`, then read every copy
- * back. Call it before the database points at the prefix, and stop when it returns a
- * rejection. The prefix is named after its content and may already be live for this home, so
- * an object that is already right is left alone and nothing unverified ever replaces one.
- */
 export async function promoteVerifiedBundle(
   input: StagedBundleInput & { etags: ReadonlyMap<string, string>; propertyId: string },
 ): Promise<BundleRejection | null> {
@@ -249,7 +317,6 @@ export async function promoteVerifiedBundle(
       key: buildPublicTourKey(propertyId, bundleSha256, file.path),
     });
     if (!object) return false;
-    // A stored Content-Encoding would describe the object twice once it is served.
     if (object.contentEncoding || object.contentLength !== file.bytes) {
       await object.body.cancel().catch(() => undefined);
       return false;
@@ -257,8 +324,8 @@ export async function promoteVerifiedBundle(
     return streamMatches(object.body, file);
   };
 
-  for (const file of manifest.files) {
-    if (await isPromoted(file)) continue;
+  const refused = await runConcurrent(manifest.files, async (file) => {
+    if (await isPromoted(file)) return null;
     try {
       await storage.copyObject({
         sourceEtag: input.etags.get(file.path)!,
@@ -273,7 +340,9 @@ export async function promoteVerifiedBundle(
       if (!(err instanceof SourceObjectChangedError)) throw err;
       return reject("staged_object_changed", { path: file.path }, 409);
     }
-  }
+    return (await isPromoted(file)) ? null : reject("promoted_digest_mismatch", { path: file.path }, 409);
+  });
+  if (refused) return refused;
 
   // Kept beside the files for recovery. The media route never serves it.
   await storage.putObject({
@@ -283,9 +352,5 @@ export async function promoteVerifiedBundle(
     contentType: "application/json; charset=utf-8",
     cacheControl: "no-store",
   });
-
-  for (const file of manifest.files) {
-    if (!(await isPromoted(file))) return reject("promoted_digest_mismatch", { path: file.path }, 409);
-  }
   return null;
 }

@@ -337,27 +337,28 @@ export function createPgIntakeStore(
       assets: IntakeMediaAssetRecord[];
     } | null> {
       const pool = getPoolForStore();
-      const draftRes = await pool.query<DraftRow>(
-        `SELECT id, account_id, status, payload_json, total_bytes, created_at, updated_at
-           FROM public.draft_access_v
-          WHERE id = $1::uuid
-          LIMIT 1`,
-        [draftId],
-      );
+      const [draftRes, assetsRes] = await Promise.all([
+        pool.query<DraftRow>(
+          `SELECT id, account_id, status, payload_json, total_bytes, created_at, updated_at
+             FROM public.draft_access_v
+            WHERE id = $1::uuid
+            LIMIT 1`,
+          [draftId],
+        ),
+        pool.query<AssetRow>(
+          `SELECT id, draft_id, account_id, kind, s3_key, original_filename,
+                  declared_mime, detected_mime, size_bytes, sha256, status,
+                  created_at, completed_at
+             FROM public.media_assets
+            WHERE draft_id = $1::uuid
+              AND status <> 'deleted'
+              AND NOT EXISTS (SELECT 1 FROM public.expired_drafts_v WHERE draft_id = $1::uuid)
+            ORDER BY created_at ASC, id ASC`,
+          [draftId],
+        ),
+      ]);
       const draftRow = draftRes.rows[0];
       if (!draftRow) return null;
-
-      const assetsRes = await pool.query<AssetRow>(
-        `SELECT id, draft_id, account_id, kind, s3_key, original_filename,
-                declared_mime, detected_mime, size_bytes, sha256, status,
-                created_at, completed_at
-           FROM public.media_assets
-          WHERE draft_id = $1::uuid
-            AND status <> 'deleted'
-            AND NOT EXISTS (SELECT 1 FROM public.expired_drafts_v WHERE draft_id = $1::uuid)
-          ORDER BY created_at ASC, id ASC`,
-        [draftId],
-      );
 
       return {
         draft: mapDraftRow(draftRow),

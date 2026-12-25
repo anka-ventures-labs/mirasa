@@ -42,10 +42,12 @@ other P gates.
 
 import argparse
 import json
+import os
 import struct
 import subprocess
 import sys
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from pathlib import Path
 
@@ -82,13 +84,14 @@ INVENTORY = {
 # ---------- GLB ----------
 
 
-def load_glb(path):
-    """Return {node name: {material: arrays}} with translations applied."""
+def _load_glb(path):
+    """Return (nodes, sha256, doc, byte_size, raw_json_text) from one GLB read."""
     data = Path(path).read_bytes()
     magic, version, size, n, tag = struct.unpack_from("<4sIII4s", data)
     if (magic, version, size, tag) != (b"glTF", 2, len(data), b"JSON"):
         raise ValueError(f"Not a glTF 2.0 binary: {path}")
-    doc = json.loads(data[20 : 20 + n])
+    raw_json = data[20 : 20 + n].decode()
+    doc = json.loads(raw_json)
     buf = memoryview(data)[28 + n :]
 
     def accessor(i):
@@ -113,7 +116,13 @@ def load_glb(path):
                 color=a.get("COLOR_0"),
             )
         nodes[node["name"]] = prims
-    return nodes, sha256(data).hexdigest()
+    return nodes, sha256(data).hexdigest(), doc, len(data), raw_json
+
+
+def load_glb(path):
+    """Return {node name: {material: arrays}} with translations applied."""
+    nodes, digest, *_ = _load_glb(path)
+    return nodes, digest
 
 
 # ---------- rays from outside ----------
@@ -215,11 +224,11 @@ def staged(m, rays=192, bounces=8):
     hit = np.asarray(hit).reshape(len(n), rays)
     direct = np.zeros((len(n), 2))
     direct[:, 0] = np.where(hit < 0, np.where(d[..., 1] > 0, 1.0, 0.3), 0).mean(1)
-    for x, z in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-        way = np.array([x, 1, z]) / 2**0.5
-        lit = np.maximum(n @ way, 0)
-        far = np.ascontiguousarray(np.broadcast_to(way, start.shape), "f4")
-        direct[:, 1] += lit * (np.asarray(scene.run(start, far)) < 0)
+    ways = np.array([[1, 1, 0], [-1, 1, 0], [0, 1, 1], [0, 1, -1]], "f4") / 2**0.5
+    lamp_hit = np.asarray(
+        scene.run(np.tile(start, (4, 1)), np.repeat(ways, len(start), 0))
+    ).reshape(4, len(start))
+    direct[:, 1] = (np.maximum(ways @ n.T, 0) * (lamp_hit < 0)).sum(0)
     total = direct
     for _ in range(bounces):
         total = direct + GREY * np.where((hit >= 0)[..., None], total[hit], 0).mean(1)
@@ -389,7 +398,7 @@ def scene_file(build, frame):
     return only
 
 
-def baked_light(build, frame, nodes):
+def baked_light(build, frame, nodes, cached_pages=None):
     """Look up what the lightmap gives every vertex: sky, lamps, and the direct pools apart.
 
     A downlight right above a vase shines on its floor and past its sides, which says
@@ -398,7 +407,11 @@ def baked_light(build, frame, nodes):
 
     tiers = frame["lightmap"]["tiers"]
     tier = "native" if "native" in tiers else "web"
-    pages = Pages(Path(build), tier, tiers[tier])
+    pages = cached_pages.get(tier) if cached_pages else None
+    if pages is None:
+        pages = Pages(Path(build), tier, tiers[tier])
+        if cached_pages is not None:
+            cached_pages[tier] = pages
     for name, prims in nodes.items():
         page = frame["lightmap"]["pages"].get(name.rstrip("0123456789"), 0)
         for prim in prims.values():
@@ -406,11 +419,17 @@ def baked_light(build, frame, nodes):
                 prim["baked"] = pages.read(page, prim["light"].astype("f8") * pages.size)[:, :3]
 
 
-def verify(build, blueprint=None):
+def verify(build, blueprint=None, preloaded=None):
     """Run the gate on a build directory and return its report."""
     build = Path(build)
-    frame = json.loads((build / "web/unit_frame.json").read_text())
-    nodes, digest = load_glb(scene_file(build, frame))
+    if preloaded is None:
+        frame = json.loads((build / "web/unit_frame.json").read_text())
+        nodes, digest = load_glb(scene_file(build, frame))
+        cached_pages = None
+    else:
+        nodes, digest, frame, cached_pages = (
+            preloaded["nodes"], preloaded["digest"], preloaded["frame"], preloaded["pages"],
+        )
     report = dict(glb_sha256=digest, bodies=[], problems=[])
     problems = report["problems"]
     path = build / "solids.json"
@@ -420,7 +439,7 @@ def verify(build, blueprint=None):
         report["ok"] = False
         return report
     if "lightmap" in frame:
-        baked_light(build, frame, nodes)
+        baked_light(build, frame, nodes, cached_pages)
     solids = json.loads(path.read_text())
     if solids.get("schema") != SCHEMA or solids.get("glb_sha256") != digest:
         problems.append(("S4", "solids.json does not describe this GLB"))
@@ -430,7 +449,9 @@ def verify(build, blueprint=None):
     found = Counter()
     hollow, loose = set(), {}
     # Vessels first, so a prop is counted by its vessel and not by its decoration.
-    for body in sorted(solids["bodies"], key=lambda b: b["kind"] == "solid"):
+    ordered = sorted(solids["bodies"], key=lambda b: b["kind"] == "solid")
+    work = []
+    for body in ordered:
         prims = nodes[body["node"]]
         for span in body["spans"]:
             mask = covered.setdefault(
@@ -439,21 +460,32 @@ def verify(build, blueprint=None):
             )
             if body["kind"] != "receptacle":
                 mask[span["first"] : span["first"] + span["count"]] += 1
-        shape = gather(prims, body["spans"])
+        work.append((body, gather(prims, body["spans"]), prims))
+
+    def _run_body(item):
+        body, shape, prims = item
         issues, seen = check_body(body, shape)
-        problems += issues
-        # Tea, pumps and lids belong in or on their vessels. Decoration does not.
-        # A basin cannot opt out: a solid ball once filled one, and every gate passed.
         if body.get("clear") or "basin" in body["label"] and body["kind"] == "vessel":
             count = intruders(body, shape, prims)
             if count:
-                problems.append(
+                issues.append(
                     (
                         "S1",
                         f"{body['label']} {body['id']}: {count} triangles of another "
                         "body show inside the cavity",
                     )
                 )
+        return issues, seen
+
+    workers = min(4, os.cpu_count() or 2, max(1, len(work)))
+    if workers > 1 and len(work) > 1:
+        with ThreadPoolExecutor(workers) as pool:
+            checked = list(pool.map(_run_body, work))
+    else:
+        checked = [_run_body(item) for item in work]
+
+    for (body, _, _), (issues, seen) in zip(work, checked):
+        problems += issues
         if body["kind"] != "solid":
             found[body["label"]] += 1
             hollow.add(body["node"])
@@ -559,7 +591,7 @@ def acceptance(build, execute, previous, frame):
     return found
 
 
-def judge(args, report, skipped, absent):
+def judge(args, report, skipped, absent, preloaded=None):
     """Every gate of a unit, on data alone or on its build."""
     from foundation.kit import catalog, gates
 
@@ -570,14 +602,21 @@ def judge(args, report, skipped, absent):
     from foundation.kit import budgets, light, privacy
 
     build = args.build.resolve()
-    frame = json.loads((build / "web/unit_frame.json").read_text())
-    nodes, digest = load_glb(scene_file(build, frame))
-    plan = gates.built(args.unit, build, nodes, digest)
+    if preloaded is None:
+        frame = json.loads((build / "web/unit_frame.json").read_text())
+        nodes, digest, doc, glb_size, raw_json = _load_glb(scene_file(build, frame))
+        cached_pages = {}
+    else:
+        nodes, digest, frame = preloaded["nodes"], preloaded["digest"], preloaded["frame"]
+        doc, glb_size, raw_json, cached_pages = (
+            preloaded["doc"], preloaded["glb_size"], preloaded["raw_json"], preloaded["pages"],
+        )
+    plan = gates.built(args.unit, build, nodes, digest, frame=frame)
     # First the suites: the gates below read what they measured.
     played = acceptance(build, not args.no_run, args.previous, frame)
-    made = budgets.built(args.unit, build, nodes)
-    shone = light.built(build, nodes, frame)
-    kept = privacy.built(args.unit, build, frame)
+    made = budgets.built(args.unit, build, nodes, frame=frame, glb_info=(doc, glb_size))
+    shone = light.built(build, nodes, frame, digest=digest, glb_doc=doc, cached_pages=cached_pages)
+    kept = privacy.built(args.unit, build, frame, glb_json=raw_json)
     for part in (played, made, shone, kept):
         plan["problems"] += part["problems"]
         skipped.update(part["skipped"])
@@ -612,16 +651,20 @@ def main():
     # Say what did not run, and what cannot apply, rather than leave either out.
     skipped, absent = {}, {}
     report = dict(schema="mirasa.verify/1", bodies=[], problems=[])
+    preloaded = None
     if args.build:
+        frame = json.loads((args.build / "web/unit_frame.json").read_text())
+        nodes, digest, doc, glb_size, raw_json = _load_glb(scene_file(args.build, frame))
+        preloaded = dict(nodes=nodes, digest=digest, frame=frame, doc=doc, glb_size=glb_size, raw_json=raw_json, pages={})
         source = args.unit / "blueprint.json" if args.unit else args.blueprint
-        report |= verify(args.build, json.loads(source.read_text()) if source else None)
+        report |= verify(args.build, json.loads(source.read_text()) if source else None, preloaded=preloaded)
         if not report["bodies"]:
             tally = {check for check, _ in report["problems"]}
             absent.update({c: "no declared bodies" for c in GATES["S"] if c not in tally})
     else:
         skipped.update({c: "needs a build" for c in [*GATES["S"], "H4", *EXPORTED]})
     if args.unit:
-        plan = judge(args, report, skipped, absent)
+        plan = judge(args, report, skipped, absent, preloaded=preloaded)
         report["problems"] += plan["problems"]
         report["assumed"] = plan.get("assumed", [])
         if "assumed" not in plan:

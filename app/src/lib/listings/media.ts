@@ -5,8 +5,15 @@
  */
 import type { ListingV1, Locale, MediaEntry } from "./schema";
 
+const TRAILING_SLASH_RE = /\/+$/;
+const LEADING_SLASH_RE = /^\/+/;
+const SAFE_MEDIA_PATH_RE = /^(?!\/)(?!.*\.\.)[A-Za-z0-9_./-]+$/;
+const PHOTO_PATH_ID_RE = /photos\/([0-9a-f]{64})\.jpg$/;
+const HTTPS_URL_RE = /^https:\/\//i;
+const RENDER_IMAGE_RE = /\/(?:poster|tour-still|og)\.(?:jpe?g|png|webp|avif)$/i;
+
 function joinBase(base: string, rest: string): string {
-  return `${base.replace(/\/+$/, "")}/${rest.replace(/^\/+/, "")}`;
+  return `${base.replace(TRAILING_SLASH_RE, "")}/${rest.replace(LEADING_SLASH_RE, "")}`;
 }
 
 export function bundlePrefix(dossier: ListingV1, assetBase: string): string | null {
@@ -17,7 +24,7 @@ export function bundlePrefix(dossier: ListingV1, assetBase: string): string | nu
 export function bundleUrl(dossier: ListingV1, assetBase: string, path: string): string | null {
   const prefix = bundlePrefix(dossier, assetBase);
   if (!prefix) return null;
-  if (!/^(?!\/)(?!.*\.\.)[A-Za-z0-9_./-]+$/.test(path)) return null;
+  if (!SAFE_MEDIA_PATH_RE.test(path)) return null;
   return joinBase(prefix, path);
 }
 
@@ -49,7 +56,7 @@ export function sortedMedia(dossier: ListingV1, category: MediaEntry["media_cate
 /** Photo id is the 64-hex SHA-256 of the published file (`photos/<sha>.jpg`, §4.3). */
 export function photoId(media: MediaEntry): string | null {
   if (media.photo_id) return media.photo_id;
-  const match = /photos\/([0-9a-f]{64})\.jpg$/.exec(media.path);
+  const match = PHOTO_PATH_ID_RE.exec(media.path);
   return match ? match[1] : null;
 }
 
@@ -62,7 +69,7 @@ export function videoPosterUrl(dossier: ListingV1, assetBase: string, video: Med
   for (const raw of [video.poster_url, video.thumbnail_url]) {
     if (!raw) continue;
     let url: string | null = null;
-    if (/^https:\/\//i.test(raw)) {
+    if (HTTPS_URL_RE.test(raw)) {
       try {
         url = new URL(raw).toString();
       } catch {
@@ -71,7 +78,7 @@ export function videoPosterUrl(dossier: ListingV1, assetBase: string, video: Med
     } else {
       url = bundleUrl(dossier, assetBase, raw);
     }
-    if (!url || /\/(?:poster|tour-still|og)\.(?:jpe?g|png|webp|avif)$/i.test(url.split(/[?#]/)[0]!)) continue;
+    if (!url || RENDER_IMAGE_RE.test(url.split(/[?#]/)[0]!)) continue;
     return url;
   }
   return null;

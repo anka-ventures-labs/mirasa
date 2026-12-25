@@ -19,6 +19,9 @@ import type { StoragePort } from "./types";
  */
 
 const MAX_INVENTORY_BYTES = 64 * 1024;
+/** Bounded LRU of validated write-once approvals, scoped per StoragePort instance. */
+const MAX_CACHED_ENGINES = 32;
+const approvedEngineCaches = new WeakMap<StoragePort, Map<string, EngineInventory>>();
 
 const digest = z.string().regex(/^[0-9a-f]{64}$/);
 const stored = { bytes: z.number().int().min(1).max(256 * 1024 * 1024), sha256: digest };
@@ -70,12 +73,26 @@ export function computeEngineId(files: Record<EngineFilename, { sha256: string }
   );
 }
 
-/** The approval record of one engine, or null when it is not approved. */
+/**
+ * The approval record of one engine, or null when it is not approved.
+ * Validated write-once approvals are cached in a small bounded LRU per storage driver.
+ * Missing or invalid records are NEVER cached.
+ */
 export async function loadApprovedEngine(
   storage: StoragePort,
   bucket: string,
   engineId: string,
 ): Promise<EngineInventory | null> {
+  const cacheKey = `${bucket}\0${engineId}`;
+  let cache = approvedEngineCaches.get(storage);
+  const hit = cache?.get(cacheKey);
+  if (hit) {
+    // Refresh LRU recency
+    cache!.delete(cacheKey);
+    cache!.set(cacheKey, hit);
+    return hit;
+  }
+
   const object = await storage.getObjectStream({
     bucket,
     key: buildPublicEngineInventoryKey(engineId),
@@ -90,7 +107,17 @@ export async function loadApprovedEngine(
     return null;
   }
   const parsed = EngineInventorySchema.safeParse(json);
-  return parsed.success && parsed.data.engine_id === engineId ? parsed.data : null;
+  if (!parsed.success || parsed.data.engine_id !== engineId) return null;
+
+  if (!cache) {
+    cache = new Map();
+    approvedEngineCaches.set(storage, cache);
+  } else if (cache.size >= MAX_CACHED_ENGINES) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(cacheKey, parsed.data);
+  return parsed.data;
 }
 
 /** True when all eight objects of an approved engine are in place at their recorded size. */
@@ -99,13 +126,15 @@ export async function isEngineServable(
   bucket: string,
   engine: EngineInventory,
 ): Promise<boolean> {
-  for (const name of ENGINE_FILENAMES) {
-    const file = engine.files[name];
-    const [identity, br] = await Promise.all([
-      storage.headObject({ bucket, key: buildPublicEngineKey(engine.engine_id, name) }),
-      storage.headObject({ bucket, key: buildPublicEngineSidecarKey(engine.engine_id, name) }),
-    ]);
-    if (identity?.contentLength !== file.bytes || br?.contentLength !== file.br.bytes) return false;
-  }
-  return true;
+  const checks = await Promise.all(
+    ENGINE_FILENAMES.map(async (name) => {
+      const file = engine.files[name];
+      const [identity, br] = await Promise.all([
+        storage.headObject({ bucket, key: buildPublicEngineKey(engine.engine_id, name) }),
+        storage.headObject({ bucket, key: buildPublicEngineSidecarKey(engine.engine_id, name) }),
+      ]);
+      return identity?.contentLength === file.bytes && br?.contentLength === file.br.bytes;
+    }),
+  );
+  return checks.every(Boolean);
 }

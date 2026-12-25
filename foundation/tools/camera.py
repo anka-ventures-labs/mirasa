@@ -249,7 +249,8 @@ def picture(item, media):
         from foundation.tools.poster import video_frame
 
         return Image.open(io.BytesIO(video_frame(path, item["at"]))).convert("RGB")
-    return ImageOps.exif_transpose(Image.open(path)).convert("RGB")
+    with Image.open(path) as im:
+        return ImageOps.exif_transpose(im).convert("RGB")
 
 
 def draw(image, photo):

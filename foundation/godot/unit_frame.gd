@@ -7,32 +7,30 @@ class_name UnitFrame
 var spec: Dictionary = {}
 var site: Dictionary = {}
 var frame: Transform3D = Transform3D.IDENTITY
+var frame_inv: Transform3D = Transform3D.IDENTITY
+var is_identity: bool = true
 var angle: float = 0.0
 var lit: bool = true
 var shades: bool = false
 
-# Collision solids: id -> { at: Vector3, size: Vector3, room: String, kind: String }
 var blocks: Dictionary = {}
-# Walkable floor rectangles: Array of { min_x, max_x, min_z, max_z, y, room, indoors }
 var floors: Array = []
-# Action anchors: id -> { point: Vector2, radius: float, label: String, kind: String, target: Dictionary }
 var actions: Dictionary = {}
-# Room presets/spawns: Array of { id, name, pos: Vector3, yaw: float, pitch: float }
 var viewpoints: Array = []
 var openings: Array = []
 var bounds_min := Vector3(-12.0, -1.0, -12.0)
 var bounds_max := Vector3(12.0, 4.0, 12.0)
 
-
 func load_frame(path: String = "res://unit_frame.json", world_frame: Transform3D = Transform3D.IDENTITY):
 	setup(JSON.parse_string(FileAccess.get_file_as_string(path)), world_frame)
-
 
 func setup(unit_spec: Dictionary, world_frame: Transform3D = Transform3D.IDENTITY):
 	spec = unit_spec
 	openings = spec.get("openings", [])
 	site = spec.get("site", {})
 	frame = world_frame
+	is_identity = frame.is_equal_approx(Transform3D.IDENTITY)
+	frame_inv = Transform3D.IDENTITY if is_identity else frame.affine_inverse()
 	angle = frame.basis.get_euler().y
 	lit = spec.get("defaults", {}).get("lit", true)
 	shades = spec.get("defaults", {}).get("shades", false)
@@ -45,31 +43,22 @@ func setup(unit_spec: Dictionary, world_frame: Transform3D = Transform3D.IDENTIT
 	var max_x := -INF
 	var min_z := INF
 	var max_z := -INF
-
 	for room in spec.get("rooms", []):
 		var rmin: Array = room.min
 		var rmax: Array = room.max
-		var floor_y: float = float(room.get("floor_y", 0.0))
+		var x0 := float(rmin[0]); var x1 := float(rmax[0])
+		var z0 := float(rmin[1]); var z1 := float(rmax[1])
 		floors.append({
-			"id": room.id,
-			"name": room.get("name", room.id),
-			"min_x": float(rmin[0]),
-			"max_x": float(rmax[0]),
-			"min_z": float(rmin[1]),
-			"max_z": float(rmax[1]),
-			"y": floor_y,
-			"indoors": bool(room.get("indoors", true)),
+			"id": room.id, "name": room.get("name", room.id),
+			"min_x": x0, "max_x": x1, "min_z": z0, "max_z": z1,
+			"y": float(room.get("floor_y", 0.0)), "indoors": bool(room.get("indoors", true)),
 		})
-		min_x = minf(min_x, float(rmin[0]))
-		max_x = maxf(max_x, float(rmax[0]))
-		min_z = minf(min_z, float(rmin[1]))
-		max_z = maxf(max_z, float(rmax[1]))
-
+		min_x = minf(min_x, x0); max_x = maxf(max_x, x1)
+		min_z = minf(min_z, z0); max_z = maxf(max_z, z1)
 	if min_x < INF:
 		bounds_min = Vector3(min_x - 0.6, -0.5, min_z - 0.6)
 		bounds_max = Vector3(max_x + 0.6, float(spec.get("ceiling_height", 2.85)) + 0.5, max_z + 0.6)
 
-	# Structural wall segments with explicit opening cutouts become exact AABB colliders.
 	var wall_idx := 0
 	for w in spec.get("walls", []):
 		wall_idx += 1
@@ -84,19 +73,15 @@ func setup(unit_spec: Dictionary, world_frame: Transform3D = Transform3D.IDENTIT
 			var a: Vector2 = p0.lerp(p1, seg[0])
 			var b: Vector2 = p0.lerp(p1, seg[1])
 			var mid := (a + b) * 0.5
-			var dx := absf(b.x - a.x)
-			var dz := absf(b.y - a.y)
-			var sx := dx if dx >= dz else thick
-			var sz := thick if dx >= dz else dz
+			var dx := absf(b.x - a.x); var dz := absf(b.y - a.y)
 			blocks["wall_%d_%d" % [wall_idx, i]] = {
 				"at": Vector3(mid.x, y0 + h * 0.5, mid.y),
-				"size": Vector3(sx, h, sz),
+				"size": Vector3(dx if dx >= dz else thick, h, thick if dx >= dz else dz),
 				"kind": "wall",
 			}
 
 	for col in spec.get("colliders", []):
-		var at: Array = col.at
-		var sz: Array = col.size
+		var at: Array = col.at; var sz: Array = col.size
 		blocks[col.id] = {
 			"at": Vector3(float(at[0]), float(at[1]), float(at[2])),
 			"size": Vector3(float(sz[0]), float(sz[1]), float(sz[2])),
@@ -113,34 +98,28 @@ func setup(unit_spec: Dictionary, world_frame: Transform3D = Transform3D.IDENTIT
 			"target": act.get("target", {}),
 		}
 
-	# Compiled views preserve exact look targets and photographic FOV.
 	for view in spec.get("views", []):
-		var p: Array = view[1]
-		var target: Array = view[2]
+		var p: Array = view[1]; var target: Array = view[2]
 		var pos := Vector3(p[0], p[1], p[2])
 		var look_at := Vector3(target[0], target[1], target[2])
 		var angles := Basis.looking_at(look_at - pos).get_euler()
-		viewpoints.append({"id":view[0], "name":view[0], "pos":pos, "target":look_at,
-			"yaw":angles.y, "pitch":angles.x, "fov":view[3]})
+		viewpoints.append({"id": view[0], "name": view[0], "pos": pos, "target": look_at,
+			"yaw": angles.y, "pitch": angles.x, "fov": view[3]})
 
 	for vp in spec.get("viewpoints", []):
 		var p: Array = vp.pos
 		viewpoints.append({
-			"id": str(vp.id),
-			"name": str(vp.get("name", vp.id)),
+			"id": str(vp.id), "name": str(vp.get("name", vp.id)),
 			"pos": Vector3(float(p[0]), float(p[1]), float(p[2])),
 			"yaw": deg_to_rad(float(vp.get("yaw_deg", 0.0))),
 			"pitch": deg_to_rad(float(vp.get("pitch_deg", 0.0))),
 		})
 
-
-func _wall_solid_intervals(p0: Vector2, p1: Vector2, openings: Array) -> Array:
+func _wall_solid_intervals(p0: Vector2, p1: Vector2, wall_openings: Array) -> Array:
 	var length := p0.distance_to(p1)
-	if length <= 0.001:
-		return []
+	if length <= 0.001: return []
 	var cuts: Array = []
-	for op in openings:
-		# Only pass-through doors/portals create walkable gaps; windows still block walking.
+	for op in wall_openings:
 		if op.get("passable", false):
 			var c: float = float(op.center)
 			var half_w: float = float(op.width) * 0.5
@@ -149,99 +128,75 @@ func _wall_solid_intervals(p0: Vector2, p1: Vector2, openings: Array) -> Array:
 	var solids: Array = []
 	var cursor := 0.0
 	for cut in cuts:
-		if cut[0] > cursor + 0.002:
-			solids.append([cursor, cut[0]])
+		if cut[0] > cursor + 0.002: solids.append([cursor, cut[0]])
 		cursor = maxf(cursor, cut[1])
-	if cursor < 1.0 - 0.002:
-		solids.append([cursor, 1.0])
+	if cursor < 1.0 - 0.002: solids.append([cursor, 1.0])
 	return solids
 
-
 func to_local(world_p: Vector3) -> Vector3:
-	return frame.affine_inverse() * world_p
-
+	return world_p if is_identity else frame_inv * world_p
 
 func to_world(local_p: Vector3) -> Vector3:
-	return frame * local_p
+	return local_p if is_identity else frame * local_p
 
+func _floor(q: Vector3) -> Dictionary:
+	for f in floors:
+		if q.x >= f.min_x and q.x <= f.max_x and q.z >= f.min_z and q.z <= f.max_z:
+			return f
+	return {}
 
 func floor_height_at(world_p: Vector3) -> float:
 	var q := to_local(world_p)
-	for f in floors:
-		if q.x >= f.min_x and q.x <= f.max_x and q.z >= f.min_z and q.z <= f.max_z:
-			# In world height, so a unit can stand on any floor of a building.
-			return to_world(Vector3(q.x, f.y, q.z)).y
-	return NAN
-
+	var f := _floor(q)
+	if f.is_empty(): return NAN
+	return f.y if is_identity else (frame * Vector3(q.x, f.y, q.z)).y
 
 func floor_at(world_p: Vector3) -> bool:
-	return not is_nan(floor_height_at(world_p))
-
+	return not _floor(to_local(world_p)).is_empty()
 
 func room_id_at(world_p: Vector3) -> String:
-	var q := to_local(world_p)
-	for f in floors:
-		if q.x >= f.min_x and q.x <= f.max_x and q.z >= f.min_z and q.z <= f.max_z:
-			return f.id
-	return ""
-
+	var f := _floor(to_local(world_p))
+	return "" if f.is_empty() else f.id
 
 func room_name_at(world_p: Vector3) -> String:
-	var q := to_local(world_p)
-	for f in floors:
-		if q.x >= f.min_x and q.x <= f.max_x and q.z >= f.min_z and q.z <= f.max_z:
-			return f.name
-	return "Apartment"
-
+	var f := _floor(to_local(world_p))
+	return "Apartment" if f.is_empty() else f.name
 
 func indoors(world_p: Vector3) -> bool:
-	var q := to_local(world_p)
-	for f in floors:
-		if q.x >= f.min_x and q.x <= f.max_x and q.z >= f.min_z and q.z <= f.max_z:
-			return f.indoors
-	return false
-
+	var f := _floor(to_local(world_p))
+	return false if f.is_empty() else f.indoors
 
 func close_camera(world_p: Vector3) -> bool:
 	var q := to_local(world_p)
-	return (
-		q.x >= bounds_min.x and q.x <= bounds_max.x
-		and q.z >= bounds_min.z and q.z <= bounds_max.z
-	)
-
+	return q.x >= bounds_min.x and q.x <= bounds_max.x and q.z >= bounds_min.z and q.z <= bounds_max.z
 
 func blocked(world_p: Vector3, radius: float) -> bool:
 	var q := to_local(world_p)
-	if not floor_at(world_p):
-		return true
+	if _floor(q).is_empty(): return true
 	for b in blocks.values():
-		var at: Vector3 = b.at
+		var offset := q - (b.at as Vector3)
+		if b.has("rotation"): offset = offset.rotated(Vector3.UP, -b.rotation)
 		var sz: Vector3 = b.size
-		var offset=q-at
-		if b.has("rotation"): offset=offset.rotated(Vector3.UP,-b.rotation)
 		if absf(offset.x) < sz.x * 0.5 + radius and absf(offset.z) < sz.z * 0.5 + radius:
 			return true
 	return false
 
-
 func action(world_p: Vector3) -> String:
-	if not floor_at(world_p):
-		return ""
 	var q := to_local(world_p)
+	if _floor(q).is_empty(): return ""
 	var best := INF
 	var selected := ""
+	var p2 := Vector2(q.x, q.z)
 	for key in actions:
 		var item: Dictionary = actions[key]
-		var dist := Vector2(q.x, q.z).distance_to(item.point)
+		var dist := p2.distance_to(item.point)
 		if dist < item.radius and dist < best:
 			best = dist
 			selected = key
 	return selected
 
-
 func use(key: String) -> String:
-	if not actions.has(key):
-		return ""
+	if not actions.has(key): return ""
 	var item: Dictionary = actions[key]
 	match item.kind:
 		"toggle_lights":

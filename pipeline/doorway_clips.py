@@ -26,6 +26,7 @@ import argparse
 import io
 import json
 import math
+import os
 import shutil
 import subprocess
 import sys
@@ -165,27 +166,22 @@ def scan_video(video: Path, info: dict, sample_fps: float = 8.0, width: int = 19
     pan in frame widths (positive = camera turning right).
     """
     height = max(int(round(width * info["height"] / info["width"] / 4)) * 4, 4)
-    proc = subprocess.Popen(
-        ["ffmpeg", "-v", "error", "-i", str(video), "-vf", f"fps={sample_fps},scale={width}:{height},format=gray", "-f", "rawvideo", "-"],
-        stdout=subprocess.PIPE,
-    )
     size = width * height
     window = np.outer(np.hanning(height // 2), np.hanning(width // 2))
     sharp, thumbs, pan = [], [], []
     prev = None
-    while True:
-        buf = proc.stdout.read(size)
-        if len(buf) < size:
-            break
-        frame = np.frombuffer(buf, dtype=np.uint8).reshape(height, width)
-        sharp.append(sharpness(frame))
-        thumb = np.asarray(Image.fromarray(frame).resize((9, 16) if height > width else (16, 9), Image.BOX), dtype=np.float32)
-        thumbs.append((thumb - thumb.mean()) / (thumb.std() + 1.0))
-        half = frame.reshape(height // 2, 2, width // 2, 2).mean(axis=(1, 3))
-        pan.append(0.0 if prev is None else pan[-1] + _pan_shift(prev, half, window) / (width // 2))
-        prev = half
-    proc.stdout.close()
-    proc.wait()
+    with subprocess.Popen(
+        ["ffmpeg", "-v", "error", "-i", str(video), "-vf", f"fps={sample_fps},scale={width}:{height},format=gray", "-f", "rawvideo", "-"],
+        stdout=subprocess.PIPE,
+    ) as proc:
+        while len(buf := proc.stdout.read(size)) == size:
+            frame = np.frombuffer(buf, dtype=np.uint8).reshape(height, width)
+            sharp.append(sharpness(frame))
+            thumb = np.asarray(Image.fromarray(frame).resize((9, 16) if height > width else (16, 9), Image.BOX), dtype=np.float32)
+            thumbs.append((thumb - thumb.mean()) / (thumb.std() + 1.0))
+            half = frame.reshape(height // 2, 2, width // 2, 2).mean(axis=(1, 3))
+            pan.append(0.0 if prev is None else pan[-1] + _pan_shift(prev, half, window) / (width // 2))
+            prev = half
     n = len(sharp)
     return {
         "sample_fps": sample_fps,
@@ -241,8 +237,11 @@ def detect_change_points(
     step = float(np.median(np.diff(times)))
     w = max(int(round(half_window_sec / step)), 1)
     novelty = np.zeros(n)
-    for i in range(w, n - w):
-        novelty[i] = float(np.sqrt(np.mean((thumbs[i - w : i].mean(axis=0) - thumbs[i : i + w].mean(axis=0)) ** 2)))
+    if n > 2 * w:
+        cs = np.vstack([np.zeros((1, thumbs.shape[1]), dtype=np.float64), np.cumsum(thumbs, axis=0, dtype=np.float64)])
+        before = (cs[w : n - w] - cs[: n - 2 * w]) / w
+        after = (cs[2 * w : n] - cs[w : n - w]) / w
+        novelty[w : n - w] = np.sqrt(np.mean((before - after) ** 2, axis=1))
     core = novelty[w : n - w]
     if not len(core):
         return []
@@ -335,7 +334,8 @@ def extract_frame(video: Path, t: float, height: int | None = None) -> Image.Ima
     data = subprocess.run(cmd, capture_output=True).stdout
     if not data:
         return None
-    return Image.open(io.BytesIO(data)).convert("RGB")
+    with Image.open(io.BytesIO(data)) as im:
+        return im.convert("RGB")
 
 
 def build_strip(video: Path, strip: dict, out_path: Path, tile_height: int, describe: str = "") -> None:
@@ -484,13 +484,18 @@ def extract_evidence(
         for stale in hero_dir.glob("hero_*.jpg"):
             stale.unlink()
     hero_dir.mkdir(parents=True, exist_ok=True)
-    for hero in heroes:
+    # Keep at most one full-resolution frame per worker, even on long walkthroughs.
+    def save_hero(hero):
         frame = extract_frame(video, hero["t_sec"])
         if frame is None:
-            continue
+            return
         hero["file"] = f"hero_{hero['segment']}_{hero['rank']}_t{hero['t_sec']:05.1f}s.jpg"
         hero["path"] = str(hero_dir / hero["file"])
-        frame.save(hero_dir / hero["file"], quality=92)
+        with frame:
+            frame.save(hero["path"], quality=92)
+
+    with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 2)) as pool:
+        list(pool.map(save_hero, heroes))
     return {
         "video": info,
         "event_source": source,

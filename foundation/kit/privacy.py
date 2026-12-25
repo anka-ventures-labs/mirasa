@@ -174,17 +174,18 @@ def p3(build, frame, problems, report):
         problems.append(("P3", f"the poster looks like {nearest[1] or 'something else'}, not like its source"))
 
 
-def p5(folder, build, frame, problems):
+def p5(folder, build, frame, problems, glb_json=None):
     unit = json.loads((folder / "blueprint.json").read_text())
     for f in unit["fixtures"]:
         if f.get("params", {}).get("badge"):
             problems.append(("P5", f"{f['id']} asks for a maker's mark"))
-    data = (build / "web/unit.glb").read_bytes()
-    names = data[20 : 20 + int.from_bytes(data[12:16], "little")].decode()
+    if glb_json is None:
+        data = (build / "web/unit.glb").read_bytes()
+        glb_json = data[20 : 20 + int.from_bytes(data[12:16], "little")].decode()
     # The address is the owner's to publish. Everything else must name no maker.
     said = json.dumps({k: v for k, v in frame.items() if k not in ("site", "title", "photos")}, ensure_ascii=False)
     for brand in gates.BRANDS.split():
-        if re.search(rf"(?<![a-z0-9]){brand}(?![a-z0-9])", (names + said).lower()):
+        if re.search(rf"(?<![a-z0-9]){brand}(?![a-z0-9])", (glb_json + said).lower()):
             problems.append(("P5", f"the scene or its labels name {brand}"))
 
 
@@ -202,7 +203,7 @@ def p6(player, problems):
             problems.append(("P6", f"{name}: the engine's splash is not switched off"))
 
 
-def built(folder, build, frame):
+def built(folder, build, frame, glb_json=None):
     """Every gate here that the build has material for."""
     folder, build = Path(folder), Path(build)
     problems, skipped, absent, report = [], {}, {}, {}
@@ -239,7 +240,7 @@ def built(folder, build, frame):
         skipped["P3"] = "needs foundation/tools/poster.py"
     else:
         absent["P3"] = f"{NO_PHOTOS}, and a render must never stand in for one"
-    p5(folder, build, frame, problems)
+    p5(folder, build, frame, problems, glb_json=glb_json)
     exports = [p for p in (build / "godot", build / "delivery/godot") if (p / "index.html").is_file()]
     for player in exports:
         p6(player, problems)

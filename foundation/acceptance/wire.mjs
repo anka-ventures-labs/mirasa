@@ -11,7 +11,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createDeliveryServer } from '../../ops/mirasa-ops/tools/delivery-server.mjs'
-import { chromium, MOBILE } from './chrome.mjs'
+import { chromium, MOBILE, waitReady, watchErrors } from './chrome.mjs'
 
 // A phone's first visit (foundation/kit/budgets.py holds the same number).
 const WIRE_TARGET = 24_000_000
@@ -30,8 +30,7 @@ async function runWireSuite(build) {
     for(const visit of ['cold','engine_warm']) {
       const page=await context.newPage()
       const errors=[]
-      page.on('pageerror',e=>errors.push(e.message))
-      page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+      watchErrors(page,errors)
       const cdp=await context.newCDPSession(page)
       const seen=new Map()
       await cdp.send('Network.enable')
@@ -43,7 +42,7 @@ async function runWireSuite(build) {
         if(seen.has(requestId))seen.get(requestId).wire=encodedDataLength
       })
       delivery.log.length=0
-      const ready=page.waitForEvent('console',{predicate:m=>m.text().includes('Imported ')&&m.text().includes('assemblies'),timeout:90000})
+      const ready=waitReady(page)
       const progress=[]
       await page.exposeFunction('sawProgress',v=>{progress.push(v)})
       await page.addInitScript(()=>addEventListener('DOMContentLoaded',()=>{

@@ -277,6 +277,25 @@ def to_v1(unit: dict) -> dict:
     }
 
 
+ROOM_PALETTE = {
+    "living": (32, 49, 72),
+    "balcony": (26, 58, 66),
+    "foyer": (36, 54, 70),
+    "kitchen": (42, 56, 74),
+    "loggia": (28, 52, 60),
+    "master_bed": (40, 46, 74),
+    "master_wc": (56, 46, 56),
+    "bed2": (36, 50, 74),
+    "common_wc": (44, 48, 56),
+}
+GLAZED_KINDS = ("window", "sliding_balcony", "balcony_rail", "louver")
+
+
+def _opening_span(op, px):
+    axis, coord, center, half = op["wall_axis"], float(op["wall_coord"]), float(op["center"]), float(op["width"]) * 0.5
+    return (px(coord, center - half), px(coord, center + half)) if axis == "x" else (px(center - half, coord), px(center + half, coord))
+
+
 def _load_font(size: int):
     for cand in [
         "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
@@ -376,43 +395,25 @@ def render_blueprint_png(bp: dict, out_png: Path, *, show_shelves=False, marks=(
                 draw.rectangle([r0, r1], fill=(32, 42, 58), outline=(100, 122, 152), width=2)
                 draw.text((r0[0] + 10, r0[1] + 14), label, fill=(165, 185, 210), font=font_small)
 
-    palette = {
-        "living": (32, 49, 72),
-        "balcony": (26, 58, 66),
-        "foyer": (36, 54, 70),
-        "kitchen": (42, 56, 74),
-        "loggia": (28, 52, 60),
-        "master_bed": (40, 46, 74),
-        "master_wc": (56, 46, 56),
-        "bed2": (36, 50, 74),
-        "common_wc": (44, 48, 56),
-    }
-
     # Draw room outlines first, then fill interiors cleanly so multi-rect L-rooms have no internal wall seam
     for r in bp["rooms"]:
-        fill = palette.get(r["id"], (34, 48, 68))
-        for x0, z0, x1, z1 in _room_rects(r):
-            draw.rectangle([px(x0, z0), px(x1, z1)], fill=fill, outline=(224, 236, 250), width=4)
-    for r in bp["rooms"]:
+        fill = ROOM_PALETTE.get(r["id"], (34, 48, 68))
         rects = _room_rects(r)
-        if len(rects) > 1:
-            fill = palette.get(r["id"], (34, 48, 68))
-            for i in range(len(rects)):
-                ax0, az0, ax1, az1 = rects[i]
-                for j in range(i + 1, len(rects)):
-                    bx0, bz0, bx1, bz1 = rects[j]
-                    if abs(az1 - bz0) < 0.05 or abs(bz1 - az0) < 0.05:
-                        z = az1 if abs(az1 - bz0) < 0.05 else bz1
-                        lo, hi = max(ax0, bx0), min(ax1, bx1)
-                        if hi > lo + 0.1:
-                            p0, p1 = px(lo, z), px(hi, z)
-                            draw.line([(p0[0] + 4, p0[1]), (p1[0] - 4, p1[1])], fill=fill, width=9)
-
-                    if abs(ax1 - bx0) < 1e-6 or abs(bx1 - ax0) < 1e-6:
-                        x = ax1 if abs(ax1 - bx0) < 1e-6 else bx1
-                        lo, hi = max(az0, bz0), min(az1, bz1)
-                        if hi > lo:
-                            draw.line([px(x, lo + .04), px(x, hi - .04)], fill=fill, width=9)
+        for x0, z0, x1, z1 in rects:
+            draw.rectangle([px(x0, z0), px(x1, z1)], fill=fill, outline=(224, 236, 250), width=4)
+        for i, (ax0, az0, ax1, az1) in enumerate(rects):
+            for bx0, bz0, bx1, bz1 in rects[i + 1 :]:
+                if abs(az1 - bz0) < 0.05 or abs(bz1 - az0) < 0.05:
+                    z = az1 if abs(az1 - bz0) < 0.05 else bz1
+                    lo, hi = max(ax0, bx0), min(ax1, bx1)
+                    if hi > lo + 0.1:
+                        p0, p1 = px(lo, z), px(hi, z)
+                        draw.line([(p0[0] + 4, p0[1]), (p1[0] - 4, p1[1])], fill=fill, width=9)
+                if abs(ax1 - bx0) < 1e-6 or abs(bx1 - ax0) < 1e-6:
+                    x = ax1 if abs(ax1 - bx0) < 1e-6 else bx1
+                    lo, hi = max(az0, bz0), min(az1, bz1)
+                    if hi > lo:
+                        draw.line([px(x, lo + 0.04), px(x, hi - 0.04)], fill=fill, width=9)
 
     # Fixtures
     for fx in bp.get("fixtures", []):
@@ -437,17 +438,10 @@ def render_blueprint_png(bp: dict, out_png: Path, *, show_shelves=False, marks=(
 
     # Openings
     for op in bp.get("openings", []):
-        axis = op["wall_axis"]
-        coord = float(op["wall_coord"])
-        center = float(op["center"])
-        w = float(op["width"])
+        axis, coord, center, w = op["wall_axis"], float(op["wall_coord"]), float(op["center"]), float(op["width"])
         kind = op.get("kind", "door")
-        if axis == "x":
-            p0, p1 = px(coord, center - w * 0.5), px(coord, center + w * 0.5)
-        else:
-            p0, p1 = px(center - w * 0.5, coord), px(center + w * 0.5, coord)
-
-        if kind in ("window", "sliding_balcony", "balcony_rail", "louver"):
+        p0, p1 = _opening_span(op, px)
+        if kind in GLAZED_KINDS:
             col = (94, 214, 242) if kind != "balcony_rail" else (126, 230, 190)
             draw.line([p0, p1], fill=col, width=7)
         elif kind == "arch":
@@ -535,20 +529,6 @@ def render_blueprint_png(bp: dict, out_png: Path, *, show_shelves=False, marks=(
         draw.text((lx,ly), "Teal = fixture front   ·   S = sink   ·   C = console",
                   fill=(128,232,210), font=font_dim)
     img.save(out_png)
-
-
-ROOM_PALETTE = {
-    "living": (32, 49, 72),
-    "balcony": (26, 58, 66),
-    "foyer": (36, 54, 70),
-    "kitchen": (42, 56, 74),
-    "loggia": (28, 52, 60),
-    "master_bed": (40, 46, 74),
-    "master_wc": (56, 46, 56),
-    "bed2": (36, 50, 74),
-    "common_wc": (44, 48, 56),
-}
-GLAZED_KINDS = ("window", "sliding_balcony", "balcony_rail", "louver")
 
 
 def _hex(rgb: tuple) -> str:
@@ -670,12 +650,8 @@ def render_blueprint_svg(bp: dict, out_svg: Path | None = None, compact: bool = 
 
     out.append('<g class="openings" stroke-linecap="butt">')
     for op in bp.get("openings", []):
-        axis, coord, center, w = op["wall_axis"], float(op["wall_coord"]), float(op["center"]), float(op["width"])
-        kind = op.get("kind", "door")
-        if axis == "x":
-            a, b = px(coord, center - w * 0.5), px(coord, center + w * 0.5)
-        else:
-            a, b = px(center - w * 0.5, coord), px(center + w * 0.5, coord)
+        axis, w, kind = op["wall_axis"], float(op["width"]), op.get("kind", "door")
+        a, b = _opening_span(op, px)
         out.append(
             f'<g class="opening" data-opening-id={quoteattr(op["id"])} data-kind={quoteattr(kind)} '
             f'data-from={quoteattr(op["from_room"])} data-to={quoteattr(str(op.get("to_room") or "exterior"))}>'

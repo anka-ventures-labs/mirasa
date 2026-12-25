@@ -194,19 +194,40 @@ def foreign(folder, build):
     def rule(words):
         return re.compile("(?<![a-z0-9])(" + "|".join(map(re.escape, sorted(words))) + ")(?![a-z0-9])")
 
-    plain, binary = rule(words or {"\0" * 32}), rule({w for w in words if len(w) >= LONG} or {"\0" * 32})
+    plain_words = sorted(words)
+    long_words = sorted(w for w in words if len(w) >= LONG)
+    plain = rule(plain_words or ["\0" * 32])
+    binary = rule(long_words or ["\0" * 32])
+    ascii_only = all(w.isascii() for w in long_words)
 
     def look(name, data):
-        if name.endswith("unit_frame.json") and data != frame:
+        if name.endswith("unit_frame.json") and bytes(data) != frame:
             return f"{name}: differs from the checked public frame"
-        text = data.decode("utf-8", "replace") if name.endswith(TEXT) else data.decode("latin-1")
-        if name.endswith(".html"):
-            # Numeric constants in the engine and stylesheet are not apartment labels.
-            markup = re.sub(r"<(script|style)\b[^>]*>.*?</\1>", "", text, flags=re.I | re.S)
-            if PRIVATE.search(text) or any(private_text(unit, markup)):
-                return f"{name}: contains private text"
-        hit = (plain if name.endswith(TEXT) else binary).search(text.lower())
-        return hit and f"{name}: names another home, {hit.group(0)!r}"
+        if name.endswith(TEXT):
+            text = bytes(data).decode("utf-8", "replace")
+            if name.endswith(".html"):
+                # Numeric constants in the engine and stylesheet are not apartment labels.
+                markup = re.sub(r"<(script|style)\b[^>]*>.*?</\1>", "", text, flags=re.I | re.S)
+                if PRIVATE.search(text) or any(private_text(unit, markup)):
+                    return f"{name}: contains private text"
+            low = text.lower()
+            if plain_words and any(w in low for w in plain_words):
+                hit = plain.search(low)
+                if hit:
+                    return f"{name}: names another home, {hit.group(0)!r}"
+            return None
+        if not long_words:
+            return None
+        raw = bytes(data)
+        if ascii_only:
+            candidates = (raw.lower().decode("latin-1"),)
+        else:
+            # Preserve legacy Latin-1 matching and accept Unicode building names in UTF-8 packs.
+            candidates = (raw.decode(enc, "replace").lower() for enc in ("latin-1", "utf-8"))
+        for low in candidates:
+            if any(w in low for w in long_words) and (hit := binary.search(low)):
+                return f"{name}: names another home, {hit.group(0)!r}"
+        return None
 
     for place in ("web", "MirasaAAA", "godot", "delivery"):
         for path in sorted((build / place).rglob("*")):
@@ -215,9 +236,10 @@ def foreign(folder, build):
             name = str(path.relative_to(build))
             found = [name] if plain.search(name.lower()) else []
             if path.suffix == ".pck":
-                data = path.read_bytes()
-                for inner, (at, size) in pack.entries(path).items():
-                    found += filter(None, [look(f"{name}!{inner}", data[at : at + size])])
+                with pack.Pack(path) as pck:
+                    for inner in pck.entries:
+                        with pck.view(inner) as data:
+                            found += filter(None, [look(f"{name}!{inner}", data)])
             else:
                 found += filter(None, [look(name, path.read_bytes())])
             yield from found
@@ -237,7 +259,10 @@ def lint(root=ROOT):
             continue
         if path == Path(__file__).resolve():
             continue
-        for n, line in enumerate(path.read_text().splitlines(), 1):
+        text = path.read_text()
+        if not (named.search(text.lower()) or PRIVATE.search(text)):
+            continue
+        for n, line in enumerate(text.splitlines(), 1):
             hit = named.search(line.lower()) or PRIVATE.search(line)
             if hit:
                 yield f"{path.relative_to(root)}:{n}: {hit.group(0)}"
@@ -390,14 +415,15 @@ def static(folder):
     return dict(problems=problems, assumed=assumed(unit), ok=not problems)
 
 
-def built(folder, build, nodes, digest):
+def built(folder, build, nodes, digest, frame=None):
     """The same gates on a build, with H2 on its exported vertices and H4."""
     build = Path(build)
     unit, palette, problems = data_gate(folder)
     record(problems, "B6", lint())
     if unit is None:
         return dict(problems=problems, ok=False)
-    frame = json.loads((build / "web/unit_frame.json").read_text())
+    if frame is None:
+        frame = json.loads((build / "web/unit_frame.json").read_text())
     record(problems, "B6", private_text(unit, frame))
     kept = json.loads((build / "compile.json").read_text())
     if frame["site"]["id"] != unit["unit"]["id"] or kept["glb_sha256"] != digest:

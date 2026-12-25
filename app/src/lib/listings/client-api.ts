@@ -16,8 +16,12 @@
  * copy table.
  */
 import { LIFECYCLES, VISIBILITIES, type Lifecycle, type Visibility } from "@/lib/account/listing-state";
+import { joinCaveats } from "./caveats";
+import { interpolate } from "./interpolate";
 import type { Locale } from "./schema";
 import type { QuickAnswer, QuickAnswerState } from "./quick";
+
+export { joinCaveats };
 
 export type SubmitOutcome =
   | { kind: "success"; duplicate: boolean }
@@ -31,14 +35,22 @@ export type SubmitOutcome =
 const TIMEOUT_MS = 10_000;
 const TURN_TIMEOUT_MS = 60_000;
 
-async function postJson(url: string, body: unknown, timeoutMs = TIMEOUT_MS): Promise<Response> {
+async function fetchJson(
+  method: "GET" | "POST",
+  url: string,
+  body?: unknown,
+  timeoutMs = TIMEOUT_MS,
+): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     return await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify(body),
+      method,
+      headers:
+        body !== undefined
+          ? { "Content-Type": "application/json", Accept: "application/json" }
+          : { Accept: "application/json" },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       credentials: "same-origin",
       cache: "no-store",
       signal: controller.signal,
@@ -48,21 +60,11 @@ async function postJson(url: string, body: unknown, timeoutMs = TIMEOUT_MS): Pro
   }
 }
 
-async function getJson(url: string, timeoutMs = TIMEOUT_MS): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, {
-      method: "GET",
-      headers: { Accept: "application/json" },
-      credentials: "same-origin",
-      cache: "no-store",
-      signal: controller.signal,
-    });
-  } finally {
-    clearTimeout(timer);
-  }
-}
+const postJson = (url: string, body: unknown, timeoutMs = TIMEOUT_MS) =>
+  fetchJson("POST", url, body, timeoutMs);
+
+const getJson = (url: string, timeoutMs = TIMEOUT_MS) =>
+  fetchJson("GET", url, undefined, timeoutMs);
 
 async function readJson(res: Response): Promise<Record<string, unknown> | null> {
   try {
@@ -245,34 +247,12 @@ export type AnswerCopy = {
   fallback_honest: string;
 };
 
-function fill(template: string, values: Record<string, string>): string {
-  return template.replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match);
-}
-
 /** `{field}` reads mid-sentence in Vietnamese, so its first letter is lower-cased there. */
 function fieldInSentence(label: string, locale: Locale): string {
   return locale === "vi" ? label.charAt(0).toLocaleLowerCase("vi") + label.slice(1) : label;
 }
 
 const FACT_STATES = new Set(["confirmed", "excluded", "unknown", "withheld"]);
-
-/**
- * The caveats of a card as sentences. A short badge ("Taxes and fees not included") is left out
- * only when the sentence after it says the same in most of the same words; otherwise it stays.
- */
-export function joinCaveats(caveats: string[]): string {
-  const words = (text: string) => text.toLocaleLowerCase("vi").match(/[\p{L}\p{N}]+/gu) ?? [];
-  return caveats
-    .filter((caveat, i) => {
-      const next = caveats[i + 1];
-      const own = words(caveat);
-      if (!next || !own.length || /[.!?]$/.test(caveat)) return true;
-      const said = new Set(words(next.split(/[.!?](?:\s|$)/)[0]!));
-      return own.filter((w) => said.has(w)).length / own.length < 0.6;
-    })
-    .map((caveat, i, all) => (i < all.length - 1 && !/[.!?]$/.test(caveat) ? `${caveat}.` : caveat))
-    .join(" ");
-}
 
 /** Maps an A5 `fact.card` / `calc.card` / `faq.card` or a B3 fact/calc effect to a drawer card. */
 export function cardToAnswer(raw: unknown, copy: AnswerCopy, locale: Locale): QuickAnswer | null {
@@ -301,12 +281,12 @@ export function cardToAnswer(raw: unknown, copy: AnswerCopy, locale: Locale): Qu
     }
     const field = fieldInSentence(label, locale);
     if (state === "withheld") {
-      return { fieldKey, state, text: fill(copy.withheld_notice, { field }), contact: true };
+      return { fieldKey, state, text: interpolate(copy.withheld_notice, { field }), contact: true };
     }
     return {
       fieldKey,
       state: "unknown",
-      text: fill(copy.unknown_not_recorded, { field }),
+      text: interpolate(copy.unknown_not_recorded, { field }),
       askOwner: { fieldKey, label },
     };
   }

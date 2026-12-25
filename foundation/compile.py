@@ -246,9 +246,10 @@ def plans(s, unit, root):
         ],
     )
     bp = to_v1(sized)
+    centres = s.feature_centres()
     marks = []
     for kind, item, name, side in blueprint.handed(unit):
-        at = s.centre(item["id"], name)
+        at = centres.get((item["id"], name))
         if at is None and kind == "opening":
             # Hinges and moving panels sit at an end of their opening.
             end = item["center"] + side * item["width"] / 2
@@ -376,11 +377,12 @@ def stage(root, skies, frame):
     return made
 
 
-def walkable(root):
+def walkable(root, frame=None, owners=None):
     """Add what walking, pointing and measuring need: surfaces.bin and two frame entries."""
-    made = surfaces.build(root)
     path = root / "web/unit_frame.json"
-    frame = json.loads(path.read_text())
+    if frame is None:
+        frame = json.loads(path.read_text())
+    made = surfaces.build(root, frame=frame, owners=owners, write_frame=False)
     frame["nav"] = lattice.lattice(frame)
     path.write_text(json.dumps(frame, indent=1, ensure_ascii=False))
     return dict(made, loose=len(frame["loose"]), cells=sum(frame["nav"]["mask"][1::2]))

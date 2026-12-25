@@ -768,6 +768,16 @@ export async function completeMultipartUploadAsset(
     );
   }
 
+  const rejectCompletedObject = async (
+    status: number,
+    code: string,
+    message: string,
+  ): Promise<UploadServiceError> => {
+    await bestEffortDeleteObject(resolved.storage, resolved.privateBucket, asset.s3Key);
+    await markAssetTerminal(resolved.store, asset.id, "rejected");
+    return new UploadServiceError(status, code, message);
+  };
+
   // 2. Verify actual object length via headObject (rejecting & cleaning up if over cap)
   const head = await resolved.storage.headObject({
     bucket: resolved.privateBucket,
@@ -784,9 +794,7 @@ export async function completeMultipartUploadAsset(
 
   const kindLimit = resolved.limits.perKind[asset.kind];
   if (head.contentLength <= 0) {
-    await bestEffortDeleteObject(resolved.storage, resolved.privateBucket, asset.s3Key);
-    await markAssetTerminal(resolved.store, asset.id, "rejected");
-    throw new UploadServiceError(400, "empty_upload", "Uploaded object is empty.");
+    throw await rejectCompletedObject(400, "empty_upload", "Uploaded object is empty.");
   }
 
   if (
@@ -794,9 +802,7 @@ export async function completeMultipartUploadAsset(
     head.contentLength > kindLimit.maxFileBytes ||
     head.contentLength > resolved.limits.maxDraftBytes
   ) {
-    await bestEffortDeleteObject(resolved.storage, resolved.privateBucket, asset.s3Key);
-    await markAssetTerminal(resolved.store, asset.id, "rejected");
-    throw new UploadServiceError(
+    throw await rejectCompletedObject(
       413,
       "size_cap_exceeded",
       "Uploaded object exceeds declared or permitted size limits.",
@@ -806,9 +812,7 @@ export async function completeMultipartUploadAsset(
   // 3. Read ONLY first 64 bytes (Range 0-63) to validate magic bytes (never buffer full video)
   const parsedKey = parseDraftAssetS3Key(asset.s3Key);
   if (!parsedKey) {
-    await bestEffortDeleteObject(resolved.storage, resolved.privateBucket, asset.s3Key);
-    await markAssetTerminal(resolved.store, asset.id, "rejected");
-    throw new UploadServiceError(500, "invalid_storage_key", "Stored object key is invalid.");
+    throw await rejectCompletedObject(500, "invalid_storage_key", "Stored object key is invalid.");
   }
 
   const rangeEnd = Math.min(
@@ -822,9 +826,7 @@ export async function completeMultipartUploadAsset(
   });
 
   if (!headerStream) {
-    await bestEffortDeleteObject(resolved.storage, resolved.privateBucket, asset.s3Key);
-    await markAssetTerminal(resolved.store, asset.id, "rejected");
-    throw new UploadServiceError(
+    throw await rejectCompletedObject(
       502,
       "header_read_failed",
       "Could not inspect uploaded file header.",
@@ -841,9 +843,7 @@ export async function completeMultipartUploadAsset(
   });
 
   if (!magic.ok) {
-    await bestEffortDeleteObject(resolved.storage, resolved.privateBucket, asset.s3Key);
-    await markAssetTerminal(resolved.store, asset.id, "rejected");
-    throw new UploadServiceError(
+    throw await rejectCompletedObject(
       422,
       "invalid_file_signature",
       `Uploaded file content does not match allowed .${parsedKey.ext} (${asset.kind}) signature.`,
@@ -984,13 +984,19 @@ export async function listDraftAssets(
   deps: UploadServiceDeps = {},
 ): Promise<ListDraftAssetsResult> {
   const resolved = resolveDeps(deps);
-  await requireVerifiedAccount(input.accountId, resolved.store);
-
+  if (!isValidUuid(input.accountId)) {
+    await requireVerifiedAccount(input.accountId, resolved.store);
+  }
   if (!isValidUuid(input.draftId)) {
+    // Still verify account first so unauthenticated/unverified callers get 401/403 before 400
+    await requireVerifiedAccount(input.accountId, resolved.store);
     throw new UploadServiceError(400, "invalid_draft_id", "Invalid draftId.");
   }
 
-  const found = await resolved.store.listDraftWithAssets(input.draftId);
+  const [, found] = await Promise.all([
+    requireVerifiedAccount(input.accountId, resolved.store),
+    resolved.store.listDraftWithAssets(input.draftId),
+  ]);
   if (!found) {
     throw new UploadServiceError(404, "draft_not_found", "Draft not found.");
   }

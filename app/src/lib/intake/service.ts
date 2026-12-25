@@ -172,10 +172,14 @@ export async function getDraftDetail(
       "draftId must be a valid UUID.",
     );
   }
+  if (!isValidUuid(input.accountId)) {
+    throw new IntakeServiceError(401, "unauthenticated", "Authentication is required.");
+  }
   const store = resolveStore(deps);
-  const account = await requireVerifiedAccount(input.accountId, store);
-
-  const loaded = await store.getDraftWithAssets(input.draftId);
+  const [account, loaded] = await Promise.all([
+    requireVerifiedAccount(input.accountId, store),
+    store.getDraftWithAssets(input.draftId),
+  ]);
   if (!loaded) {
     throw new IntakeServiceError(404, "draft_not_found", "Draft not found.");
   }
@@ -226,10 +230,14 @@ export async function saveDraftPatch(
     );
   }
 
+  if (!isValidUuid(input.accountId)) {
+    throw new IntakeServiceError(401, "unauthenticated", "Authentication is required.");
+  }
   const store = resolveStore(deps);
-  const account = await requireVerifiedAccount(input.accountId, store);
-
-  const loaded = await store.getDraftWithAssets(input.draftId);
+  const [account, loaded] = await Promise.all([
+    requireVerifiedAccount(input.accountId, store),
+    store.getDraftWithAssets(input.draftId),
+  ]);
   if (!loaded) {
     throw new IntakeServiceError(404, "draft_not_found", "Draft not found.");
   }
@@ -298,10 +306,14 @@ export async function submitDraftAsJob(
     );
   }
 
+  if (!isValidUuid(input.accountId)) {
+    throw new IntakeServiceError(401, "unauthenticated", "Authentication is required.");
+  }
   const store = resolveStore(deps);
-  const account = await requireVerifiedAccount(input.accountId, store);
-
-  const loaded = await store.getDraftWithAssets(input.draftId);
+  const [account, loaded] = await Promise.all([
+    requireVerifiedAccount(input.accountId, store),
+    store.getDraftWithAssets(input.draftId),
+  ]);
   if (!loaded) {
     throw new IntakeServiceError(404, "draft_not_found", "Draft not found.");
   }

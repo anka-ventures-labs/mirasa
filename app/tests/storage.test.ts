@@ -1,17 +1,23 @@
+import { EventEmitter } from "node:events";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { NextRequest } from "next/server";
 import { middleware } from "@/middleware";
 import { DEFAULT_APP_ORIGIN, DEFAULT_TOURS_ORIGIN } from "@/lib/listings/config";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { sha256Hex } from "@/lib/security/verify";
 import {
+  buildPublicEngineInventoryKey,
   buildPublicTourKey,
   buildPublicTourPrefix,
   buildStagingKey,
   buildStagingPrefix,
   computeBundleSha256,
+  computeEngineId,
   contentTypeForAssetPath,
+  ENGINE_FILENAMES,
   isPublicTourKey,
   isStagingKey,
+  loadApprovedEngine,
   MemoryStorageDriver,
   parseHttpRangeHeader,
   parsePublicMediaRouteSegments,
@@ -27,6 +33,7 @@ import {
   type ActiveBundleLookup,
   type ActiveBundleRecord,
 } from "@/lib/storage/media-handler";
+import { sendFromHandler } from "@/lib/storage/node-response";
 
 const LISTING_ID = "0194b8e0-1615-7000-8000-000000000001";
 const BUNDLE_SHA =
@@ -645,4 +652,73 @@ it("serves HUD discovery and maps public tour URLs only on the tour host", async
   } finally {
     (process.env as Record<string, string | undefined>).NODE_ENV = prevEnv;
   }
+});
+
+describe("Hot-path engine cache and aborted stream teardown", () => {
+  it("caches validated engine approvals per driver and never caches missing engines", async () => {
+    const storage = new MemoryStorageDriver();
+    const otherStorage = new MemoryStorageDriver();
+    const bucket = "mirasa-public";
+    const files = Object.fromEntries(
+      ENGINE_FILENAMES.map((name) => [
+        name,
+        {
+          bytes: 16,
+          sha256: sha256Hex(name),
+          content_type: name.endsWith(".wasm") ? "application/wasm" : "application/javascript",
+          br: { bytes: 8, sha256: sha256Hex(`${name}.br`) },
+        },
+      ]),
+    ) as Record<(typeof ENGINE_FILENAMES)[number], { bytes: number; sha256: string; content_type: string; br: { bytes: number; sha256: string } }>;
+    const engineId = computeEngineId(files);
+
+    const spy = vi.spyOn(storage, "getObjectStream");
+    // Missing engine is never cached
+    expect(await loadApprovedEngine(storage, bucket, engineId)).toBeNull();
+    expect(await loadApprovedEngine(storage, bucket, engineId)).toBeNull();
+    expect(spy).toHaveBeenCalledTimes(2);
+
+    // Once approved, subsequent reads hit cache (0 extra S3 calls) and stay isolated per driver
+    await storage.putObject({
+      bucket,
+      key: buildPublicEngineInventoryKey(engineId),
+      body: JSON.stringify({
+        schema: "mirasa.engine/1",
+        engine_id: engineId,
+        godot_version: "4.7.2",
+        template_sha256: "a".repeat(64),
+        brotli: { version: "1.2.0", quality: 11, lgwin: 24 },
+        files,
+      }),
+      contentType: "application/json",
+    });
+    expect((await loadApprovedEngine(storage, bucket, engineId))?.engine_id).toBe(engineId);
+    expect((await loadApprovedEngine(storage, bucket, engineId))?.engine_id).toBe(engineId);
+    expect(spy).toHaveBeenCalledTimes(3);
+    expect(await loadApprovedEngine(otherStorage, bucket, engineId)).toBeNull();
+  });
+
+  it("cancels upstream body immediately when client socket closes before streaming", async () => {
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(64));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const res = Object.assign(new EventEmitter(), {
+      destroyed: true,
+      writableEnded: false,
+      writableFinished: false,
+      statusCode: 0,
+      setHeader: vi.fn(),
+      end: vi.fn(),
+    });
+    const req = { url: "/tours/a/b/c", method: "GET", headers: {} } as unknown as IncomingMessage;
+    await sendFromHandler(req, res as unknown as ServerResponse, async () => new Response(body, { status: 200 }));
+    expect(cancelled).toBe(true);
+    expect(res.end).not.toHaveBeenCalled();
+  });
 });

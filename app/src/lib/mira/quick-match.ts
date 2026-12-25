@@ -1,3 +1,9 @@
+import { isRedundantCaveatBadge, joinCaveats } from "@/lib/listings/caveats";
+import {
+  formatDossierFactDisplay,
+  pickI18nText,
+  resolveFactCaveats,
+} from "@/lib/turn/renderer";
 import {
   getFieldDefinition,
   getFieldRegistry,
@@ -9,7 +15,6 @@ import type {
   CalcEntry,
   FactEntry,
   FieldDefinition,
-  I18nText,
   ListingDossierV1,
   Locale,
   QuickCalcCard,
@@ -22,11 +27,17 @@ import type {
 } from "./types";
 
 interface CompiledPhrase {
-  fieldKey: string;
-  sort: number;
-  normalized: string;
-  tokenLength: number;
-  charLength: number;
+  readonly fieldKey: string;
+  readonly sort: number;
+  readonly tokens: readonly string[];
+  readonly charLength: number;
+}
+
+interface TokenizedText {
+  readonly normalized: string;
+  readonly tokens: readonly string[];
+  readonly starts: readonly number[];
+  readonly ends: readonly number[];
 }
 
 interface SpanMatch {
@@ -34,7 +45,6 @@ interface SpanMatch {
   sort: number;
   start: number;
   end: number;
-  phrase: string;
 }
 
 const MOVE_IN_TOTAL_PHRASES = [
@@ -66,23 +76,100 @@ const TOUR_JUMP_PREFIXES = [
   "see",
 ] as const;
 
-const PHOTO_INTENT_TOKENS = [
+const PHOTO_INTENT_TOKEN_SET = new Set([
   "anh",
   "hinh",
   "photo",
   "picture",
   "image",
-] as const;
+]);
 
-let cachedDefaultCompiledPhrases: CompiledPhrase[] | null = null;
+function buildTokenPhraseIndex(
+  phrases: readonly string[],
+): ReadonlyMap<string, readonly (readonly string[])[]> {
+  const byFirst = new Map<string, Array<readonly string[]>>();
+  for (const phrase of phrases) {
+    const tokens = phrase.split(" ");
+    const first = tokens[0];
+    if (!first) continue;
+    let bucket = byFirst.get(first);
+    if (!bucket) {
+      bucket = [];
+      byFirst.set(first, bucket);
+    }
+    bucket.push(tokens);
+  }
+  return byFirst;
+}
 
-function compilePhrases(fields: readonly FieldDefinition[]): CompiledPhrase[] {
+const MOVE_IN_INDEX = buildTokenPhraseIndex(MOVE_IN_TOTAL_PHRASES);
+const TOUR_JUMP_INDEX = buildTokenPhraseIndex(TOUR_JUMP_PREFIXES);
+
+function tokenizeNormalized(normalized: string): TokenizedText {
+  if (!normalized) {
+    return { normalized: "", tokens: [], starts: [], ends: [] };
+  }
+  const tokens: string[] = [];
+  const starts: number[] = [];
+  const ends: number[] = [];
+  let start = 0;
+  const len = normalized.length;
+  while (start < len) {
+    let end = normalized.indexOf(" ", start);
+    if (end === -1) end = len;
+    tokens.push(normalized.slice(start, end));
+    starts.push(start);
+    ends.push(end);
+    start = end + 1;
+  }
+  return { normalized, tokens, starts, ends };
+}
+
+function hasIndexedPhrase(
+  tokens: readonly string[],
+  index: ReadonlyMap<string, readonly (readonly string[])[]>,
+): boolean {
+  for (let i = 0; i < tokens.length; i += 1) {
+    const candidates = index.get(tokens[i]!);
+    if (!candidates) continue;
+    for (const phrase of candidates) {
+      if (i + phrase.length > tokens.length) continue;
+      let matched = true;
+      for (let j = 1; j < phrase.length; j += 1) {
+        if (tokens[i + j] !== phrase[j]) {
+          matched = false;
+          break;
+        }
+      }
+      if (matched) return true;
+    }
+  }
+  return false;
+}
+
+function hasBoundaryMatch(haystack: string, needle: string): boolean {
+  if (!haystack || !needle) return false;
+  let fromIndex = 0;
+  while (fromIndex <= haystack.length - needle.length) {
+    const idx = haystack.indexOf(needle, fromIndex);
+    if (idx === -1) return false;
+    const beforeOk = idx === 0 || haystack[idx - 1] === " ";
+    const end = idx + needle.length;
+    const afterOk = end === haystack.length || haystack[end] === " ";
+    if (beforeOk && afterOk) return true;
+    fromIndex = idx + 1;
+  }
+  return false;
+}
+
+type FieldPhraseIndex = ReadonlyMap<string, readonly CompiledPhrase[]>;
+
+function compilePhraseIndex(fields: readonly FieldDefinition[]): FieldPhraseIndex {
   const seen = new Set<string>();
   const compiled: CompiledPhrase[] = [];
 
   for (const field of fields) {
-    const rawPhrases = [...field.detect_vi, ...field.detect_en];
-    for (const raw of rawPhrases) {
+    for (const raw of field.detect_vi) {
       const normalized = normalizeForMatching(raw);
       if (!normalized) continue;
       const dedupe = `${field.key}\0${normalized}`;
@@ -91,93 +178,97 @@ function compilePhrases(fields: readonly FieldDefinition[]): CompiledPhrase[] {
       compiled.push({
         fieldKey: field.key,
         sort: field.sort,
-        normalized,
-        tokenLength: normalized.split(" ").length,
+        tokens: normalized.split(" "),
+        charLength: normalized.length,
+      });
+    }
+    for (const raw of field.detect_en) {
+      const normalized = normalizeForMatching(raw);
+      if (!normalized) continue;
+      const dedupe = `${field.key}\0${normalized}`;
+      if (seen.has(dedupe)) continue;
+      seen.add(dedupe);
+      compiled.push({
+        fieldKey: field.key,
+        sort: field.sort,
+        tokens: normalized.split(" "),
         charLength: normalized.length,
       });
     }
   }
 
-  // Sort longest phrases first for deterministic span resolution
+  // Sort longest phrases first within each first-token bucket for deterministic resolution
   compiled.sort(
     (a, b) =>
       b.charLength - a.charLength ||
-      b.tokenLength - a.tokenLength ||
+      b.tokens.length - a.tokens.length ||
       a.sort - b.sort,
   );
-  return compiled;
-}
 
-function getCompiledPhrases(
-  fields?: readonly FieldDefinition[],
-): CompiledPhrase[] {
-  if (fields) {
-    return compilePhrases(fields);
-  }
-  if (!cachedDefaultCompiledPhrases) {
-    cachedDefaultCompiledPhrases = compilePhrases(getFieldRegistry());
-  }
-  return cachedDefaultCompiledPhrases;
-}
-
-/**
- * Find all word-boundary occurrences of `needle` inside normalized `haystack`.
- */
-function findBoundaryMatches(
-  haystack: string,
-  needle: string,
-): Array<{ start: number; end: number }> {
-  const results: Array<{ start: number; end: number }> = [];
-  if (!haystack || !needle) return results;
-
-  let fromIndex = 0;
-  while (fromIndex <= haystack.length - needle.length) {
-    const idx = haystack.indexOf(needle, fromIndex);
-    if (idx === -1) break;
-    const beforeOk = idx === 0 || haystack[idx - 1] === " ";
-    const end = idx + needle.length;
-    const afterOk = end === haystack.length || haystack[end] === " ";
-    if (beforeOk && afterOk) {
-      results.push({ start: idx, end });
+  const byFirst = new Map<string, CompiledPhrase[]>();
+  for (const phrase of compiled) {
+    const first = phrase.tokens[0];
+    if (!first) continue;
+    let bucket = byFirst.get(first);
+    if (!bucket) {
+      bucket = [];
+      byFirst.set(first, bucket);
     }
-    fromIndex = idx + 1;
+    bucket.push(phrase);
   }
-  return results;
+  return byFirst;
 }
 
-/**
- * Deterministically detect registry field keys mentioned in visitor text.
- * Resolves overlapping spans by keeping longer, more specific phrases so e.g.
- * "parking spaces" matches `parking_total` without spuriously adding `parking_policy`,
- * and "danh sách nội thất" matches `furniture_items` without duplicating `furnishing_level`.
- */
-export function detectFieldKeys(
-  text: string,
+const DEFAULT_PHRASE_INDEX: FieldPhraseIndex = compilePhraseIndex(getFieldRegistry());
+const customPhraseIndexCache = new WeakMap<readonly FieldDefinition[], FieldPhraseIndex>();
+
+function getPhraseIndex(fields?: readonly FieldDefinition[]): FieldPhraseIndex {
+  if (!fields) return DEFAULT_PHRASE_INDEX;
+  let cached = customPhraseIndexCache.get(fields);
+  if (!cached) {
+    cached = compilePhraseIndex(fields);
+    customPhraseIndexCache.set(fields, cached);
+  }
+  return cached;
+}
+
+function detectFieldKeysTokenized(
+  tokenized: TokenizedText,
   fields?: readonly FieldDefinition[],
 ): string[] {
-  const normalized = normalizeForMatching(text);
-  if (!normalized) return [];
+  const { tokens, starts, ends } = tokenized;
+  if (tokens.length === 0) return [];
 
-  const phrases = getCompiledPhrases(fields);
+  const index = getPhraseIndex(fields);
   const rawMatches: SpanMatch[] = [];
 
-  for (const phrase of phrases) {
-    const spans = findBoundaryMatches(normalized, phrase.normalized);
-    for (const span of spans) {
-      rawMatches.push({
-        fieldKey: phrase.fieldKey,
-        sort: phrase.sort,
-        start: span.start,
-        end: span.end,
-        phrase: phrase.normalized,
-      });
+  for (let i = 0; i < tokens.length; i += 1) {
+    const candidates = index.get(tokens[i]!);
+    if (!candidates) continue;
+    for (const phrase of candidates) {
+      const len = phrase.tokens.length;
+      if (i + len > tokens.length) continue;
+      let matched = true;
+      for (let j = 1; j < len; j += 1) {
+        if (tokens[i + j] !== phrase.tokens[j]) {
+          matched = false;
+          break;
+        }
+      }
+      if (matched) {
+        rawMatches.push({
+          fieldKey: phrase.fieldKey,
+          sort: phrase.sort,
+          start: starts[i]!,
+          end: ends[i + len - 1]!,
+        });
+      }
     }
   }
 
   if (rawMatches.length === 0) return [];
 
-  // Prefer longer spans; remove any shorter match strictly contained in a longer match
-  // from another field (or overlapping with a longer match).
+  // Prefer longer spans; drop shorter matches strictly contained in a longer match from another field
   rawMatches.sort(
     (a, b) =>
       b.end - b.start - (a.end - a.start) || a.start - b.start || a.sort - b.sort,
@@ -185,16 +276,18 @@ export function detectFieldKeys(
 
   const kept: SpanMatch[] = [];
   for (const candidate of rawMatches) {
-    const subsumedByDifferentField = kept.some(
-      (existing) =>
+    let subsumed = false;
+    for (const existing of kept) {
+      if (
         existing.fieldKey !== candidate.fieldKey &&
         existing.start <= candidate.start &&
-        existing.end >= candidate.end,
-    );
-    if (subsumedByDifferentField) {
-      continue;
+        existing.end >= candidate.end
+      ) {
+        subsumed = true;
+        break;
+      }
     }
-    kept.push(candidate);
+    if (!subsumed) kept.push(candidate);
   }
 
   // Order unique field keys by earliest appearance in text (tie-break by registry sort)
@@ -211,98 +304,88 @@ export function detectFieldKeys(
     .map(([fieldKey]) => fieldKey);
 }
 
-function matchesMoveInTotal(normalized: string): boolean {
-  return MOVE_IN_TOTAL_PHRASES.some(
-    (phrase) => findBoundaryMatches(normalized, phrase).length > 0,
-  );
-}
-
-function pickI18n(value: string | I18nText | undefined, locale: Locale): string | null {
-  if (!value) return null;
-  if (typeof value === "string") return value;
-  return value[locale] || value.vi || value.en || null;
-}
-
-function formatFactDisplay(
-  fieldKey: string,
-  entry: FactEntry,
-  locale: Locale,
-): string | null {
-  if (entry.state === "unknown" || entry.state === "withheld") {
-    return null;
-  }
-
-  const explicit = pickI18n(entry.display, locale);
-  if (explicit) return explicit;
-
-  if (entry.state === "excluded") {
-    const copy = getLocaleCopy(locale);
-    return copy.listing.fact_states.excluded_badge;
-  }
-
-  const val = entry.value;
-  if (typeof val === "string") return val;
-  if (typeof val === "number") return String(val);
-  if (typeof val === "boolean") {
-    return locale === "vi" ? "Có" : "Yes";
-  }
-  if (Array.isArray(val)) {
-    return val
-      .map((item) => (typeof item === "string" ? item : item.item))
-      .join(", ");
-  }
-  if (val && typeof val === "object" && "vi" in val && "en" in val) {
-    return val[locale];
-  }
-  return fieldKey;
-}
-
 /**
- * Follow `note_ref` chains (e.g. list_price -> taxes_and_fees_included -> fee_responsibility_note)
- * and direct `note` / dimension caveats without cycles (§3.4.7, §4.9).
+ * Deterministically detect registry field keys mentioned in visitor text.
+ * Resolves overlapping spans by keeping longer, more specific phrases so e.g.
+ * "parking spaces" matches `parking_total` without spuriously adding `parking_policy`,
+ * and "danh sách nội thất" matches `furniture_items` without duplicating `furnishing_level`.
  */
-function resolveCaveats(
-  dossier: ListingDossierV1,
-  fieldKey: string | null,
-  entry: { note?: string | I18nText; note_ref?: string },
-  locale: Locale,
+export function detectFieldKeys(
+  text: string,
+  fields?: readonly FieldDefinition[],
 ): string[] {
-  const caveats: string[] = [];
-  const seenText = new Set<string>();
-  const visitedRefs = new Set<string>();
-  if (fieldKey) visitedRefs.add(fieldKey);
+  return detectFieldKeysTokenized(tokenizeNormalized(normalizeForMatching(text)), fields);
+}
 
-  const pushUnique = (text: string | null) => {
-    if (!text) return;
-    const trimmed = text.trim();
-    if (!trimmed || seenText.has(trimmed)) return;
-    seenText.add(trimmed);
-    caveats.push(trimmed);
-  };
+interface DossierMatchIndex {
+  readonly views: ReadonlyArray<{
+    readonly id: string;
+    readonly label: { readonly vi: string; readonly en: string };
+    readonly normVi: string;
+    readonly normEn: string;
+  }>;
+  readonly photos: ReadonlyArray<{
+    readonly photo_id: string;
+    readonly view_id: string | null;
+    readonly media_key: string;
+    readonly short_description?: string;
+    readonly short_description_vi?: string;
+    readonly normEn: string;
+    readonly normVi: string;
+  }>;
+  readonly faqs: ReadonlyArray<{
+    readonly id: string;
+    readonly field_key: string | null;
+    readonly question: { readonly vi: string; readonly en: string };
+    readonly answer: { readonly vi: string; readonly en: string };
+    readonly answered_at: string;
+    readonly normVi: string;
+    readonly normEn: string;
+  }>;
+}
 
-  pushUnique(pickI18n(entry.note, locale));
+const dossierIndexCache = new WeakMap<ListingDossierV1, DossierMatchIndex>();
 
-  let currentRef = entry.note_ref;
-  let depth = 0;
-  while (currentRef && !visitedRefs.has(currentRef) && depth < 4) {
-    visitedRefs.add(currentRef);
-    depth += 1;
-    const referenced = dossier.fields[currentRef];
-    if (!referenced) break;
-    if (referenced.state === "confirmed" || referenced.state === "excluded") {
-      pushUnique(formatFactDisplay(currentRef, referenced, locale));
-      pushUnique(pickI18n(referenced.note, locale));
-      currentRef = referenced.note_ref;
-    } else {
-      break;
-    }
+function getDossierMatchIndex(dossier: ListingDossierV1): DossierMatchIndex {
+  let cached = dossierIndexCache.get(dossier);
+  if (cached) return cached;
+
+  const views = dossier.tour.views.map((view) => ({
+    id: view.id,
+    label: view.label,
+    normVi: normalizeForMatching(view.label.vi),
+    normEn: normalizeForMatching(view.label.en),
+  }));
+
+  const photos: DossierMatchIndex["photos"][number][] = [];
+  for (const item of dossier.media) {
+    if (item.media_category !== "Photo" || !item.photo_id) continue;
+    photos.push({
+      photo_id: item.photo_id,
+      view_id: item.view_id ?? null,
+      media_key: item.media_key,
+      short_description: item.short_description,
+      short_description_vi: item.short_description_vi,
+      normEn: item.short_description ? normalizeForMatching(item.short_description) : "",
+      normVi: item.short_description_vi ? normalizeForMatching(item.short_description_vi) : "",
+    });
   }
 
-  if (fieldKey === "living_area" && dossier.caveats?.dimensions) {
-    pushUnique(pickI18n(dossier.caveats.dimensions, locale));
-  }
+  const faqs = Array.isArray(dossier.faq)
+    ? dossier.faq.map((faq) => ({
+        id: faq.id,
+        field_key: faq.field_key ?? null,
+        question: faq.question,
+        answer: faq.answer,
+        answered_at: faq.answered_at,
+        normVi: normalizeForMatching(faq.question.vi),
+        normEn: normalizeForMatching(faq.question.en),
+      }))
+    : [];
 
-  return caveats;
+  cached = { views, photos, faqs };
+  dossierIndexCache.set(dossier, cached);
+  return cached;
 }
 
 function buildFactCard(
@@ -329,8 +412,14 @@ function buildFactCard(
     const provenanceLabel =
       copy.listing.fact_states.provenance_labels[entry.provenance] ??
       entry.provenance;
-    const display = formatFactDisplay(fieldKey, entry, locale);
-    const caveats = resolveCaveats(dossier, fieldKey, entry, locale);
+    const display = formatDossierFactDisplay(fieldKey, entry, locale);
+    const caveats = resolveFactCaveats(dossier, fieldKey, entry, locale);
+    if (fieldKey === "living_area" && dossier.caveats?.dimensions) {
+      const dimCaveat = pickI18nText(dossier.caveats.dimensions, locale)?.trim();
+      if (dimCaveat && !caveats.includes(dimCaveat)) {
+        caveats.push(dimCaveat);
+      }
+    }
     return {
       kind: "fact.card",
       field_key: fieldKey,
@@ -375,28 +464,26 @@ function buildFactCard(
 }
 
 function findMatchingFaqs(
-  dossier: ListingDossierV1,
+  index: DossierMatchIndex,
   fieldKeys: readonly string[],
   normalizedQuestion: string,
   locale: Locale,
 ): QuickFaqCard[] {
-  if (!Array.isArray(dossier.faq) || dossier.faq.length === 0) return [];
-  const keySet = new Set(fieldKeys);
+  if (index.faqs.length === 0) return [];
+  const keySet = fieldKeys.length > 0 ? new Set(fieldKeys) : null;
   const results: QuickFaqCard[] = [];
 
-  for (const faq of dossier.faq) {
-    const matchedByField = Boolean(faq.field_key && keySet.has(faq.field_key));
-    const normVi = normalizeForMatching(faq.question.vi);
-    const normEn = normalizeForMatching(faq.question.en);
+  for (const faq of index.faqs) {
+    const matchedByField = Boolean(faq.field_key && keySet?.has(faq.field_key));
     const matchedByText =
       normalizedQuestion.length >= 6 &&
-      (normalizedQuestion === normVi || normalizedQuestion === normEn);
+      (normalizedQuestion === faq.normVi || normalizedQuestion === faq.normEn);
 
     if (matchedByField || matchedByText) {
       results.push({
         kind: "faq.card",
         faq_id: faq.id,
-        field_key: faq.field_key ?? null,
+        field_key: faq.field_key,
         question: faq.question[locale] || faq.question.vi,
         answer: faq.answer[locale] || faq.answer.vi,
         answered_at: faq.answered_at,
@@ -407,58 +494,45 @@ function findMatchingFaqs(
 }
 
 function matchTourOrPhotoCommand(
-  dossier: ListingDossierV1,
-  normalizedText: string,
+  index: DossierMatchIndex,
+  tokenized: TokenizedText,
   locale: Locale,
 ): QuickEffect | null {
-  if (!normalizedText) return null;
+  const { normalized, tokens } = tokenized;
+  if (!normalized) return null;
 
-  const hasJumpIntent = TOUR_JUMP_PREFIXES.some(
-    (prefix) =>
-      normalizedText.startsWith(`${prefix} `) ||
-      findBoundaryMatches(normalizedText, prefix).length > 0,
-  );
-  const hasPhotoIntent = PHOTO_INTENT_TOKENS.some(
-    (tok) => findBoundaryMatches(normalizedText, tok).length > 0,
-  );
+  const hasPhotoIntent = tokens.some((tok) => PHOTO_INTENT_TOKEN_SET.has(tok));
 
   // Check photos first if photo intent is explicitly stated
   if (hasPhotoIntent) {
-    for (const item of dossier.media) {
-      if (item.media_category !== "Photo" || !item.photo_id) continue;
-      const candidates = [
-        item.short_description ? normalizeForMatching(item.short_description) : "",
-        item.short_description_vi
-          ? normalizeForMatching(item.short_description_vi)
-          : "",
-      ].filter(Boolean);
-
-      for (const labelNorm of candidates) {
-        if (findBoundaryMatches(normalizedText, labelNorm).length > 0) {
-          return {
-            kind: "tour.command",
-            cmd: "open_photo",
-            photo_id: item.photo_id,
-            view_id: item.view_id ?? null,
-            label:
-              locale === "vi"
-                ? item.short_description_vi || item.short_description || item.media_key
-                : item.short_description || item.short_description_vi || item.media_key,
-          };
-        }
+    for (const item of index.photos) {
+      if (
+        (item.normEn && hasBoundaryMatch(normalized, item.normEn)) ||
+        (item.normVi && hasBoundaryMatch(normalized, item.normVi))
+      ) {
+        return {
+          kind: "tour.command",
+          cmd: "open_photo",
+          photo_id: item.photo_id,
+          view_id: item.view_id,
+          label:
+            locale === "vi"
+              ? item.short_description_vi || item.short_description || item.media_key
+              : item.short_description || item.short_description_vi || item.media_key,
+        };
       }
     }
   }
 
+  const hasJumpIntent = hasIndexedPhrase(tokens, TOUR_JUMP_INDEX);
+
   // Check views (exact match OR explicit jump/view intent + view label)
-  for (const view of dossier.tour.views) {
-    const normVi = normalizeForMatching(view.label.vi);
-    const normEn = normalizeForMatching(view.label.en);
-    const exactMatch = normalizedText === normVi || normalizedText === normEn;
+  for (const view of index.views) {
+    const exactMatch = normalized === view.normVi || normalized === view.normEn;
     const intentMatch =
       hasJumpIntent &&
-      ((normVi.length > 0 && findBoundaryMatches(normalizedText, normVi).length > 0) ||
-        (normEn.length > 0 && findBoundaryMatches(normalizedText, normEn).length > 0));
+      ((view.normVi.length > 0 && hasBoundaryMatch(normalized, view.normVi)) ||
+        (view.normEn.length > 0 && hasBoundaryMatch(normalized, view.normEn)));
 
     if (exactMatch || intentMatch) {
       return {
@@ -479,9 +553,9 @@ function buildMoveInCalcCard(
   locale: Locale,
 ): QuickCalcCard {
   const display =
-    pickI18n(calc.display, locale) ??
+    pickI18nText(calc.display, locale) ??
     `${calc.value.toLocaleString(locale === "vi" ? "vi-VN" : "en-US")} ${calc.currency}`;
-  const caveats = resolveCaveats(dossier, null, { note_ref: calc.note_ref }, locale);
+  const caveats = resolveFactCaveats(dossier, null, { note_ref: calc.note_ref }, locale);
   return {
     kind: "calc.card",
     calc_key: "move_in_total",
@@ -495,21 +569,20 @@ function buildMoveInCalcCard(
 
 function renderCardSummary(card: QuickFactCard, locale: Locale): string {
   const copy = getLocaleCopy(locale);
+  const caveatText = card.caveats.length > 0 ? joinCaveats(card.caveats) : "";
 
   if (card.state === "confirmed") {
     const base = `${card.label}: ${card.display ?? ""}`;
-    if (card.caveats.length > 0) {
-      return `${base} (${card.caveats.join(" ")})`;
-    }
-    return base;
+    return caveatText ? `${base} (${caveatText})` : base;
   }
 
   if (card.state === "excluded") {
-    const base = `${copy.mira.responses.excluded_prefix} — ${card.label}: ${card.display ?? ""}`;
-    if (card.caveats.length > 0) {
-      return `${base}. ${card.caveats.join(" ")}`;
+    const display = card.display ?? "";
+    if (caveatText && display && isRedundantCaveatBadge(display, card.caveats[0]!)) {
+      return `${copy.mira.responses.excluded_prefix} — ${card.label}: ${caveatText}`;
     }
-    return base;
+    const base = `${copy.mira.responses.excluded_prefix} — ${card.label}: ${display}`;
+    return caveatText ? `${base}. ${caveatText}` : base;
   }
 
   if (card.state === "withheld") {
@@ -541,12 +614,14 @@ export function matchQuickQuestion(
 ): QuickMatchResult {
   const locale: Locale = options.locale ?? detectLocale(text);
   const copy = getLocaleCopy(locale);
-  const normalized = normalizeForMatching(text);
+  const tokenized = tokenizeNormalized(normalizeForMatching(text));
+  const { normalized, tokens } = tokenized;
+  const dossierIndex = getDossierMatchIndex(dossier);
 
   // 0. Check explicit room/photo tour navigation commands first so requests like
   // "Open master bedroom photo" or "Xem phòng ngủ Master" route to tour commands
   // instead of being mistaken for bedroom count questions.
-  const tourEffect = matchTourOrPhotoCommand(dossier, normalized, locale);
+  const tourEffect = matchTourOrPhotoCommand(dossierIndex, tokenized, locale);
   if (tourEffect) {
     const answerText =
       tourEffect.kind === "tour.command" && tourEffect.cmd === "jump"
@@ -575,15 +650,15 @@ export function matchQuickQuestion(
     };
   }
 
-  const matchedFieldKeys = detectFieldKeys(text, options.fields);
+  const matchedFieldKeys = detectFieldKeysTokenized(tokenized, options.fields);
 
   // 1. Check derived move-in subtotal when explicitly asked and no multi-field query overrides it
-  if (matchedFieldKeys.length === 0 && matchesMoveInTotal(normalized)) {
+  if (matchedFieldKeys.length === 0 && hasIndexedPhrase(tokens, MOVE_IN_INDEX)) {
     const moveIn = dossier.calc?.move_in_total;
     if (moveIn) {
       const calcCard = buildMoveInCalcCard(dossier, moveIn, locale);
       const caveatSuffix =
-        calcCard.caveats.length > 0 ? ` ${calcCard.caveats.join(" ")}` : "";
+        calcCard.caveats.length > 0 ? ` ${joinCaveats(calcCard.caveats)}` : "";
       return {
         kind: "calc",
         locale,
@@ -600,7 +675,6 @@ export function matchQuickQuestion(
         zero_llm: true,
       };
     }
-    // Inputs missing -> honestly escalatable
     return {
       kind: "out_of_registry",
       locale,
@@ -623,7 +697,7 @@ export function matchQuickQuestion(
     const factCards = matchedFieldKeys.map((key) =>
       buildFactCard(dossier, key, locale),
     );
-    const faqCards = findMatchingFaqs(dossier, matchedFieldKeys, normalized, locale);
+    const faqCards = findMatchingFaqs(dossierIndex, matchedFieldKeys, normalized, locale);
 
     const answeredFieldKeys: string[] = [];
     const unknownFieldKeys: string[] = [];
@@ -639,14 +713,12 @@ export function matchQuickQuestion(
       }
     }
 
-    let kind: QuickMatchKind;
-    if (matchedFieldKeys.length > 1) {
-      kind = "compound";
-    } else if (unknownFieldKeys.length === 1) {
-      kind = "unknown_registry";
-    } else {
-      kind = "single_field";
-    }
+    const kind: QuickMatchKind =
+      matchedFieldKeys.length > 1
+        ? "compound"
+        : unknownFieldKeys.length === 1
+          ? "unknown_registry"
+          : "single_field";
 
     const escalatable = unknownFieldKeys.length > 0;
     const offerContact = withheldFieldKeys.length > 0;
@@ -684,7 +756,7 @@ export function matchQuickQuestion(
   }
 
   // 3. Out-of-registry fallback (honest + escalation option, check published FAQ exact match)
-  const faqCards = findMatchingFaqs(dossier, [], normalized, locale);
+  const faqCards = findMatchingFaqs(dossierIndex, [], normalized, locale);
   if (faqCards.length > 0) {
     return {
       kind: "out_of_registry",

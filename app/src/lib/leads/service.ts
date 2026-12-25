@@ -324,26 +324,26 @@ export interface LeadRouteOptions {
   now?: () => Date;
 }
 
+const NO_STORE = { "Cache-Control": "no-store" } as const;
+
+function noStoreJson(body: unknown, status = 200): NextResponse {
+  return NextResponse.json(body, { status, headers: NO_STORE });
+}
+
 export async function handleLeadsPost(
   request: Request,
   options: LeadRouteOptions = {},
 ): Promise<NextResponse> {
   const allowedOrigins = options.allowedOrigins ?? resolveTrustedOrigins();
   if (!verifyMutationOrigin(request, allowedOrigins)) {
-    return NextResponse.json(
-      { ok: false, error: "invalid_origin" },
-      { status: 403, headers: { "Cache-Control": "no-store" } },
-    );
+    return noStoreJson({ ok: false, error: "invalid_origin" }, 403);
   }
 
   let rawBody: unknown;
   try {
     rawBody = await request.json();
   } catch {
-    return NextResponse.json(
-      { ok: false, error: "invalid_json" },
-      { status: 400, headers: { "Cache-Control": "no-store" } },
-    );
+    return noStoreJson({ ok: false, error: "invalid_json" }, 400);
   }
 
   const clientIp = extractTrustedClientIp(request);
@@ -374,20 +374,20 @@ export async function handleLeadsPost(
         ? "en"
         : "vi";
     const copy = getLocaleCopy(rawLocale);
-    return NextResponse.json(
+    return noStoreJson(
       {
         ok: false,
         error: "turnstile_failed",
         reason: turnstile.reason,
         message: copy.listing.lead_form.turnstile_error,
       },
-      { status: 403, headers: { "Cache-Control": "no-store" } },
+      403,
     );
   }
 
   const parsed = leadRequestSchema.safeParse(rawBody);
   if (!parsed.success) {
-    return NextResponse.json(
+    return noStoreJson(
       {
         ok: false,
         error: "validation_error",
@@ -396,7 +396,7 @@ export async function handleLeadsPost(
           message: i.message,
         })),
       },
-      { status: 400, headers: { "Cache-Control": "no-store" } },
+      400,
     );
   }
 
@@ -407,25 +407,19 @@ export async function handleLeadsPost(
   const normalizedEmail = data.email ? normalizeDeliveryEmail(data.email) : null;
 
   if (data.phone && !phoneE164) {
-    return NextResponse.json(
-      { ok: false, error: "invalid_phone" },
-      { status: 400, headers: { "Cache-Control": "no-store" } },
-    );
+    return noStoreJson({ ok: false, error: "invalid_phone" }, 400);
   }
   if (data.email && !normalizedEmail) {
-    return NextResponse.json(
-      { ok: false, error: "invalid_email" },
-      { status: 400, headers: { "Cache-Control": "no-store" } },
-    );
+    return noStoreJson({ ok: false, error: "invalid_email" }, 400);
   }
   if (!phoneE164 && !normalizedEmail) {
-    return NextResponse.json(
+    return noStoreJson(
       {
         ok: false,
         error: "contact_required",
         message: copy.listing.lead_form.contact_required_error,
       },
-      { status: 400, headers: { "Cache-Control": "no-store" } },
+      400,
     );
   }
 
@@ -438,13 +432,9 @@ export async function handleLeadsPost(
   });
 
   if (!rl.allowed) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: "rate_limited",
-        message: copy.common.rate_limited,
-      },
-      { status: 429, headers: { "Cache-Control": "no-store" } },
+    return noStoreJson(
+      { ok: false, error: "rate_limited", message: copy.common.rate_limited },
+      429,
     );
   }
 
@@ -483,23 +473,17 @@ export async function handleLeadsPost(
   });
 
   if (!result.found) {
-    return NextResponse.json(
-      { ok: false, error: `${result.missing}_not_found` },
-      { status: 404, headers: { "Cache-Control": "no-store" } },
-    );
+    return noStoreJson({ ok: false, error: `${result.missing}_not_found` }, 404);
   }
 
   // Always return the EXACT same generic acknowledgement on both first insert and duplicate
   // so callers can never tell whether a contact already submitted a lead today (§3.4.9).
-  return NextResponse.json(
-    {
-      ok: true,
-      status: "received",
-      title: copy.listing.lead_form.success_title,
-      message: copy.listing.lead_form.success_body,
-    },
-    { status: 200, headers: { "Cache-Control": "no-store" } },
-  );
+  return noStoreJson({
+    ok: true,
+    status: "received",
+    title: copy.listing.lead_form.success_title,
+    message: copy.listing.lead_form.success_body,
+  });
 }
 
 export type OwnerLead = Pick<LeadRecord,

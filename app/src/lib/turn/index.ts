@@ -6,11 +6,15 @@ export {
 } from "./copy";
 
 export {
+  BudgetExhaustedMidTurnError,
+  buildMessageParts,
   computeTurnIdempotencyKey,
   firstConversationId,
   computeTurnInputHmac,
+  ConsentWithdrawnError,
   createCompletionOnlyExecution,
   createPgBudgetPort,
+  createTurnBudgetTracker,
   DEFAULT_COMMIT_RESERVE_MS,
   DEFAULT_LOCALIZER_BUDGET_MS,
   DEFAULT_REPAIR_BUDGET_MS,
@@ -20,6 +24,9 @@ export {
   executeVerifiedTurn,
   MAX_HISTORY_TURNS,
   MAX_TOOL_ROUNDS,
+  singleChunkStream,
+  TurnAbortedError,
+  withStageTimeout,
   type BudgetPort,
   type ExecuteMiraTurnDeps,
   type TurnDeadlineBudgets,
@@ -66,14 +73,24 @@ export {
 } from "./renderer";
 
 export {
+  admitTurnTx,
+  checkConsentWithClient,
+  commitTurnTx,
   CORE_CONSENT_PURPOSE,
   createPgTurnStore,
+  failOrFallbackTurnTx,
+  findAccountByAuthUserIdRow,
+  getOrCreateScopedConversation,
+  getRecentVerifiedHistoryRows,
+  mapTurnRow,
   MIRA_APP_ID,
   MIRA_CHAT_CONSENT_PURPOSE,
   recordConsentReceipt,
+  toIso,
   type AdmitTurnResult,
   type CommitTurnResult,
   type ConsentCheckResult,
+  type TurnDbRow,
   type TurnStore,
 } from "./store";
 
