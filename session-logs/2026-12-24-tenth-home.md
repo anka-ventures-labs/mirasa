@@ -35,8 +35,10 @@ With the outlook, curtains, runners, skirting and panels of this list, on a snap
 them. **G3 failed: 14.1 MB of scene against 14.** The new landscape alone weighed 2.2 MB. Far houses, woods and rows of trees are drawn from fewer points
 now, 1.4 MB, and the same home drafts at 13.4 MB. That is a draft: the full build was not repeated for it. All pictures came in both renderers.
 
-The bouquets, the bushy plant, the bucket chair and the kitchen lines came after that snapshot. They are tested, and no home has worn them yet.
+The bouquets, the bushy plant, the bucket chair and the kitchen lines came after that snapshot. They are tested, and no home had worn them by then.
 A second build proves the fixes and is no one shot.
+
+On 25 December it was built in full once more, on the kit and window view shared with Atum World: all 31 gates judged here pass, G3 too.
 
 ## Still open
 
