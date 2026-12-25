@@ -14,6 +14,9 @@ main feature. They approved a mock-up, and asked for Mira as a visible chat wind
 - "ZR3-1615" was shown as the listing's code, which is the unit. The code is the short ID now, and is left out where there is none.
 - Copy: 124 new strings per language, written by Gemini, used word for word. Serif font files are gone.
 
+- Tried with a real tour inside the page, on desktop and phone. Coming from the home page, the header covered the top of the tour and
+  its buttons on a laptop: the page scrolled the tour to the middle. It scrolls to its top now.
+
 ## Taken from the portal, and not
 
 Order of the page, search fields, one line of key numbers, contact box beside the content. Not its colours, words, pictures or

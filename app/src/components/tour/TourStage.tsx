@@ -178,7 +178,7 @@ export function TourStage({ locale, tour, photos, toursOrigin, tourMode, initial
           void host.jump(viewId);
           return;
         }
-        shellRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        shellRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
         enter({ viewId, force: true });
       }),
     [enter, phase, viewIds],
