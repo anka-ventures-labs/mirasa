@@ -209,7 +209,7 @@ describe("unit-precision privacy guard", () => {
       renderToStaticMarkup(createElement(PriceRail, { price: page.price, copy })),
       renderToStaticMarkup(createElement(DetailSections, { page, dimensionCaveat: view.dimensionCaveat, copy })),
       renderToStaticMarkup(
-        createElement(RoomBrowser, { rooms: page.rooms, roomsWithoutPhotos: page.roomsWithoutPhotos, tourAvailable: true, renderBadge: copy.listing.media.render_3d_badge, copy }),
+        createElement(RoomBrowser, { rooms: page.rooms, roomsWithoutPhotos: page.roomsWithoutPhotos, tourAvailable: true, copy }),
       ),
     ].join("\n");
   }
@@ -309,7 +309,7 @@ describe("page view model and quick answers", () => {
       "taxes_and_fees_included",
     ]);
     expect(chips.move_in_total.answers[0].text).toBe(
-      "Estimated move-in subtotal is 60,000,000 VND (1 month deposit + 3 months paid in advance).",
+      "Estimated move-in total is 60,000,000 VND (1-month deposit + 3-month advance rent).",
     );
     expect(chips.management_fee.answers[0]).toMatchObject({
       state: "unknown",

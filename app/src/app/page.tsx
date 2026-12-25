@@ -118,7 +118,7 @@ export default async function HomePage({ searchParams: params }: Props) {
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
             <h2 id="homes-title" className="text-[1.375rem] leading-tight font-bold sm:text-2xl">
               {filtered ? P.results_filtered_title : P.list_title}
-              {results.length ? <span className="ml-3 text-[15px] font-normal text-ink-3">{interpolate(P.results_count, { count: results.length })}</span> : null}
+              {results.length > 1 ? <span className="ml-3 text-[15px] font-normal text-ink-3">{interpolate(P.results_count, { count: results.length })}</span> : null}
             </h2>
             {results.length > 1 ? (
               <form action="/#homes" method="get" className="flex items-center gap-2">
@@ -143,12 +143,6 @@ export default async function HomePage({ searchParams: params }: Props) {
                   ) : null}
                 </div>
               )}
-              {all.length < FILTERS_FROM ? (
-                <div className="flex flex-col gap-x-8 gap-y-3 rounded-xl bg-paper-2 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="max-w-[70ch] text-ink-2">{P.few_homes_note}</p>
-                  <a href={supplyHref} {...external} className="btn btn-secondary shrink-0" data-testid="hero-list">{P.nav_post}</a>
-                </div>
-              ) : null}
             </div>
             {showFilters ? <FilterLinks search={search} locale={locale} copy={copy} /> : null}
           </div>

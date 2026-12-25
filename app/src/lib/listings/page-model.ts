@@ -86,6 +86,8 @@ export type PageModel = {
   /** Building, project, district and city, as far as they are public. */
   address: string;
   description: string[];
+  /** The description without what a card already shows. */
+  summary: string[];
   /** Every stated fact, once, in the order a visitor decides by. */
   facts: DetailRow[];
   /** What nobody has stated yet, most important first; each with a question for the owner. */
@@ -182,10 +184,19 @@ export function buildPageModel(dossier: ListingV1, view: ListingView): PageModel
   const prefill = L.ask_owner.prefill_questions as Record<string, string>;
   const question = (key: string) => prefill[key] ?? `${fieldLabel(key, locale)}?`;
 
+  // The registry names a field for both kinds of listing. A visitor reads the word for this one.
+  const rowLabel = (key: string) =>
+    key === "list_price" ? (lease ? L.rent_price_label : L.sale_price_label) : key === "property_sub_type" ? copy.portal.search_type : fieldLabel(key === "floor_band" ? "floor_level" : key, locale);
+  // The fee note stands beside the price and in the description. The table does not say it again.
+  const rowNote = (fact: FactEntry) => {
+    const note = factNote(fact, locale);
+    return note === view.feeNote?.text ? null : note;
+  };
+
   const row = (key: string): DetailRow | null => {
     if (!fieldApplies(key, dossier.property_type)) return null;
     const fact: FactEntry = f[key] ?? { state: "unknown" };
-    const base = { key, label: fieldLabel(key, locale), note: null, source: null, question: null };
+    const base = { key, label: rowLabel(key), note: null, source: null, question: null };
     if (fact.state === "withheld") return { ...base, state: "withheld", value: L.price_panel.not_shown_publicly };
     if (fact.state === "unknown") {
       return unknownTier(key, locale, dossier.property_type) === "A"
@@ -200,7 +211,7 @@ export function buildPageModel(dossier: ListingV1, view: ListingView): PageModel
       ...base,
       state: fact.state,
       value: factValueText(key, fact, locale) ?? (fact.state === "excluded" ? L.fact_states.excluded_badge : null),
-      note: factNote(fact, locale),
+      note: rowNote(fact),
       source,
     };
   };
@@ -222,7 +233,7 @@ export function buildPageModel(dossier: ListingV1, view: ListingView): PageModel
   const floorKey = f.floor_level?.state === "confirmed" ? "floor_level" : f.floor_band?.state === "confirmed" ? "floor_band" : null;
   if (floorKey) {
     const value = factValueText(floorKey, f[floorKey]!, locale);
-    if (value) keyFacts.push({ key: floorKey, label: fieldLabel(floorKey, locale), value, note: null });
+    if (value) keyFacts.push({ key: floorKey, label: rowLabel(floorKey), value, note: null });
   } else if (f.floor_level?.state === "withheld") {
     keyFacts.push({ key: "floor_level", label: fieldLabel("floor_level", locale), value: L.price_panel.not_shown_publicly, note: null });
   }
@@ -295,11 +306,10 @@ export function buildPageModel(dossier: ListingV1, view: ListingView): PageModel
   const place = [building, subdivision, placeName(f.district, locale), placeName(f.city, locale)].filter(Boolean).join(", ");
 
   const known = (r: DetailRow | null): r is DetailRow => r !== null && r.state !== "unknown" && r.value !== null;
-  const feeRow = row("taxes_and_fees_included");
   const facts = [
     ...["list_price", "living_area", "bedrooms_total", "bathrooms_total_integer", f.floor_level?.state === "confirmed" || f.floor_band?.state !== "confirmed" ? "floor_level" : "floor_band"].map(row),
     ...(lease ? ["deposit_months", "advance_payment_months"].map(row) : []),
-    feeRow && { ...feeRow, note: view.feeNote?.text ?? feeRow.note },
+    row("taxes_and_fees_included"),
     ...home,
     ...costs,
     ...buildingRows,
@@ -337,6 +347,7 @@ export function buildPageModel(dossier: ListingV1, view: ListingView): PageModel
     },
     address: place,
     description: describeListing(dossier, view),
+    summary: describeListing(dossier, view, true),
     facts,
     missing: [...tierA, ...moreUnknown],
     mapHref: place ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}` : null,

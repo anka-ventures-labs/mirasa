@@ -35,13 +35,11 @@ export function RoomBrowser({
   rooms,
   roomsWithoutPhotos,
   tourAvailable,
-  renderBadge,
   copy,
 }: {
   rooms: Room[];
   roomsWithoutPhotos: Room[];
   tourAvailable: boolean;
-  renderBadge: string;
   copy: CopyDictionary;
 }) {
   const inTourOnly = tourAvailable ? roomsWithoutPhotos.filter((r) => r.viewId) : [];
@@ -67,7 +65,7 @@ export function RoomBrowser({
       </ul>
       {inTourOnly.length ? (
         <div className="mt-6 flex flex-wrap items-center gap-2" data-testid="rooms-3d-only">
-          <span className="mr-1 text-[15px] text-ink-2">{renderBadge}:</span>
+          <span className="mr-1 text-[15px] text-ink-2">{copy.portal.detail_tab_3d}:</span>
           {inTourOnly.map((r) => (
             <JumpToRoomButton key={r.id} viewId={r.viewId!}>{r.label}</JumpToRoomButton>
           ))}

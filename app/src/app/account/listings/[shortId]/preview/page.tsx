@@ -75,7 +75,7 @@ export default async function ListingPreviewPage({ params, searchParams }: PageP
               <PriceRail price={page.model.price} copy={copy} interactive={false} />
             </div>
             <div className="mt-12 min-w-0 space-y-14 lg:col-start-1">
-              <RoomBrowser rooms={page.model.rooms} roomsWithoutPhotos={[]} tourAvailable={false} renderBadge={L.media.render_3d_badge} copy={copy} />
+              <RoomBrowser rooms={page.model.rooms} roomsWithoutPhotos={[]} tourAvailable={false} copy={copy} />
               <DetailSections page={page.model} dimensionCaveat={page.view.dimensionCaveat} copy={copy} interactive={false} />
               {page.view.faq.length ? (
                 <section aria-labelledby="faq-title">

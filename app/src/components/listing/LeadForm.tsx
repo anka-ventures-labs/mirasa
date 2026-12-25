@@ -163,18 +163,18 @@ export function LeadForm({ slug, locale, copyVersion, turnstileSiteKey, legal, c
             </div>
           </details>
           <div className="border-t border-line pt-4">
-            <label className="flex min-h-11 items-start gap-2.5 text-[15px] leading-snug">
-              <input type="checkbox" name="consent" className="mt-px size-5 shrink-0 accent-[var(--color-accent)]" aria-describedby={`${id}-notice`} aria-invalid={consentError} />
-              {F.consent_checkbox}
-            </label>
-            {consentError ? <p className="mt-1 text-[15px] text-warn" role="alert">{F.consent_required_error}</p> : null}
-            <div className="mt-2 text-sm leading-relaxed text-ink-2" id={`${id}-notice`}>
+            <div className="text-sm leading-relaxed text-ink-2" id={`${id}-notice`}>
               <p>{F.privacy_notice}</p>
               <p className="flex gap-5">
                 <a href={legal.privacyHref} className={`${inlineLink} inline-flex min-h-11 items-center`}>{legal.privacyLabel}</a>
                 <a href={legal.termsHref} className={`${inlineLink} inline-flex min-h-11 items-center`}>{legal.termsLabel}</a>
               </p>
             </div>
+            <label className="flex min-h-11 items-start gap-2.5 text-[15px] leading-snug">
+              <input type="checkbox" name="consent" className="mt-px size-5 shrink-0 accent-[var(--color-accent)]" aria-describedby={`${id}-notice`} aria-invalid={consentError} />
+              {F.consent_checkbox}
+            </label>
+            {consentError ? <p className="mt-1 text-[15px] text-warn" role="alert">{F.consent_required_error}</p> : null}
           </div>
           <TurnstileSlot
             siteKey={turnstileSiteKey}

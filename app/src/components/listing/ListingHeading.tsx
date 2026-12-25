@@ -56,6 +56,7 @@ export function ListingHeading({ page, planSourceLabel }: { page: PageModel; pla
 export function KeyFacts({ page, copy, children }: { page: PageModel; copy: CopyDictionary; children?: ReactNode }) {
   const { price } = page;
   const fee = price.fees ? splitFeeNote(price.fees.badge, price.fees.text).lead : null;
+  // Beside the price box, which says it in full, the short form would only repeat it.
   const cell = "min-w-0";
   return (
     <div className="border-y border-line pt-4 pb-1" data-testid="key-facts">
@@ -64,7 +65,7 @@ export function KeyFacts({ page, copy, children }: { page: PageModel; copy: Copy
           <dt className="text-sm text-ink-3">{price.label}</dt>
           <dd>
             <span className="text-xl leading-snug font-bold text-clay">{price.headline ?? price.askLabel}{price.suffix}</span>
-            {fee ? <span className={`block max-w-[15rem] text-sm leading-snug ${price.fees!.state === "confirmed" ? "text-ok" : "text-warn"}`}>{fee}</span> : null}
+            {fee ? <span className={`block max-w-[15rem] text-sm leading-snug lg:hidden ${price.fees!.state === "confirmed" ? "text-ok" : "text-warn"}`}>{fee}</span> : null}
           </dd>
         </div>
         {page.keyFacts.map((k) => (

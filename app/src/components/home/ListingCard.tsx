@@ -63,7 +63,7 @@ export function ListingCard({ home, locale, copy }: { home: Home; locale: Locale
           {place ? <span className="font-normal text-ink-3">{place}</span> : null}
         </p>
         {page.price.fees?.state === "excluded" ? <p className="mt-0.5 text-sm text-warn">{page.price.fees.badge}</p> : null}
-        <p className="mt-2 line-clamp-2 max-w-[90ch] text-[15px] leading-relaxed text-ink-2">{page.description.join(" ")}</p>
+        <p className="mt-2 line-clamp-2 max-w-[90ch] text-[15px] leading-relaxed text-ink-2">{page.summary.join(" ")}</p>
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line px-4 py-3 text-sm text-ink-3 sm:px-5">
         {page.planStamp.status === "verified" ? <CheckBadge title={page.planStamp.tooltip}>{P.badge_plan_checked}</CheckBadge> : null}

@@ -9,6 +9,7 @@ import brokerRaw from "../../contracts/fixtures/broker-floor-band.listing.json";
 import zr3Raw from "../../contracts/fixtures/zr3-1615.listing.json";
 import HomePage from "@/app/page";
 import { ListingCard } from "@/components/home/ListingCard";
+import { proofExchanges } from "@/components/landing/MiraProof";
 import { MiraChatBox } from "@/components/tour/MiraChatBox";
 import { MiraRoot } from "@/components/tour/MiraContext";
 import { TourStage } from "@/components/tour/TourStage";
@@ -142,8 +143,30 @@ describe("facts as an owner leaves them", () => {
       const { page } = model(d, locale);
       return `${page.headline} ${page.description.join(" ")}`;
     };
-    expect(text(pilot())).toMatch(/căn hộ|flat/i);
-    for (const type of ["Townhouse", "SingleFamilyResidence"]) expect(text(home("house", {}, { property_sub_type: type }))).not.toMatch(/căn hộ|flat/i);
+    expect(text(pilot())).toMatch(/căn hộ|apartment/i);
+    for (const type of ["Townhouse", "SingleFamilyResidence"]) expect(text(home("house", {}, { property_sub_type: type }))).not.toMatch(/căn hộ|flat|apartment/i);
+  });
+});
+
+describe("copy for visitors", () => {
+  it.each(LOCALES)("does not talk about how much Mirasa has to offer (%s)", (locale) => {
+    const { portal, landing, site, listing } = getCopy(locale);
+    expect(JSON.stringify({ portal, landing, site, listing })).not.toMatch(/mới có (ít|căn)|only a few|few listings|currently has|giai đoạn thử nghiệm|EXIF|metadata/i);
+  });
+
+  it.each(LOCALES)("shows an answered and an open question, whatever the owner filled in (%s)", (locale) => {
+    const d = pilot();
+    d.fields.management_fee_vnd = { state: "excluded", value: null, provenance: "owner_intake" } as never;
+    const all = buildQuickChips(d, locale).filter((c) => c.answers[0]?.state !== "unknown");
+    expect(proofExchanges(getCopy(locale), all, d).map((e) => e.known)).toEqual([true, false]);
+  });
+
+  it.each(LOCALES)("says the owner's fee note once in the facts and never on a card (%s)", (locale) => {
+    const { page, view } = model(pilot(), locale);
+    expect(view.feeNote?.text).toBeTruthy();
+    expect(page.facts.filter((r) => r.note === view.feeNote!.text)).toEqual([]);
+    expect(page.description.join(" ")).toContain(view.feeNote!.text!);
+    expect(page.summary.join(" ")).not.toContain(view.feeNote!.text!);
   });
 });
 

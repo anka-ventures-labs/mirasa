@@ -61,7 +61,7 @@ function listingHtml(dossier: ListingV1, locale: Locale): string {
     createElement(ListingHeading, { page, planSourceLabel: copy.listing.plan_badge.source_label }),
     createElement(KeyFacts, { page, copy }),
     createElement(PriceRail, { price: page.price, copy }),
-    createElement(RoomBrowser, { rooms: page.rooms, roomsWithoutPhotos: page.roomsWithoutPhotos, tourAvailable: true, renderBadge: copy.listing.media.render_3d_badge, copy }),
+    createElement(RoomBrowser, { rooms: page.rooms, roomsWithoutPhotos: page.roomsWithoutPhotos, tourAvailable: true, copy }),
     createElement(DetailSections, { page, dimensionCaveat: view.dimensionCaveat, copy }),
   ].map((el) => renderToStaticMarkup(el as React.ReactElement)).join("\n");
 }

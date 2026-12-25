@@ -1,10 +1,11 @@
 /**
  * "Mira doesn't guess": one question the listing answers and one it cannot. The locked
  * example wording is used only while it is true of the featured home; if its facts change,
- * the example is taken from Mira's own answers instead of going stale.
+ * the example is taken from Mira's own answers instead of going stale, or from a question
+ * this owner has really left open.
  */
 import { MiraAvatar } from "@/components/tour/MiraChat";
-import type { CopyDictionary } from "@/lib/listings/copy";
+import { fieldApplies, type CopyDictionary } from "@/lib/listings/copy";
 import type { QuickChip } from "@/lib/listings/quick";
 import type { ListingV1 } from "@/lib/listings/schema";
 
@@ -17,8 +18,12 @@ export function proofExchanges(copy: CopyDictionary, chips: QuickChip[], dossier
     const chip = chips.find((c) => (c.answers[0]?.state === "unknown") !== known);
     return chip ? { question: chip.label, answer: chip.answers[0]!.text, known } : null;
   };
+  const openQuestion = (): Exchange | null => {
+    const open = Object.entries(copy.listing.ask_owner.prefill_questions).find(([key]) => fieldApplies(key, dossier!.property_type) && state(key) === "unknown");
+    return open ? { question: open[1], answer: P.example_unknown_a, known: false } : null;
+  };
   const confirmed = !dossier || state("taxes_and_fees_included") === "excluded" ? { question: P.example_confirmed_q, answer: P.example_confirmed_a, known: true } : fromChip(true);
-  const unknown = !dossier || state("management_fee_vnd") === "unknown" ? { question: P.example_unknown_q, answer: P.example_unknown_a, known: false } : fromChip(false);
+  const unknown = !dossier || state("management_fee_vnd") === "unknown" ? { question: P.example_unknown_q, answer: P.example_unknown_a, known: false } : (fromChip(false) ?? openQuestion());
   return [confirmed, unknown].filter((e): e is Exchange => e !== null);
 }
 

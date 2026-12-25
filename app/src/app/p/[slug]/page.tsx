@@ -205,7 +205,7 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
 
             <div className="mt-10 min-w-0 space-y-10 lg:col-start-1">
               <MoveInCosts moveIn={page.price.moveIn} copy={copy} />
-              <RoomBrowser rooms={page.rooms} roomsWithoutPhotos={page.roomsWithoutPhotos} tourAvailable={Boolean(view.tour)} renderBadge={L.media.render_3d_badge} copy={copy} />
+              <RoomBrowser rooms={page.rooms} roomsWithoutPhotos={page.roomsWithoutPhotos} tourAvailable={Boolean(view.tour)} copy={copy} />
 
               {view.video ? (
                 <VideoSection
