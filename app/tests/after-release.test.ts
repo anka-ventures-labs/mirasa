@@ -103,6 +103,21 @@ describe("after the release", () => {
     expect(viOnlyBadge.text).toContain("Chưa bao gồm thuế và phí");
   });
 
+  it("keeps the exclusion when an owner only mentions taxes and fees", () => {
+    const listing = structuredClone(raw);
+    const display = { en: "Contact management for taxes and fees.", vi: "Hỏi ban quản lý về thuế và phí." };
+    listing.fields.fee_responsibility_note = {
+      state: "confirmed", provenance: "owner_intake", value: display, display,
+    };
+    const answer = renderMiraTokens("{{fact:list_price}}", listing, "en");
+    expect(answer.text).toContain("Taxes and fees not included. Contact management");
+    expect(matchQuickQuestion(listing, "How much is the monthly rent?", { locale: "en" }).answer_text)
+      .toContain("Taxes and fees not included. Contact management");
+    expect(joinCaveats(["Chưa bao gồm thuế và phí", "Giá bao gồm thuế và phí gửi xe."]))
+      .toContain("Chưa bao gồm thuế và phí.");
+    expect(joinCaveats(["2", "2 parking spaces available."])).toBe("2. 2 parking spaces available.");
+  });
+
   it.each(["floor_band", "hidden"] as const)("does not make a headline of a floor the owner keeps back (%s)", (precision) => {
     const d = toPublicListing(raw.slug, { dossier: structuredClone(raw), unitPrecision: precision }, "fixture")!.dossier;
     const page = buildPageModel(d, buildListingView(d, "vi", { ...DEFAULT_PROJECTION_CONFIG, toursOrigin: DEFAULT_PROJECTION_CONFIG.assetBase }));

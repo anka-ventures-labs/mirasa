@@ -197,10 +197,8 @@ def foreign(folder, build):
     plain_words = sorted(words)
     long_words = sorted(w for w in words if len(w) >= LONG)
     plain = rule(plain_words or ["\0" * 32])
-    long_bytes = tuple(w.encode("latin-1") for w in long_words)
-    binary = re.compile(
-        b"(?<![a-z0-9])(" + b"|".join(re.escape(w) for w in (long_bytes or (b"\0" * 32,))) + b")(?![a-z0-9])"
-    )
+    binary = rule(long_words or ["\0" * 32])
+    ascii_only = all(w.isascii() for w in long_words)
 
     def look(name, data):
         if name.endswith("unit_frame.json") and bytes(data) != frame:
@@ -218,13 +216,17 @@ def foreign(folder, build):
                 if hit:
                     return f"{name}: names another home, {hit.group(0)!r}"
             return None
-        if not long_bytes:
+        if not long_words:
             return None
-        low = bytes(data).lower()
-        if any(w in low for w in long_bytes):
-            hit = binary.search(low)
-            if hit:
-                return f"{name}: names another home, {hit.group(0).decode('latin-1')!r}"
+        raw = bytes(data)
+        if ascii_only:
+            candidates = (raw.lower().decode("latin-1"),)
+        else:
+            # Preserve legacy Latin-1 matching and accept Unicode building names in UTF-8 packs.
+            candidates = (raw.decode(enc, "replace").lower() for enc in ("latin-1", "utf-8"))
+        for low in candidates:
+            if any(w in low for w in long_words) and (hit := binary.search(low)):
+                return f"{name}: names another home, {hit.group(0)!r}"
         return None
 
     for place in ("web", "MirasaAAA", "godot", "delivery"):
@@ -236,7 +238,8 @@ def foreign(folder, build):
             if path.suffix == ".pck":
                 with pack.Pack(path) as pck:
                     for inner in pck.entries:
-                        found += filter(None, [look(f"{name}!{inner}", pck.view(inner))])
+                        with pck.view(inner) as data:
+                            found += filter(None, [look(f"{name}!{inner}", data)])
             else:
                 found += filter(None, [look(name, path.read_bytes())])
             yield from found

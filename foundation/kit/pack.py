@@ -97,12 +97,18 @@ class Pack:
                 label = _CTEX.sub("", Path(name).name)
                 if label in found:
                     raise ValueError(f"Two versions of {label} in one pack")
-                found[label] = texture(self._mv[offset : offset + min(size, 52)]) | dict(bytes=size)
+                # Tracebacks keep parser arguments alive. Release each view before closing the mmap.
+                with self._mv[offset : offset + min(size, 52)] as header:
+                    found[label] = texture(header) | dict(bytes=size)
         return found
 
     def memory(self):
         made = self.textures()
-        sky = max((sky_size(self.view(n)) for n in self.entries if _SKY.fullmatch(n)), default=0)
+        sky = 0
+        for name in self.entries:
+            if _SKY.fullmatch(name):
+                with self.view(name) as data:
+                    sky = max(sky, sky_size(data))
         return dict(textures=made, sky=sky, total=sum(t["vram"] for t in made.values()) + sky)
 
     def close(self):

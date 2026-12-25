@@ -40,7 +40,7 @@ import {
 import { chooseEncoding, clientAcceptEncoding } from "@/lib/storage/content-encoding";
 import { handleEngineRequest } from "@/lib/storage/engine-handler";
 import { handleMediaRequest, type ActiveBundleLookup } from "@/lib/storage/media-handler";
-import { SIDECAR_LIMITS } from "@/lib/storage/publish-bundle";
+import { SIDECAR_LIMITS, verifyStagedBundle } from "@/lib/storage/publish-bundle";
 import { middleware } from "@/middleware";
 import engineRoute from "@/pages/api/engine/[...path]";
 import mediaRoute from "@/pages/api/media/[...path]";
@@ -857,6 +857,25 @@ describe("Pilot publication", () => {
   it("refuses an approved engine whose files are gone", async () => {
     await storage.deleteObject({ bucket: PUBLIC, key: buildPublicEngineSidecarKey(ENGINE_ID, "index.wasm") });
     expect(await error(await publish(makeExport("gone", { shell: sharedShell(ENGINE_ID) })))).toEqual([422, "engine_not_approved"]);
+  });
+
+  it("propagates an interrupted sidecar read even when the stream supplies no error", async () => {
+    const b = makeExport("interrupted");
+    const stagingPrefix = await stage(storage, b);
+    const get = storage.getObjectStream.bind(storage);
+    vi.spyOn(storage, "getObjectStream").mockImplementation(async (input) => {
+      const object = await get(input);
+      if (!object || !input.key.endsWith("index.pck.br")) return object;
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) { controller.enqueue(new Uint8Array([1])); },
+        pull(controller) { controller.error(); },
+      });
+      return { ...object, body };
+    });
+    await expect(verifyStagedBundle({
+      storage, privateBucket: PRIVATE, publicBucket: PUBLIC, stagingPrefix,
+      manifest: b.manifest, bundleSha256: b.sha,
+    })).rejects.toBeUndefined();
   });
 
   it("refuses declared sizes over the limits before reading a byte", async () => {

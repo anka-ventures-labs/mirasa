@@ -53,3 +53,16 @@ test("mapLimit bounds concurrent in-flight work and preserves order", async () =
   assert.deepEqual(out, [10, 20, 30, 40, 50, 60, 70, 80]);
   assert.equal(peak, 3);
 });
+
+test("a failed batch drains in-flight PUTs without starting more", async () => {
+  const started = [];
+  let finished = false;
+  await assert.rejects(mapLimit([1, 2, 3], 2, async (n) => {
+    started.push(n);
+    if (n === 1) throw new Error("refused");
+    await new Promise((resolve) => setImmediate(resolve));
+    finished = true;
+  }), /refused/);
+  assert.equal(finished, true);
+  assert.deepEqual(started, [1, 2]);
+});

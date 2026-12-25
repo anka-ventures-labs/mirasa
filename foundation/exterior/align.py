@@ -353,16 +353,16 @@ def rotation(p, q):
 
 def agree(p, q, focal, slack, rng, tries=400):
     """The largest set of matches that one rotation explains: the far field, not a near wall."""
-    m = len(p)
-    a = rng.integers(0, m, tries)
-    b = (a + rng.integers(1, m, tries)) % m
-    picks = np.stack([a, b], 1)
-    M = np.einsum("tki,tkj->tij", q[picks], p[picks])
+    # The seed also drives subsequent frames. Preserve the original pair sequence and tie order.
+    if not tries:
+        return np.zeros(len(p), bool)
+    picks = np.array([rng.choice(len(p), 2, replace=False) for _ in range(tries)])
+    M = q[picks].transpose(0, 2, 1) @ p[picks]
     u, _, v = np.linalg.svd(M)
     det = np.linalg.det(u @ v)
     u[:, :, 2] *= det[:, None]
     R = u @ v
-    fit = np.linalg.norm(np.einsum("ni,tji->tnj", p, R) - q[None], axis=2) * focal < slack
+    fit = np.linalg.norm(p @ R.transpose(0, 2, 1) - q[None], axis=2) * focal < slack
     return fit[int(fit.sum(1).argmax())]
 
 
