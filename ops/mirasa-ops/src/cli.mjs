@@ -16,7 +16,7 @@ import { promptTokenFromStdin, storeOpsTokenInKeychain } from "./login.mjs";
 import { publishJob, publishPilot } from "./publish.mjs";
 import { decideReferral, listReferrals } from "./referrals.mjs";
 import { sanitizeMediaDirectory } from "./sanitize.mjs";
-import { verifyExport } from "./verify-export.mjs";
+import { verifyExportAsync } from "./verify-export.mjs";
 
 const USAGE = `mirasa-ops — Mirasa operator CLI (§7.2)
 
@@ -169,7 +169,7 @@ export async function runCli(
         io.stderr.write("Usage: mirasa-ops verify-export <buildDir>\n");
         return 1;
       }
-      const result = verifyExport(buildDir);
+      const result = await verifyExportAsync(buildDir);
       if (flags.json) {
         io.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
       } else if (result.ok) {

@@ -5,39 +5,56 @@
 
 export type StoredEncoding = "br" | "identity";
 
-const WEIGHT_RE = /^q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/;
-
-/**
- * Weight per coding. Of two members for one coding the lower weight wins, and an unreadable
- * weight refuses Brotli but never identity: an unclear header gets the original bytes.
- */
-function parseWeights(header: string): Map<string, number> {
-  const weights = new Map<string, number>();
-  for (const member of header.toLowerCase().split(",")) {
-    const [coding, ...params] = member.split(";").map((part) => part.trim());
-    let weight = 1;
-    if (params.length > 0) {
-      const match = params.length === 1 ? WEIGHT_RE.exec(params[0]) : null;
-      if (!match && coding !== "br") continue;
-      weight = Number(match?.[1] ?? 0);
-    }
-    weights.set(coding, Math.min(weight, weights.get(coding) ?? 1));
-  }
-  return weights;
-}
+const WEIGHT_RE = /^q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/i;
+const TRUSTED_HEADER_RE = /^x-[a-z0-9-]+$/i;
 
 /**
  * Pick what to send, or null when nothing on offer is acceptable (406). Brotli needs the
  * client to accept it. Identity is acceptable unless `identity;q=0`, or `*;q=0` without an
  * `identity` member, refuses it.
+ *
+ * Scans in-place without allocating intermediate arrays or maps on the hot path. Of two
+ * members for one coding the lower weight wins, and an unreadable weight refuses Brotli
+ * but never identity.
  */
 export function chooseEncoding(header: string | null, hasBrotli: boolean): StoredEncoding | null {
-  if (header === null) return "identity";
-  const weights = parseWeights(header);
-  const any = weights.get("*");
-  const brotli = hasBrotli ? (weights.get("br") ?? any ?? 0) : 0;
-  const identityRefused = (weights.get("identity") ?? any) === 0;
-  if (brotli > 0 && (identityRefused || brotli >= (weights.get("identity") ?? 0))) return "br";
+  if (header === null || header.length === 0) return "identity";
+
+  let brQ: number | undefined;
+  let idQ: number | undefined;
+  let anyQ: number | undefined;
+
+  let start = 0;
+  const len = header.length;
+  while (start <= len) {
+    let comma = header.indexOf(",", start);
+    if (comma === -1) comma = len;
+    const semi = header.indexOf(";", start);
+    const hasParam = semi !== -1 && semi < comma;
+    const coding = header.slice(start, hasParam ? semi : comma).trim().toLowerCase();
+    start = comma + 1;
+
+    if (coding !== "br" && coding !== "identity" && coding !== "*") continue;
+
+    let weight = 1;
+    if (hasParam) {
+      const extraSemi = header.indexOf(";", semi + 1);
+      const match =
+        extraSemi === -1 || extraSemi >= comma
+          ? WEIGHT_RE.exec(header.slice(semi + 1, comma).trim())
+          : null;
+      if (!match && coding !== "br") continue;
+      weight = match ? Number(match[1]) : 0;
+    }
+
+    if (coding === "br") brQ = brQ === undefined ? weight : Math.min(weight, brQ);
+    else if (coding === "identity") idQ = idQ === undefined ? weight : Math.min(weight, idQ);
+    else anyQ = anyQ === undefined ? weight : Math.min(weight, anyQ);
+  }
+
+  const brotli = hasBrotli ? (brQ ?? anyQ ?? 0) : 0;
+  const identityRefused = (idQ ?? anyQ) === 0;
+  if (brotli > 0 && (identityRefused || brotli >= (idQ ?? 0))) return "br";
   return identityRefused ? null : "identity";
 }
 
@@ -57,5 +74,5 @@ export function clientAcceptEncoding(
 ): string | null {
   const name = trustedHeader?.trim();
   if (!name) return headers.get("accept-encoding");
-  return /^x-[a-z0-9-]+$/i.test(name) ? headers.get(name) : null;
+  return TRUSTED_HEADER_RE.test(name) ? headers.get(name) : null;
 }

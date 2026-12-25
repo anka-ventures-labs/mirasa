@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server";
+import type { NextResponse } from "next/server";
 import type { PoolClient } from "pg";
 import { z } from "zod";
-import { getPool, withTransaction } from "@/lib/db/pool";
+import { withTransaction } from "@/lib/db/pool";
 import type { FactEntry, ListingDossierV1 } from "@/lib/mira/types";
 import { authorizeOpsRequest, type OpsTokenLookup } from "@/lib/ops/auth";
 import {
@@ -17,30 +17,25 @@ import {
   canonicalizeJson,
   computeBundleSha256,
   computePublicationKey,
-  getStorageDriver,
-  parseStagingPrefix,
-  resolveStorageConfig,
-  StorageKeyError,
-  TourBundleManifestSchema,
   type StoragePort,
   type TourBundleManifest,
 } from "@/lib/storage";
 import {
-  promoteVerifiedBundle,
-  verifyStagedBundle,
-  type BundleRejection,
-} from "@/lib/storage/publish-bundle";
-import { buildDossierMediaAndTour } from "../../jobs/shared";
+  buildDossierMediaAndTour,
+  opsJson,
+  parsePublishRequest,
+  promoteReservedStaging,
+  resolveOpsPool,
+  SHARED_PUBLISH_FIELDS,
+  SLUG_RE,
+  verifyPublishStaging,
+} from "../../jobs/shared";
 
 const PilotPublishRequestSchema = z
   .object({
-    slug: z.string().regex(/^[a-z0-9][a-z0-9-]{2,62}$/),
-    staging_prefix: z.string().min(10).max(200),
-    manifest: TourBundleManifestSchema,
-    dossier: z.record(z.string(), z.unknown()).optional(),
+    slug: z.string().regex(SLUG_RE),
+    ...SHARED_PUBLISH_FIELDS,
     request_id: z.string().min(8).max(128).optional(),
-    // Optional cross-check. The server reads the engine from the player itself.
-    engine_id: z.string().regex(/^[0-9a-f]{64}$/).optional(),
   })
   .strict();
 
@@ -90,14 +85,8 @@ export type PilotPublishCommitResult =
       publicationKey: string;
       storagePrefix: string;
     }
-  | {
-      outcome: "conflict";
-    }
-  | {
-      outcome: "refused";
-      status: 409 | 422;
-      error: string;
-    };
+  | { outcome: "conflict" }
+  | { outcome: "refused"; status: 409 | 422; error: string };
 
 export interface PilotPromotionInput {
   publicationKey: string;
@@ -109,17 +98,9 @@ export interface PilotPromotionInput {
 export interface PilotPublishRepo {
   getPilotListingSlug(): Promise<string | null>;
   findListingBySlug(slug: string): Promise<PilotListingRow | null>;
-  findBundleByPublicationKey(
-    publicationKey: string,
-  ): Promise<ExistingBundleRow | null>;
-  /**
-   * Record the intent to publish before objects are copied. Returns `reserved`, `replayed`
-   * (already published) or the reason it is refused.
-   */
+  findBundleByPublicationKey(publicationKey: string): Promise<ExistingBundleRow | null>;
   reservePromotion(input: PilotPromotionInput): Promise<string>;
-  commitPilotPublish(
-    input: PilotPublishCommitInput,
-  ): Promise<PilotPublishCommitResult>;
+  commitPilotPublish(input: PilotPublishCommitInput): Promise<PilotPublishCommitResult>;
 }
 
 export interface PilotPublishDeps {
@@ -130,13 +111,43 @@ export interface PilotPublishDeps {
   publicBucket?: string;
 }
 
+/** Thrown inside the commit so that facts already written roll back. */
+class PublicationRefused extends Error {}
+
 /**
- * Default Postgres implementation of `PilotPublishRepo` using the `ops` pool.
+ * Fields of an operator-supplied dossier are stored as facts, in the home or the offer.
+ * An answer the owner gave through Q&A is newer than any prepared dossier and is kept.
  */
+async function recordOverrideFacts(
+  client: PoolClient,
+  propertyId: string,
+  listingId: string,
+  override: Record<string, unknown>,
+  now: Date,
+): Promise<void> {
+  const state = (await readCompileStates(client, propertyId, listingId, now)).get(listingId)!;
+  for (const key of ["property_type", "unit_precision", "property_sub_type"] as const) {
+    const supplied = override[key];
+    if (supplied != null && state[key] != null && supplied !== state[key]) {
+      throw new DossierCompileError([`${key}: does not match the listing`]);
+    }
+  }
+  const fields = (override.fields ?? {}) as Record<string, FactEntry>;
+  for (const [key, entry] of Object.entries(fields).sort(([a], [b]) => a.localeCompare(b))) {
+    const current = state.fields[key];
+    if (current && "provenance" in current && current.provenance === "owner_qa_reply") continue;
+    await client.query(
+      `SELECT 1 FROM public.fact_record($1::uuid, $2, $3::jsonb, NULL, $4::timestamptz)`,
+      [listingId, key, JSON.stringify(entry), now.toISOString()],
+    );
+  }
+}
+
+/** Default Postgres implementation of `PilotPublishRepo` using the `ops` pool. */
 export function createPgPilotPublishRepo(): PilotPublishRepo {
   return {
     async getPilotListingSlug(): Promise<string | null> {
-      const pool = getPool("ops");
+      const pool = resolveOpsPool();
       if (!pool) return null;
       const res = await pool.query<{ value: unknown }>(
         "SELECT value FROM public.app_config WHERE key = 'pilot_listing_slug' LIMIT 1",
@@ -146,7 +157,7 @@ export function createPgPilotPublishRepo(): PilotPublishRepo {
     },
 
     async findListingBySlug(slug: string): Promise<PilotListingRow | null> {
-      const pool = getPool("ops");
+      const pool = resolveOpsPool();
       if (!pool) return null;
       const res = await pool.query<{
         id: string;
@@ -157,17 +168,10 @@ export function createPgPilotPublishRepo(): PilotPublishRepo {
         current_bundle_id: string | null;
         dossier_version: number;
       }>(
-        `SELECT
-           l.id,
-           l.property_id,
-           l.slug,
-           l.site_id,
-           l.status,
-           l.current_bundle_id,
-           l.dossier_version
-         FROM public.listings AS l
-         WHERE l.slug = $1
-         LIMIT 1`,
+        `SELECT id, property_id, slug, site_id, status, current_bundle_id, dossier_version
+           FROM public.listings
+          WHERE slug = $1
+          LIMIT 1`,
         [slug],
       );
       const row = res.rows[0];
@@ -178,17 +182,13 @@ export function createPgPilotPublishRepo(): PilotPublishRepo {
         slug: String(row.slug),
         siteId: String(row.site_id),
         status: String(row.status),
-        currentBundleId: row.current_bundle_id
-          ? String(row.current_bundle_id)
-          : null,
+        currentBundleId: row.current_bundle_id ? String(row.current_bundle_id) : null,
         dossierVersion: Number(row.dossier_version),
       };
     },
 
-    async findBundleByPublicationKey(
-      publicationKey: string,
-    ): Promise<ExistingBundleRow | null> {
-      const pool = getPool("ops");
+    async findBundleByPublicationKey(publicationKey: string): Promise<ExistingBundleRow | null> {
+      const pool = resolveOpsPool();
       if (!pool) return null;
       const res = await pool.query<{
         id: string;
@@ -200,18 +200,11 @@ export function createPgPilotPublishRepo(): PilotPublishRepo {
         approved_input_sha256: string;
         initial_bytes: string | number;
       }>(
-        `SELECT
-           id,
-           listing_id,
-           version,
-           content_sha256,
-           storage_prefix,
-           publication_key,
-           approved_input_sha256,
-           initial_bytes
-         FROM public.tour_bundles
-         WHERE publication_key = $1
-         LIMIT 1`,
+        `SELECT id, listing_id, version, content_sha256, storage_prefix,
+                publication_key, approved_input_sha256, initial_bytes
+           FROM public.tour_bundles
+          WHERE publication_key = $1
+          LIMIT 1`,
         [publicationKey],
       );
       const row = res.rows[0];
@@ -238,9 +231,7 @@ export function createPgPilotPublishRepo(): PilotPublishRepo {
       }, "ops");
     },
 
-    async commitPilotPublish(
-      input: PilotPublishCommitInput,
-    ): Promise<PilotPublishCommitResult> {
+    async commitPilotPublish(input: PilotPublishCommitInput): Promise<PilotPublishCommitResult> {
       const work = withTransaction<PilotPublishCommitResult>(async (client) => {
         // Property first: publications, rollbacks and owner answers on this home queue here.
         const propertyId = await lockPropertyOfListing(client, input.listingId);
@@ -258,21 +249,14 @@ export function createPgPilotPublishRepo(): PilotPublishRepo {
           approved_input_sha256: string;
           dossier_version: number;
         }>(
-          `SELECT
-             b.id,
-             b.version,
-             b.content_sha256,
-             b.storage_prefix,
-             b.publication_key,
-             b.approved_input_sha256,
-             l.dossier_version
-           FROM public.tour_bundles b
-           JOIN public.listings l ON l.id = b.listing_id
-           WHERE b.publication_key = $1
-           LIMIT 1`,
+          `SELECT b.id, b.version, b.content_sha256, b.storage_prefix,
+                  b.publication_key, b.approved_input_sha256, l.dossier_version
+             FROM public.tour_bundles b
+             JOIN public.listings l ON l.id = b.listing_id
+            WHERE b.publication_key = $1
+            LIMIT 1`,
           [input.publicationKey],
         );
-
         const existing = existingRes.rows[0];
         if (existing) {
           if (existing.approved_input_sha256 !== input.approvedInputSha256) {
@@ -328,16 +312,8 @@ export function createPgPilotPublishRepo(): PilotPublishRepo {
         const nextDossierVersion = versions.get(input.listingId)!;
 
         await client.query(
-          `INSERT INTO public.audit_events (
-             actor,
-             action,
-             subject_type,
-             subject_id,
-             request_id,
-             input_digest,
-             result_ref,
-             detail
-           )
+          `INSERT INTO public.audit_events
+             (actor, action, subject_type, subject_id, request_id, input_digest, result_ref, detail)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)`,
           [
             input.actor,
@@ -369,6 +345,7 @@ export function createPgPilotPublishRepo(): PilotPublishRepo {
           storagePrefix: published.storage_prefix,
         };
       }, "ops");
+
       return work.catch((err: unknown) => {
         if (err instanceof PublicationRefused) {
           return { outcome: "refused" as const, status: 409 as const, error: err.message };
@@ -381,56 +358,8 @@ export function createPgPilotPublishRepo(): PilotPublishRepo {
   };
 }
 
-/** Thrown inside the commit so that facts already written roll back. */
-class PublicationRefused extends Error {}
-
-/**
- * Fields of an operator-supplied dossier are stored as facts, in the home or the offer.
- * An answer the owner gave through Q&A is newer than any prepared dossier and is kept.
- */
-async function recordOverrideFacts(
-  client: PoolClient,
-  propertyId: string,
-  listingId: string,
-  override: Record<string, unknown>,
-  now: Date,
-): Promise<void> {
-  const state = (await readCompileStates(client, propertyId, listingId, now)).get(listingId)!;
-  for (const key of ["property_type", "unit_precision", "property_sub_type"] as const) {
-    const supplied = override[key];
-    if (supplied != null && state[key] != null && supplied !== state[key]) {
-      throw new DossierCompileError([`${key}: does not match the listing`]);
-    }
-  }
-  const fields = (override.fields ?? {}) as Record<string, FactEntry>;
-  for (const [key, entry] of Object.entries(fields).sort(([a], [b]) => a.localeCompare(b))) {
-    const current = state.fields[key];
-    if (current && "provenance" in current && current.provenance === "owner_qa_reply") continue;
-    await client.query(
-      `SELECT 1 FROM public.fact_record($1::uuid, $2, $3::jsonb, NULL, $4::timestamptz)`,
-      [listingId, key, JSON.stringify(entry), now.toISOString()],
-    );
-  }
-}
-
-function rejectBundle({ status, body }: BundleRejection): NextResponse {
-  return NextResponse.json(
-    { ok: false, ...body },
-    { status, headers: { "Cache-Control": "no-store" } },
-  );
-}
-
 /**
  * `POST /api/ops/pilot/publish` handler (§7.2 step 5, §7.4, §8.1).
- *
- * - Enforces dual-gate ops auth with capability `ops.pilot.publish`.
- * - Strictly scoped to `app_config['pilot_listing_slug']` (e.g. `zr3-1615`).
- * - Verifies staged manifest, object digests, Brotli siblings, shared engine and
- *   zero-EXIF/GPS/XMP photo hygiene (`verifyStagedBundle`).
- * - Reserves, then promotes immutable objects to `public/tours/<propertyId>/<bundleSha>/` and
- *   reads them back before anything points at them.
- * - Commits bundle, media, facts, dossiers of every live offer, and `audit_events` in one
- *   transaction with idempotent `publication_key` (`409` on payload mismatch).
  */
 export async function handlePilotPublishPost(
   request: Request,
@@ -440,166 +369,81 @@ export async function handlePilotPublishPost(
     requiredCapability: "ops.pilot.publish",
     lookupToken: deps.lookupToken,
   });
-  if (!auth.ok) {
-    return auth.response;
-  }
+  if (!auth.ok) return auth.response;
 
-  let rawBody: unknown;
-  try {
-    rawBody = await request.json();
-  } catch {
-    return NextResponse.json(
-      { ok: false, error: "invalid_json" },
-      { status: 400, headers: { "Cache-Control": "no-store" } },
-    );
-  }
-
-  const parsed = PilotPublishRequestSchema.safeParse(rawBody);
-  if (!parsed.success) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: "invalid_request",
-        issues: parsed.error.issues.map((i) => ({
-          path: i.path.join("."),
-          message: i.message,
-        })),
-      },
-      { status: 400, headers: { "Cache-Control": "no-store" } },
-    );
-  }
-
-  const { slug, staging_prefix, manifest, dossier, request_id, engine_id } = parsed.data;
-
-  // Validate staging prefix strictly matches `staging/<publicationId>/`
-  let normalizedStagingPrefix: string;
-  try {
-    normalizedStagingPrefix = parseStagingPrefix(staging_prefix).prefix;
-  } catch (err) {
-    const message =
-      err instanceof StorageKeyError ? err.message : "Invalid staging prefix";
-    return NextResponse.json(
-      { ok: false, error: "invalid_staging_prefix", message },
-      { status: 400, headers: { "Cache-Control": "no-store" } },
-    );
-  }
+  const parsed = await parsePublishRequest(request, PilotPublishRequestSchema);
+  if (!parsed.ok) return parsed.response;
+  const { slug, manifest, dossier, request_id, engine_id } = parsed.data;
 
   const repo = deps.repo ?? createPgPilotPublishRepo();
   const pilotSlug = await repo.getPilotListingSlug();
   if (!pilotSlug || slug !== pilotSlug) {
-    return NextResponse.json(
-      { ok: false, error: "pilot_slug_forbidden" },
-      { status: 403, headers: { "Cache-Control": "no-store" } },
-    );
+    return opsJson({ ok: false, error: "pilot_slug_forbidden" }, 403);
   }
 
   const listing = await repo.findListingBySlug(slug);
-  if (!listing) {
-    return NextResponse.json(
-      { ok: false, error: "listing_not_found" },
-      { status: 404, headers: { "Cache-Control": "no-store" } },
-    );
-  }
+  if (!listing) return opsJson({ ok: false, error: "listing_not_found" }, 404);
 
   if (manifest.listing_key !== listing.id || manifest.site_id !== listing.siteId) {
-    return NextResponse.json(
-      { ok: false, error: "manifest_listing_mismatch" },
-      { status: 400, headers: { "Cache-Control": "no-store" } },
-    );
+    return opsJson({ ok: false, error: "manifest_listing_mismatch" }, 400);
   }
 
   const bundleSha256 = computeBundleSha256(manifest);
   const publicationKey = computePublicationKey(listing.id, bundleSha256);
   const approvedInputSha256 = sha256Hex(
-    canonicalizeJson({
-      slug,
-      listing_id: listing.id,
-      manifest,
-      dossier: dossier ?? null,
-    }),
+    canonicalizeJson({ slug, listing_id: listing.id, manifest, dossier: dossier ?? null }),
   );
 
   // Fast-path idempotency / conflict check before touching S3
   const existingBundle = await repo.findBundleByPublicationKey(publicationKey);
   if (existingBundle) {
     if (existingBundle.approvedInputSha256 !== approvedInputSha256) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error: "publication_conflict",
-          publication_key: publicationKey,
-        },
-        { status: 409, headers: { "Cache-Control": "no-store" } },
-      );
+      return opsJson({ ok: false, error: "publication_conflict", publication_key: publicationKey }, 409);
     }
-
-    return NextResponse.json(
-      {
-        ok: true,
-        idempotent: true,
-        listing_id: listing.id,
-        slug: listing.slug,
-        bundle_id: existingBundle.id,
-        version: existingBundle.version,
-        dossier_version: listing.dossierVersion,
-        bundle_sha256: existingBundle.contentSha256,
-        publication_key: existingBundle.publicationKey,
-        storage_prefix: existingBundle.storagePrefix,
-      },
-      { status: 200, headers: { "Cache-Control": "no-store" } },
-    );
+    return opsJson({
+      ok: true,
+      idempotent: true,
+      listing_id: listing.id,
+      slug: listing.slug,
+      bundle_id: existingBundle.id,
+      version: existingBundle.version,
+      dossier_version: listing.dossierVersion,
+      bundle_sha256: existingBundle.contentSha256,
+      publication_key: existingBundle.publicationKey,
+      storage_prefix: existingBundle.storagePrefix,
+    });
   }
 
-  const storage = deps.storage ?? getStorageDriver();
-  const config = resolveStorageConfig();
-  const privateBucket = deps.privateBucket ?? config.privateBucket;
-  const publicBucket = deps.publicBucket ?? config.publicBucket;
-
-  const staged = {
-    storage,
-    privateBucket,
-    publicBucket,
-    stagingPrefix: normalizedStagingPrefix,
+  const verified = await verifyPublishStaging(deps, {
+    stagingPrefix: parsed.stagingPrefix,
     manifest,
     bundleSha256,
     engineId: engine_id,
-  };
-  const verified = await verifyStagedBundle(staged);
-  if (!verified.ok) return rejectBundle(verified);
+  });
+  if (!verified.ok) return verified.response;
 
-  const reservation = await repo.reservePromotion({
+  const outcome = await repo.reservePromotion({
     publicationKey,
     listingId: listing.id,
     bundleSha256,
     actor: auth.token.name,
   });
-  if (reservation !== "reserved" && reservation !== "replayed") {
-    return NextResponse.json(
-      { ok: false, error: reservation },
-      { status: 409, headers: { "Cache-Control": "no-store" } },
-    );
-  }
+  const promotedErr = await promoteReservedStaging({
+    staged: verified.staged,
+    etags: verified.etags,
+    propertyId: listing.propertyId,
+    outcome,
+    publicationKey,
+  });
+  if (promotedErr) return promotedErr;
 
-  // Promote verified objects to immutable `public/tours/<propertyId>/<bundleSha>/`
-  const publicPrefix = buildPublicTourPrefix(listing.propertyId, bundleSha256);
-
-  if (reservation === "reserved") {
-    const refused = await promoteVerifiedBundle({
-      ...staged,
-      etags: verified.etags,
-      propertyId: listing.propertyId,
-    });
-    if (refused) return rejectBundle(refused);
-  }
-
-  // Commit atomically in DB
   const commitResult = await repo.commitPilotPublish({
     listingId: listing.id,
     propertyId: listing.propertyId,
     slug: listing.slug,
     actor: auth.token.name,
     bundleSha256,
-    publicPrefix,
+    publicPrefix: buildPublicTourPrefix(listing.propertyId, bundleSha256),
     publicationKey,
     approvedInputSha256,
     manifest,
@@ -608,24 +452,13 @@ export async function handlePilotPublishPost(
   });
 
   if (commitResult.outcome === "conflict") {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: "publication_conflict",
-        publication_key: publicationKey,
-      },
-      { status: 409, headers: { "Cache-Control": "no-store" } },
-    );
+    return opsJson({ ok: false, error: "publication_conflict", publication_key: publicationKey }, 409);
   }
-
   if (commitResult.outcome === "refused") {
-    return NextResponse.json(
-      { ok: false, error: commitResult.error },
-      { status: commitResult.status, headers: { "Cache-Control": "no-store" } },
-    );
+    return opsJson({ ok: false, error: commitResult.error }, commitResult.status);
   }
 
-  return NextResponse.json(
+  return opsJson(
     {
       ok: true,
       idempotent: commitResult.outcome === "idempotent",
@@ -638,9 +471,6 @@ export async function handlePilotPublishPost(
       publication_key: commitResult.publicationKey,
       storage_prefix: commitResult.storagePrefix,
     },
-    {
-      status: commitResult.outcome === "created" ? 201 : 200,
-      headers: { "Cache-Control": "no-store" },
-    },
+    commitResult.outcome === "created" ? 201 : 200,
   );
 }

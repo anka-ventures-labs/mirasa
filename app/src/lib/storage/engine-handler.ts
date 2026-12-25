@@ -2,7 +2,6 @@ import { DEFAULT_APP_ORIGIN, DEFAULT_TOURS_ORIGIN } from "@/lib/listings/config"
 import {
   buildPublicEngineKey,
   buildPublicEngineSidecarKey,
-  contentTypeForAssetPath,
   getStorageDriver,
   loadApprovedEngine,
   parsePublicEnginePath,
@@ -17,6 +16,33 @@ export interface EngineHandlerDeps {
 }
 
 const DENIED = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" } as const;
+const IMMUTABLE_WASM_HEADERS = {
+  "Cache-Control": "public, max-age=31536000, immutable",
+  "Content-Type": "application/wasm",
+  "X-Content-Type-Options": "nosniff",
+} as const;
+const IMMUTABLE_JS_HEADERS = {
+  "Cache-Control": "public, max-age=31536000, immutable",
+  "Content-Type": "application/javascript; charset=utf-8",
+  "X-Content-Type-Options": "nosniff",
+} as const;
+
+let cachedOrigins: { rawTours: string; rawApp: string; tours: string; app: string } | null = null;
+
+function resolveOriginHosts(): { tours: string; app: string } {
+  const rawTours = process.env.TOURS_ORIGIN || DEFAULT_TOURS_ORIGIN;
+  const rawApp = process.env.APP_ORIGIN || DEFAULT_APP_ORIGIN;
+  if (cachedOrigins && cachedOrigins.rawTours === rawTours && cachedOrigins.rawApp === rawApp) {
+    return cachedOrigins;
+  }
+  cachedOrigins = {
+    rawTours,
+    rawApp,
+    tours: new URL(rawTours).host,
+    app: new URL(rawApp).host,
+  };
+  return cachedOrigins;
+}
 
 /**
  * `GET|HEAD <TOURS_ORIGIN>/engine/<engineId>/<filename>`: the Godot runtime every tour shares.
@@ -32,8 +58,7 @@ export async function handleEngineRequest(
 ): Promise<Response> {
   const notFound = () => new Response(null, { status: 404, headers: DENIED });
 
-  const tours = new URL(process.env.TOURS_ORIGIN || DEFAULT_TOURS_ORIGIN).host;
-  const app = new URL(process.env.APP_ORIGIN || DEFAULT_APP_ORIGIN).host;
+  const { tours, app } = resolveOriginHosts();
   if (tours === app || request.headers.get("host")?.toLowerCase() !== tours) return notFound();
 
   const method = request.method.toUpperCase();
@@ -59,11 +84,7 @@ export async function handleEngineRequest(
     bucket,
     identity: { ...file, key: buildPublicEngineKey(parsed.engineId, parsed.filename) },
     br: { ...file.br, key: buildPublicEngineSidecarKey(parsed.engineId, parsed.filename) },
-    headers: {
-      "Cache-Control": "public, max-age=31536000, immutable",
-      "Content-Type": contentTypeForAssetPath(parsed.filename),
-      "X-Content-Type-Options": "nosniff",
-    },
+    headers: parsed.filename === "index.wasm" ? IMMUTABLE_WASM_HEADERS : IMMUTABLE_JS_HEADERS,
     errorHeaders: DENIED,
     notFound,
   });
