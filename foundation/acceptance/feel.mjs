@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict'
 import { mkdir, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { DESKTOP, launch, MOBILE, serve } from './chrome.mjs'
+import { DESKTOP, floorAt as roomAt, launch, MOBILE, serve, touchSession, watchErrors } from './chrome.mjs'
 
 const args = process.argv.slice(2)
 const build = resolve(args.find(a => !a.startsWith('--')) || '.')
@@ -113,8 +113,7 @@ class Tour {
   static async open(options, { lang = 'en', framed = false, ...spying } = {}) {
     const page = await browser.newPage(options)
     const errors = []
-    page.on('pageerror', e => errors.push(e.message))
-    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
+    watchErrors(page, errors)
     await page.addInitScript(() => localStorage.setItem('mirasa.hud.hinted', '1'))
     await page.addInitScript(spy, spying)
     let view = page.mainFrame()
@@ -185,13 +184,13 @@ class Tour {
     return Math.hypot(a.x - b.x, a.z - b.z)
   }
   async touches() {
-    const cdp = await this.page.context().newCDPSession(this.page)
-    return (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) })
+    const send = await touchSession(this.page)
+    return (type, points) => send(type, points.map(([x, y], id) => ({ x, y, id })))
   }
   async shot(name) { await this.page.waitForTimeout(260); return this.page.screenshot({ path: join(shots, name + '.png') }) }
 }
 
-const floorAt = (x, z) => frame.rooms.find(r => x >= r.min[0] && x <= r.max[0] && z >= r.min[1] && z <= r.max[1])
+const floorAt = (x, z) => roomAt(frame, x, z)
 const blocked = (x, z) => !floorAt(x, z) || frame.colliders.some(c => Math.abs(x - c.at[0]) < c.size[0] / 2 + .2 && Math.abs(z - c.at[2]) < c.size[2] / 2 + .2)
 
 // ---------- W3: a floor point in another room ----------

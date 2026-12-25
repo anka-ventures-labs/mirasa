@@ -120,7 +120,8 @@ class PhotoCameraTest(unittest.TestCase):
             self.assertLess(np.linalg.norm(np.subtract(eye, camera()[:3])), 0.1)
             self.assertLess(abs(fov - 62), 2)
             self.assertLess(np.linalg.norm(np.subtract(report["living"]["measured"][0]["at"], THINGS[6])), 0.08)
-            self.assertEqual(Image.open(root / "out/living.jpg").size, SIZE)
+            with Image.open(root / "out/living.jpg") as rendered:
+                self.assertEqual(rendered.size, SIZE)
             photo["points"][0]["mark"] = [640, 300]
             with self.assertRaisesRegex(ValueError, "living: a mark is a share"):
                 tool.run(dict(photos=[photo]), None, root, root / "out")

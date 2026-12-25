@@ -132,10 +132,11 @@ class ExteriorTests(unittest.TestCase):
             subprocess.run(["ffmpeg", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "120x200", "-r", "1",
                             "-i", "-", "-c:v", "ffv1", str(clip)], input=frame.tobytes(), check=True)  # fmt: skip
             source["frames"] = [[0, 0, 0, 0], [1, 0, 1, 0]]
-            strip, _ = pano.side_view(side, pano.stills(source, clip))
+            masked_shots = pano.stills(source, clip)
+            strip, _ = pano.side_view(side, masked_shots)
             plain, _ = pano.side_view(dict(side, source={k: v for k, v in source.items() if k != "mask"}),
                                       pano.stills({k: v for k, v in source.items() if k != "mask"}, clip))  # fmt: skip
-            towered, _ = pano.side_view(dict(side, haze=[-10, -5], skyline=[[-5, 20], [5, 20]]), pano.stills(source, clip))
+            towered, _ = pano.side_view(dict(side, haze=[-10, -5], skyline=[[-5, 20], [5, 20]]), masked_shots)
         alpha = np.swapaxes(towered, 0, 1)[..., 3]
         middle, edge = alpha[alpha.shape[0] // 2].take([alpha.shape[1] // 2, 5])
         self.assertEqual((middle, edge), (1, 0))
@@ -407,29 +408,30 @@ class GateTests(unittest.TestCase):
 
 PICK = r"""
 const fs = require('fs')
-const [, , file, setup] = process.argv
-const s = JSON.parse(setup)
-let bound, lost = 0
+const [, , file, setups] = process.argv
+const src = fs.readFileSync(file, 'utf8')
 const RESULT = {0x83f0:[255,0,0,255],0x83f3:[255,0,0,128],0x8dbd:[255,128,0,255],0x9274:[255,2,2,255],0x9278:[255,2,2,128],0x9272:[255,128,0,255]}
-const gl = new Proxy({
-  isContextLost: () => false, getError: () => 0, NO_ERROR: 0, MAX_TEXTURE_SIZE: 1, MAX_TEXTURE_IMAGE_UNITS: 2, COMPRESSED_TEXTURE_FORMATS: 3,
-  getParameter: p => p === 1 ? s.size ?? 8192 : p === 2 ? 16 : Object.keys(RESULT).map(Number),
-  getProgramParameter: () => true, getSupportedExtensions: () => s.extensions,
-  getExtension: n => n === 'WEBGL_lose_context' ? { loseContext: () => { lost++ } } : s.extensions.includes(n) ? {} : null,
-  compressedTexImage2D: (t, l, format) => { bound = format },
-  readPixels: (x, y, w, h, f, t, out) => out.set((s.broken ?? []).includes(bound) ? [0, 0, 0, 255] : RESULT[bound]),
-}, { get: (o, k) => k in o ? o[k] : typeof k === 'string' && /^[A-Z_0-9]+$/.test(k) ? 99 : () => ({}) })
-let reloads = 0
-const window = globalThis.window = {}
-globalThis.document = { createElement: () => ({ getContext: () => s.none ? null : gl }) }
-Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true })
-globalThis.matchMedia = () => ({ matches: Boolean(s.touch) })
-globalThis.location = { hash: s.hash ?? '', reload: () => { reloads++ } }
-globalThis.history = { state: null, replaceState: (a, b, h) => { location.hash = h } }
-eval(fs.readFileSync(file, 'utf8'))
-const first = window.tourPack.pick()
-const answers = [window.tourPack.failed(), window.tourPack.failed()]
-console.log(JSON.stringify({ first, lost, answers, reloads, hash: location.hash }))
+const run = s => {
+  let bound, lost = 0, reloads = 0
+  const gl = new Proxy({
+    isContextLost: () => false, getError: () => 0, NO_ERROR: 0, MAX_TEXTURE_SIZE: 1, MAX_TEXTURE_IMAGE_UNITS: 2, COMPRESSED_TEXTURE_FORMATS: 3,
+    getParameter: p => p === 1 ? s.size ?? 8192 : p === 2 ? 16 : Object.keys(RESULT).map(Number),
+    getProgramParameter: () => true, getSupportedExtensions: () => s.extensions,
+    getExtension: n => n === 'WEBGL_lose_context' ? { loseContext: () => { lost++ } } : s.extensions.includes(n) ? {} : null,
+    compressedTexImage2D: (t, l, format) => { bound = format },
+    readPixels: (x, y, w, h, f, t, out) => out.set((s.broken ?? []).includes(bound) ? [0, 0, 0, 255] : RESULT[bound]),
+  }, { get: (o, k) => k in o ? o[k] : typeof k === 'string' && /^[A-Z_0-9]+$/.test(k) ? 99 : () => ({}) })
+  const window = globalThis.window = {}
+  globalThis.document = { createElement: () => ({ getContext: () => s.none ? null : gl }) }
+  Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true })
+  globalThis.matchMedia = () => ({ matches: Boolean(s.touch) })
+  globalThis.location = { hash: s.hash ?? '', reload: () => { reloads++ } }
+  globalThis.history = { state: null, replaceState: (a, b, h) => { location.hash = h } }
+  eval(src)
+  const first = window.tourPack.pick()
+  return { first, lost, answers: [window.tourPack.failed(), window.tourPack.failed()], reloads, hash: location.hash }
+}
+console.log(JSON.stringify(JSON.parse(setups).map(run)))
 """
 
 
@@ -438,17 +440,20 @@ class SelectionTests(unittest.TestCase):
     S3TC = ["WEBGL_compressed_texture_s3tc", "EXT_texture_compression_rgtc"]
     ETC = ["WEBGL_compressed_texture_etc"]
 
-    def pick(self, **setup):
+    def pick_all(self, setups):
         with tempfile.TemporaryDirectory() as folder:
             script = Path(folder) / "pick.cjs"
             script.write_text(PICK)
-            run = subprocess.run(["node", script, ROOT / "web/pack-select.js", json.dumps(setup)],
+            run = subprocess.run(["node", script, ROOT / "web/pack-select.js", json.dumps(setups)],
                                  capture_output=True, text=True, check=True)  # fmt: skip
         return json.loads(run.stdout)
 
+    def pick(self, **setup):
+        return self.pick_all([setup])[0]
+
     def test_choices(self):
         both = self.S3TC + self.ETC
-        for want, setup in (
+        cases = (
             ("unit.desktop.pck", dict(extensions=both)),
             ("unit.mobile.pck", dict(extensions=both, touch=True)),
             ("unit.mobile.pck", dict(extensions=self.ETC)),
@@ -461,8 +466,9 @@ class SelectionTests(unittest.TestCase):
             ("unit.mobile.pck", dict(extensions=both, broken=[0x8DBD])),
             ("index.pck", dict(extensions=both, broken=[0x8DBD, 0x9278])),
             ("index.pck", dict(extensions=both, hash="#pack=portable")),
-        ):
-            self.assertEqual(self.pick(**setup)["first"], want, setup)
+        )
+        for (want, setup), got in zip(cases, self.pick_all([s for _, s in cases]), strict=True):
+            self.assertEqual(got["first"], want, setup)
 
     def test_context_is_released_and_restart_happens_once(self):
         got = self.pick(extensions=self.S3TC, hash="#lang=vi")
