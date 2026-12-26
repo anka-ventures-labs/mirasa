@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "roomlight.gdshaderinc"
+#include "boxes.gdshaderinc"
 uniform vec4 tint : source_color = vec4(1.);
 uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -18,22 +19,21 @@ uniform vec3 light_scale = vec3(1.);
 uniform float atlas = 0.;
 uniform vec3 sky_light = vec3(1.);
 uniform vec3 lamp_light = vec3(0.);
+// The room's baked reflections (foundation/materials/probes.py), where no live probe runs.
+// A room of several rectangles has a box for each. The first is this surface's own, the
+// others touch it, and near a joint they mix, or the floor would show a hard edge there.
 uniform sampler2D probe_map : hint_default_black, filter_linear, repeat_disable;
+uniform sampler2D probe_map1 : hint_default_black, filter_linear, repeat_disable;
+uniform sampler2D probe_map2 : hint_default_black, filter_linear, repeat_disable;
+uniform sampler2D probe_map3 : hint_default_black, filter_linear, repeat_disable;
 uniform float probed = 0.;
+uniform int probe_count = 1;
 uniform float probe_n = 64.;
-uniform vec3 probe_min = vec3(-1.);
-uniform vec3 probe_max = vec3(1.);
-uniform vec3 probe_at = vec3(0.);
-uniform vec2 probe_scale = vec2(1.);
+uniform vec3 probe_min[4];
+uniform vec3 probe_max[4];
+uniform vec3 probe_at[4];
+uniform vec2 probe_scale[4];
 uniform float loose = 0.;
-
-vec3 boxed(vec3 p, vec3 d){
-	if (any(lessThan(p,probe_min-.02)) || any(greaterThan(p,probe_max+.02))) return d*.001;
-	vec3 safe = mix(d,vec3(1e-5),lessThan(abs(d),vec3(1e-5)));
-	vec3 far = max((probe_min-p)/safe,(probe_max-p)/safe);
-	float t = min(far.x,min(far.y,far.z));
-	return t>0. ? p+d*t-probe_at : d*.001;
-}
 
 vec2 texel(vec3 d, float level){
 	vec3 a = abs(d);
@@ -47,11 +47,27 @@ vec2 texel(vec3 d, float level){
 	return vec2(left+face*(size+4.)+2.+(q.x+1.)*.5*size,(level<.5 ? 0. : probe_n+4.)+2.+(1.-q.y)*.5*size);
 }
 
-vec4 reflected(vec3 d, float level, vec2 inv_whole, float lamp_y){
+// The maps of one pack share one layout (``probe_n``), so the size of the first serves all of them.
+vec4 reflected(sampler2D map, vec2 scale, vec3 d, float level, vec2 inv_whole, float lamp_y){
 	vec2 at = texel(d,level);
-	vec4 s = texture(probe_map,at*inv_whole);
-	vec3 l = texture(probe_map,(at+vec2(0.,lamp_y))*inv_whole).rgb;
-	return vec4(s.rgb*s.rgb*probe_scale.x*sky_light+l*l*probe_scale.y*lamp_light,s.a*8.);
+	vec4 s = textureLod(map,at*inv_whole,0.);
+	vec3 l = textureLod(map,(at+vec2(0.,lamp_y))*inv_whole,0.).rgb;
+	return vec4(s.rgb*s.rgb*scale.x*sky_light+l*l*scale.y*lamp_light,s.a*8.);
+}
+
+// What one box mirrors along d at a roughness level, and how bright its side `facing` is.
+// The probe looks over furniture: beside a bed it holds the bright bed top where this
+// surface faces the floor. What stands clearly nearer than the room's box gives way to a
+// plain surface in the light that arrives here. Metal keeps it, because chrome with some
+// wrong furniture in it still looks like chrome.
+vec4 mirrored(sampler2D map, int k, vec3 p, vec3 d, vec3 facing, float level, vec3 plain, float metallic, vec2 inv_whole, float lamp_y){
+	d = box_way(p,d,probe_min[k],probe_max[k],probe_at[k]);
+	float low = min(floor(level),2.);
+	vec4 seen = mix(reflected(map,probe_scale[k],d,low,inv_whole,lamp_y),reflected(map,probe_scale[k],d,low+1.,inv_whole,lamp_y),level-low);
+	float hidden = 1.-smoothstep(.55,.85,seen.a/max(length(d),.001));
+	vec3 grey = vec3(.2126,.7152,.0722);
+	return vec4(mix(seen.rgb,plain,hidden*(1.-metallic)),
+		dot(reflected(map,probe_scale[k],dot(facing,facing)>0. ? facing : d,3.,inv_whole,lamp_y).rgb,grey));
 }
 
 vec3 sheen(vec3 f0, float r, float nv){
@@ -88,7 +104,7 @@ void fragment(){
 		baked = vec3(UV2,COLOR.a*COLOR.a*4.);
 		tone = COLOR.rgb/max(max(COLOR.r,COLOR.g),max(COLOR.b,.004));
 	}
-	vec3 room = tone*((baked.x+fill*near)*sky_light+baked.y*lamp_light)+pooled*baked.z*lamp_light;
+	vec3 room = tone*((baked.x+fill*near*smoothstep(0.,.03,baked.x))*sky_light+baked.y*lamp_light)+pooled*baked.z*lamp_light;
 	float ndv = clamp(dot(NORMAL,VIEW),0.,1.);
 	float rim = 1.-ndv;
 	rim = rim*rim*rim;
@@ -103,20 +119,34 @@ void fragment(){
 			vec3 n = normalize(TANGENT*xy.x+BINORMAL*xy.y+NORMAL*sqrt(max(0.,1.-dot(xy,xy))));
 			float nv = clamp(dot(n,VIEW),0.,1.);
 			vec3 d = inv_rot*reflect(-VIEW,n);
-			d = boxed((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz,d);
+			vec3 p = (INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz;
 			float r = ROUGHNESS;
 			float level = r<.28 ? max(r-.04,0.)/.24 : r<.55 ? 1.+(r-.28)/.27 : min(2.+(r-.55)/.35,3.);
-			float low = min(floor(level),2.);
-			vec4 seen = mix(reflected(d,low,inv_whole,lamp_y),reflected(d,low+1.,inv_whole,lamp_y),level-low);
+			// A held vase can point its dark inside at a bright wall, so a loose thing is
+			// judged by what it would mirror, and strictly.
+			vec3 facing = loose>.5 ? vec3(0.) : up;
+			vec3 plain = room*.3;
+			float share = max(box_share(p,probe_min[0],probe_max[0]),.001);
+			vec4 seen = mirrored(probe_map,0,p,d,facing,level,plain,METALLIC,inv_whole,lamp_y)*share;
+			if (probe_count>1) {
+				float w = box_share(p,probe_min[1],probe_max[1]);
+				if (w>0.) { seen += mirrored(probe_map1,1,p,d,facing,level,plain,METALLIC,inv_whole,lamp_y)*w; share += w; }
+			}
+			if (probe_count>2) {
+				float w = box_share(p,probe_min[2],probe_max[2]);
+				if (w>0.) { seen += mirrored(probe_map2,2,p,d,facing,level,plain,METALLIC,inv_whole,lamp_y)*w; share += w; }
+			}
+			if (probe_count>3) {
+				float w = box_share(p,probe_min[3],probe_max[3]);
+				if (w>0.) { seen += mirrored(probe_map3,3,p,d,facing,level,plain,METALLIC,inv_whole,lamp_y)*w; share += w; }
+			}
+			seen /= share;
 			vec3 f0 = mix(vec3(.04),paint,METALLIC);
-			vec3 grey = vec3(.2126,.7152,.0722);
-			vec3 facing = loose>.5 ? d : up;
-			float around = dot(reflected(facing,3.,inv_whole,lamp_y).rgb,grey);
-			float reach = dot(room,grey)/max(around,.001);
+			// Sheen needs a way in: where far less light arrives than this side holds, little is mirrored.
+			// Metal has almost no diffuse light to judge by, so chrome keeps a third.
+			float reach = dot(room,vec3(.2126,.7152,.0722))/max(seen.a,.001);
 			reach = loose>.5 ? smoothstep(1.,3.,reach) : smoothstep(.1,.7,reach);
 			float open = orm.r*mix(reach,clamp(.35+(baked.x+baked.y+baked.z*.25)*4.,0.,1.),METALLIC)*smoothstep(0.,.5,near);
-			float hidden = 1.-smoothstep(.55,.85,seen.a/max(length(d),.001));
-			seen.rgb = mix(seen.rgb,room*.3,hidden*(1.-METALLIC));
 			light += seen.rgb*sheen(f0,r,nv)*open;
 		} else if (skylit>.5) {
 			float d = (inv_rot*reflect(-VIEW,NORMAL)).y;

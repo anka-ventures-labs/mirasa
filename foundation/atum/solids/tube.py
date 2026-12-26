@@ -7,6 +7,16 @@ import numpy as np
 from .piece import Piece, fan_faces, grid_faces, norm
 
 
+def through(points, radii, step=0.012):
+    """A path and radii for `tube` that go smoothly through a few points, for a hose or a cable."""
+    from scipy.interpolate import CubicSpline
+
+    p, r = np.array(points, float), np.array(radii, float)
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
+    t = np.linspace(0, s[-1], int(s[-1] / step) + 2)
+    return CubicSpline(s, p)(t), np.interp(t, s, r)
+
+
 def tube(path, r, k=10):
     """A closed tube along ``path``. Equal end points make a seamless loop."""
     a = np.array(path, dtype=float)
@@ -71,3 +81,9 @@ def tube(path, r, k=10):
                 )
             )
     return pieces
+
+
+def cable(points, radius, k=14, step=0.012):
+    """[(points, directions, triangles)] of a closed tube that goes smoothly through `points`. One radius, or one for each point."""
+    path, r = through(points, np.broadcast_to(radius, len(points)), step)
+    return [(p, np.asarray(n), np.asarray(i).reshape(-1, 3)) for p, n, _, i in tube(path, r, k)]

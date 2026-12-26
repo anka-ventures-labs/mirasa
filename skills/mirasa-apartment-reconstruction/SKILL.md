@@ -18,8 +18,8 @@ follow it as it stands. First-time setup is in `foundation/README.md`.
    and the development only.
 2. **Never infer a stack from the unit's digits.** Match the sheet to the footage.
 3. **Never write Python, GDScript or shader code for one unit.** For one odd object use `assembly`. When the kit lacks a
-   shape that other homes have too, extend the archetype in `foundation/kit/` for all of them, with a test and the
-   catalog, in a commit of its own.
+   shape that other homes have too, extend the archetype in Atum World's `tools/interior` for all of them, with a test,
+   and take it over with `foundation/atum/sync.py` (see "Shared with other projects" in `foundation/README.md`).
 4. **Never label a plan `verified`** without a recorded source, sheet, crop and the checks of Phase 1.
 5. **Never use a render as a photo or as a video poster.**
 6. **A failed gate is fixed in the data or reported. It is never bypassed.** Do not loosen a limit, edit evidence to
@@ -84,7 +84,10 @@ repository. Set `$TEMPLATE` to the pinned Godot Web template.
 7. Mark a palette region and a neutral reference on a photo for each main finish.
 8. Choose sources for the view outside, **one row for every exterior opening**, loggia and bathroom windows included:
    a still from the rail, the seconds of a pan, or the seconds in which the phone moved past louvres. List what must be
-   hidden. An opening that nobody filmed is listed as such.
+   hidden. An opening that nobody filmed is listed as such. **Any photo that shows a window shows a view**, even a
+   small one behind a sofa: write down whether buildings stand close, a city lies below or the land is open. A photo
+   over a rail also shows the ground: note each court, pitch, garden, road, pool, wood and row of houses, and where it lies,
+   and which neighbours show a pitched or folded roof.
 9. Trace rooms, openings and fixtures on the straightened plan, in pixels, into a copy of `templates/trace.json` as
    `trace.md` explains. Without a plan, build an estimated trace from measured references. Never invent a source or a
    route.
@@ -110,6 +113,8 @@ repository. Set `$TEMPLATE` to the pinned Godot Web template.
    `node ops/mirasa-ops/bin/mirasa-ops.mjs sanitize "$MEDIA" "$CLEAN"`. It reads one flat folder. Use the resulting
    `.jpg` filenames for `photos.json`. Keep the original filenames for palette samples and exterior sources. Then
    `python foundation/tools/gallery.py units/<id> "$CLEAN"` brings each gallery photo within the size budget. For a
+   view without good footage, measure the neighbours, and what lies on the ground between them, with
+   `python -m foundation.exterior.nearby`. Give each tower its true distance, also one far away. For a
    photographed view, find the cameras with `foundation/exterior/align.py` and follow the review, both explained in
    `foundation/exterior/README.md`.
 5. `python foundation/verify.py --unit units/<id> --static` checks the data, the plan and the hands in seconds. Run it
@@ -121,6 +126,8 @@ Do all of this **before** compiling. Files are named by their content, so a chan
 
 1. `python foundation/compile.py --unit units/<id> --out "$BUILD" --media "$CLEAN" --draft`, then
    `python foundation/acceptance/run.py "$BUILD" --only import,walk,actions`. Correct the data until both pass.
+   Then `python foundation/verify.py --unit units/<id> --build "$BUILD" --no-run`: every S gate and the size of the
+   scene in G3 already count on a draft. Its L2 and G4 do not, and L5 waits for the bake.
    Omit `--media "$CLEAN"` for synthetic units. For a reviewed panorama add `--exterior-pixels "$REVIEW/exterior.png"`
    to both compiles. Sanitising the gallery changes source digests and can otherwise trigger an illustrated fallback.
 2. Open `$BUILD/plan-review.png`. Compare each bathroom and every marked hand with the footage, from the way in and
@@ -130,11 +137,13 @@ Do all of this **before** compiling. Files are named by their content, so a chan
 4. Do steps 1 to 3 of Phase 5: poster, export, and the full gate, which makes the pictures. Then open **every** sheet in
    `$BUILD/compare/`. For each owner photo, list what differs in layout, hand, finish and light. Then take the
    fixtures one at a time against your notes from Phase 2, and the exterior openings one at a time against the footage.
-   When the kit has no style or parameter for a shape, extend the archetype in `foundation/kit/` and run its tests.
+   When the kit has no style or parameter for a shape, extend the archetype in Atum World's `tools/interior`, as hard rule 3 says.
    For a fair comparison stand where the camera stood. Mark some eight known corners in each owner photo and let
    `python -m foundation.tools.camera` find its place, explained in `foundation/tools/README.md`. It writes the file for
    the player's `--poses`, names furniture that does not fit the photo, and measures heights and depths. Do this on the
-   draft, **before the first bake**. Most faults of place, shape and print show there.
+   draft, **before the first bake**. Most faults of place, shape and print show there. Then
+   `python foundation/tools/look.py` reads the photos' exposure and white balance off the same pairs into `tour.look`.
+   Set `tour.sun.north_deg` when the outlook or the plan tells where north is, or sun falls on beds it never reaches.
 5. **Match the finishes.** For each main finish that a photo and a view both show, mark the same places in
    `$BUILD/web-shots/desktop-<view>.png`, in a file like `{"floor.main": {"picture": "web-shots/desktop-living.png",
    "polygon": [...], "neutral": [...]}}`. `python -m foundation.materials.palette match --palette
@@ -161,12 +170,15 @@ Do all of this **before** compiling. Files are named by their content, so a chan
    geometry, light, budgets, media, and the player itself in Godot and Chrome. Add `--previous <earlier build>` for the
    comparison. It succeeds only when every gate passed or gave a reason why it cannot apply. An interrupted run goes
    on where it stopped. The browser gates need `npm ci --prefix foundation` once, see `foundation/README.md`.
-4. With Xcode and an iOS runtime, run `python foundation/acceptance/iphone.py "$BUILD"` separately to check the audio
+4. `python foundation/tools/still.py "$BUILD"` adds `delivery/tour-still.jpg`, the picture from inside the tour that the
+   listing page opens with, labelled as 3D. Look at it. `--view` picks another view. Do this after the gate: the gate does
+   not know the file, and exporting again removes it.
+5. With Xcode and an iOS runtime, run `python foundation/acceptance/iphone.py "$BUILD"` separately to check the audio
    category and decoded clips. On a real iPhone, turn the silent switch on, tap inside the framed tour, listen to the
    room and walk. Mute, unmute and return from the background. Test on a real Android phone too if you can.
    What nobody tested stays "pending" in the report.
-5. Fill in `templates/report.md` outside the repository, and hand it over with the sheets.
-6. **Do not publish.** Publishing needs the owner's explicit instruction after they have seen the report.
+6. Fill in `templates/report.md` outside the repository, and hand it over with the sheets.
+7. **Do not publish.** Publishing needs the owner's explicit instruction after they have seen the report.
 
 ## How long it takes
 
@@ -176,8 +188,9 @@ is roughly two rounds of the last three, plus the reading and tracing.
 
 ## Stop and ask
 
-Go on with useful local work when something is missing: record the gap, use the generic view outside, mark the plan
-estimated. **Pause the release and ask** when:
+Go on with useful local work when something is missing: record the gap, mark the plan
+estimated, and draw the view outside from what the photos show (`massing`, `land`). The generic one is only for a home whose
+photos show nothing outside. **Pause the release and ask** when:
 
 - owner, video and plan disagree about which home this is
 - a handed feature that people will notice has no evidence and the footage contradicts itself

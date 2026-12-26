@@ -87,8 +87,11 @@ func level(from: Vector3, to: Vector3, step: float) -> bool:
 func opens(from: Vector3, to: Vector3, radius: float, step: float, without := []) -> bool:
 	# Whether a body can go straight from one point to another. Someone who already stands in a
 	# block may leave it.
-	if not level(from, to, step): return false
-	for id in blocks:
-		if id in without or not crosses(blocks[id], from, to, radius): continue
-		if inside(blocks[id], from, radius) <= 0.0 or not leaves(blocks[id], from, to, radius): return false
+	return level(from, to, step) and passes(blocks, from, to, radius, without)
+
+
+static func passes(boxes: Dictionary, from: Vector3, to: Vector3, radius: float, without := []) -> bool:
+	for id in boxes:
+		if id in without or not crosses(boxes[id], from, to, radius): continue
+		if inside(boxes[id], from, radius) <= 0.0 or not leaves(boxes[id], from, to, radius): return false
 	return true

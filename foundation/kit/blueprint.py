@@ -9,12 +9,15 @@ from hashlib import sha256
 from math import cos, hypot, radians, sin
 from pathlib import Path
 
+import numpy as np
+
+from foundation.exterior import pano
 from foundation.materials import palette as colours
 from pipeline.blueprint import to_v1, validate_blueprint
 
 from . import schema
-from .assemble import humanise
-from .registry import finish, get
+from foundation.atum.interior.assemble import humanise
+from foundation.atum.interior.registry import finish, get
 
 FILES = {"blueprint.json", "palette.json", "photos.json", "exterior.json", "README.md"}
 
@@ -69,7 +72,7 @@ def outlook(unit, spec):
             raise UnitError(f"exterior.json: {name} is not an opening to the outside")
     if len(said) != len(set(said)):
         raise UnitError("exterior.json: an opening belongs to one side or is illustrated, not both")
-    for side in spec.get("sides", []):
+    for side in pano.like(spec):
         walls = {(known[n]["wall_axis"], known[n]["wall_coord"]) for n in side["openings"]}
         if len(walls) > 1:
             raise UnitError("exterior.json: the openings of one side must lie in one wall")
@@ -120,8 +123,35 @@ def exterior(folder):
             spans = [wing["z"], *(bay["z"] for bay in wing["bays"]), *wing["bands"], *wing["fins"], *wing["boxes"]]
             if any(lo >= hi for lo, hi in spans):
                 raise UnitError("exterior.json: wing z spans run from far to near")
+    if spec["mode"] == "massing":
+        for box in spec["boxes"]:
+            if any(box[axis][0] >= box[axis][1] for axis in "xyz"):
+                raise UnitError("exterior.json: x, y and z of a box run from low to high")
+            if box.get("face", 0) >= max(1, len(spec.get("faces", []))):
+                raise UnitError("exterior.json: a box wears a face that is not listed")
+        for face in spec.get("faces", []):
+            if any(not 0 <= a < b <= face["width_m"] for a, b in (*(bay["x"] for bay in face["bays"]), *face.get("fins", []))):
+                raise UnitError("exterior.json: the bays of a face lie between 0 and its width_m")
+    for item in spec.get("ground", []) if spec["mode"] in ("massing", "generic") else ():
+        c = np.array(item["corners"], float)
+        a, b = np.roll(c, -1, 0) - c, np.roll(c, -2, 0) - np.roll(c, -1, 0)
+        turns = a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]
+        if (turns * np.sign(turns.sum()) < -1e-6).any() or abs(turns).sum() < 1e-3:
+            raise UnitError(f"exterior.json: the corners of a {item['kind']} on the ground run once round a shape without a notch")
+        if item["kind"] in ("basketball", "court", "pitch") and len(c) != 4:
+            raise UnitError(f"exterior.json: a {item['kind']} has four corners")
+        if (np.linalg.norm(c, axis=1) > 900).any():
+            raise UnitError(f"exterior.json: a {item['kind']} on the ground lies within 900 m")
+        if item.get("storeys", [1, 1])[0] > item.get("storeys", [1, 1])[1]:
+            raise UnitError("exterior.json: storeys of houses run from low to high")
     if spec["mode"] in ("pano", "strips"):
-        for side in spec.get("sides", []):
+        for i, side in enumerate(spec["sides"] if "sides" in spec else []):
+            if "like" in side:
+                if side["like"] >= i or "like" in spec["sides"][side["like"]]:
+                    raise UnitError("exterior.json: a side is like an earlier one that has its own footage")
+                continue
+            if side.get("wide") and "facade" in side:
+                raise UnitError("exterior.json: a wide side fills its band, so it has no room for a facade")
             indices = [f[0] for f in side["source"]["frames"]]
             if any(type(i) is not int or i < 0 for i in indices) or len(indices) != len(set(indices)):
                 raise UnitError("exterior.json: a side needs distinct non-negative integer frame indices")
@@ -281,8 +311,26 @@ def references(unit, roles):
             raise UnitError(f"{room['id']}: give either min and max, or rects")
         for name in room.get("finishes", {}).values():
             role(name, room["id"])
+        for q in room.get("accents", []):
+            role(q["finish"], room["id"])
+            i, parts = "xz".index(q["axis"]), room.get("rects", [room])
+            if not any(q["at"] in (rc["min"][i], rc["max"][i]) for rc in parts):
+                raise UnitError(f"{room['id']}: an accent lies on a wall of its room, and {q['axis']} {q['at']} is none")
+            if q.get("from", -1e9) >= q.get("to", 1e9) or q.get("bottom", 0) >= q.get("top", 1e9):
+                raise UnitError(f"{room['id']}: an accent runs from low to high")
+        role(room.get("baseboard", {}).get("finish"), room["id"])
+        for q in room.get("soffits", []):
+            role(q.get("finish"), room["id"])
+            if q["min"][0] >= q["max"][0] or q["min"][1] >= q["max"][1]:
+                raise UnitError(f"{room['id']}: a soffit runs from min to max")
+            if q["height"] > unit["shell"]["ceiling_height"] - 0.01:
+                raise UnitError(f"{room['id']}: a soffit hangs below the ceiling")
+            shared = lambda rc, i: min(q["max"][i], rc["max"][i]) - max(q["min"][i], rc["min"][i])  # noqa: E731, B023
+            if not any(shared(rc, 0) > 1e-3 and shared(rc, 1) > 1e-3 for rc in room.get("rects", [room])):
+                raise UnitError(f"{room['id']}: a soffit lies outside its room")
     role(unit["shell"].get("baseboard", {}).get("finish"), "baseboard")
     role(unit["shell"].get("ceiling_finish"), "ceiling")
+    role(unit["shell"].get("cornice", {}).get("finish"), "cornice")
     for op in openings:
         item = get(op["kind"], "opening")
         for name in finish(item, op.get("finishes")).values():
@@ -429,3 +477,7 @@ def handedness(unit):
             landmark(unit, row["anchor"])
     if rows:
         raise UnitError(f"H3: evidence for unknown features {sorted(rows)}")
+    known = {i["id"] for part in ("rooms", "openings", "fixtures") for i in unit[part]}
+    lost = {i for row in unit["evidence"].get("measured", []) for i in row["items"]} - known
+    if lost:
+        raise UnitError(f"H3: evidence.measured names unknown items {sorted(lost)}")

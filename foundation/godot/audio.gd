@@ -148,7 +148,8 @@ func level(body: Vector3):
 		var p: Vector3=pair[2]
 		open=maxf(open,gap*clampf(1.-Vector2(body.x-p.x,body.z-p.z).length()/LEAK,0.,1.))
 	var bath=kind in ["bathroom","wc","toilet"]
-	mix={"room":0. if bath or not inside else 1.,"bath":1. if bath else 0.,"breeze":lerpf(.1,1.,open),"open":open}
+	# Shut windows still let a trace through, dull and far away.
+	mix={"room":0. if bath or not inside else 1.,"bath":1. if bath else 0.,"breeze":lerpf(.05,1.,open),"open":open}
 	if page:
 		page.soundTick(camera.position.x,camera.position.y,camera.position.z,camera.rotation.y,mix.room,mix.bath,mix.breeze,open)
 		return

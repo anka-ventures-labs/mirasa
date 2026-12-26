@@ -127,6 +127,10 @@
    "class": "fabric",
    "base_rgb": [136, 118, 102]
   },
+  "textile.runner": {
+   "class": "fabric",
+   "base_rgb": [92, 98, 106]
+  },
   "textile.sheet": {
    "class": "quilt",
    "base_rgb": [232, 231, 228]
@@ -160,6 +164,17 @@
    "class": "sheer",
    "base_rgb": [255, 253, 250],
    "opacity": 0.46
+  },
+  "frosted": {
+   "class": "frosted",
+   "base_rgb": [232, 238, 240],
+   "emission": 1
+  },
+  "textile.voile": {
+   "class": "frosted",
+   "base_rgb": [250, 251, 252],
+   "opacity": 0.5,
+   "emission": 0.85
   },
   "light": {
    "class": "light",

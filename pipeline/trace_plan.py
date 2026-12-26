@@ -307,21 +307,25 @@ GEOMETRY = {
 }
 
 
-def _merge(fresh, kept, fields):
-    """Reviewed items with the traced geometry. The trace must still hold each of them."""
+def _merge(fresh, kept, fields, measured=()):
+    """Reviewed items with the traced geometry. The trace must still hold each of them, except those
+    whose place and size were ``measured`` in photos since: they stay as they are."""
     old = {i["id"]: i for i in kept}
-    lost = sorted(set(old) - {i["id"] for i in fresh})
+    lost = sorted(set(old) - {i["id"] for i in fresh} - set(measured))
     if lost:
         raise ValueError(f"The trace has no {lost}. Trace it, or remove it from the review")
     out = []
     for item in fresh:
         base = old.get(item["id"])
-        if base:
+        if base and item["id"] in measured:
+            item = base
+        elif base:
             traced = {k: item[k] for k in fields if k in item}
             base = {k: traced.get(k, v) for k, v in base.items() if k in traced or k not in fields}
             item = {**base, **traced}
         out.append(item)
-    return out
+    there = {i["id"] for i in out}
+    return out + [i for i in kept if i["id"] not in there]
 
 
 def _rows(unit):
@@ -425,18 +429,25 @@ def emit(v1, kept=None):
         scale=scale,
         handedness=[],
         assumptions=old.get("assumptions", []),
+        **({"measured": old["measured"]} if "measured" in old else {}),
     )
     if not all(evidence["plan"].get(k) for k in ("source", "sheet", "crop_xywh")):
         evidence["plan"]["status"] = "estimated"
+    # A review adds what no trace holds, such as the sky of the photos.
     routes = dict(views=views, walks=tour.get("walks", []))
+    routes.update({k: v for k, v in kept.get("tour", {}).items() if k not in (*routes, "splat")})
     # A reviewed public scan name can differ from the private trace's filename.
     scan = kept.get("tour", tour).get("splat")
     if scan:
         routes["splat"] = scan
     if kept:
-        rooms = _merge(rooms, kept["rooms"], GEOMETRY["rooms"])
-        openings = _merge(openings, kept["openings"], GEOMETRY["openings"])
-        fixtures = _merge(fixtures, kept["fixtures"], GEOMETRY["fixtures"])
+        seen = {i for row in old.get("measured", []) for i in row["items"]}
+        rooms = _merge(rooms, kept["rooms"], GEOMETRY["rooms"], seen)
+        openings = _merge(openings, kept["openings"], GEOMETRY["openings"], seen)
+        # An air conditioner was implied, never traced, so a review may take it away.
+        there = {f["id"] for f in kept["fixtures"]}
+        fixtures = [f for f in fixtures if f["type"] != "ac_cassette" or f["id"] in there]
+        fixtures = _merge(fixtures, kept["fixtures"], GEOMETRY["fixtures"], seen)
         # A reviewer may add, change or clear props, so theirs replace the implied ones.
         props = kept.get("props", props)
         unit = {**unit, **kept["unit"]}

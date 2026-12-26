@@ -177,15 +177,30 @@ class SoundTest(unittest.TestCase):
 
     def test_every_sound_can_be_heard_from_a_phone(self):
         # Speech in a video is near -20 at the ear. The first release was at -45 and nobody heard it.
-        floor = dict(step=-32, latch=-30, roll=-30, swish=-32, tap=-30, shower=-28, breeze=-34, bath=-44, room=-46)
+        floor = dict(step=-32, latch=-30, roll=-30, swish=-32, tap=-30, shower=-28)
         for name, clip in self.manifest["clips"].items():
             for kind in ("ogg", "wav"):
                 level = synth.heard(*self.decode(name, kind)) + clip["gain_db"]
+                if name in ("room", "bath", "breeze"):
+                    continue
                 low = floor[name.split("_")[0]]
                 self.assertTrue(low <= level <= -18, (name, kind, round(level, 1), low))
         rumble = synth.ring(np.arange(8000) / 32000, 60, 0.03)
         with self.assertRaises(ValueError):
             synth.gain("rumble", rumble, 32000, -28)
+
+    def test_a_shut_home_is_quiet(self):
+        # The owner heard a loud hum with every window shut: the beds were set for a phone's speaker,
+        # and headphones play the low half of them as well. So this one looks at the whole range.
+        shut = float(re.search(r'"breeze":lerpf\((\.\d+),1\.,open\)', (ROOT / "foundation/godot/audio.gd").read_text())[1])
+        most = dict(room=-46, bath=-42, breeze=-26)
+        for name, high in most.items():
+            clip = self.manifest["clips"][name]
+            for kind in ("ogg", "wav"):
+                level = synth.decibels(self.decode(name, kind)[0]) + clip["gain_db"]
+                self.assertTrue(high - 16 <= level <= high, (name, kind, round(level, 1)))
+        self.assertLess(most["breeze"] + 20 * np.log10(shut), most["room"])
+
 
 class WiringTest(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "needs Node")

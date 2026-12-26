@@ -4,7 +4,8 @@
     L2  texels per metre on walls, floors and ceilings
     L3  a filled gutter around every chart
     L4  no dark wedge along a chart's edge that nearby things do not explain
-    L5  both sides of a seam show the same light, and no read crosses into another chart
+    L5  both sides of a seam show the same light, no read crosses into another chart, and the
+        eight bits are fine enough for a smooth ceiling
     L6  the lamps still light a room at night, and four periods look different, in a browser
     L7  no vertex light beside the lightmap, and the player decodes it as it was baked
     G4  bake time and peak memory
@@ -36,6 +37,11 @@ SHADE = 0.6
 SLOT = (0.7, 0.25)
 # L5: allowed step across a seam, and the light under which eight bits cannot say.
 STEP, BLACK = 0.03, 0.01
+# Two sides that share less than one native texel, in metres, only touch at a corner.
+TOUCH = 0.011
+# One code of the image against the light on an ordinary wall. Coarser, and a smooth ceiling
+# shows as patches: a glaring texel beside a lamp has taken the whole range for itself.
+CODE = 0.08
 NIGHT = 20.0
 # How much of the picture must change its tone from one hour to the next. A deep corner far
 # from its window reaches 0.09 between morning and noon, a player that ignores the hour 0.
@@ -83,9 +89,11 @@ class Space:
         from embreex.rtcore_scene import EmbreeScene
 
         faces = []
+        # What daylight comes through, as in the bake.
+        self.panes = {"glass", "sheer", *(m for m, known in frame["materials"].items() if known.get("class") == "frosted")}
         for name, prims in nodes.items():
             if name.startswith(("Apartment", "Landing")):
-                faces += [q["p"][q["i"]] for m, q in prims.items() if m not in ("glass", "sheer")]
+                faces += [q["p"][q["i"]] for m, q in prims.items() if m not in self.panes]
         self.strips = frame.get("strips", [])
         self.scene = EmbreeScene()
         self.mesh = TriangleMesh(self.scene, np.concatenate(faces).astype("f4"))
@@ -130,7 +138,7 @@ class Space:
             if name.startswith(("Apartment", "Landing")):
                 at = frame["lightmap"]["pages"].get(name.rstrip("0123456789"), 0)
                 for m, q in prims.items():
-                    if m in ("glass", "sheer"):
+                    if m in self.panes:
                         continue
                     lit = q["light"] is not None
                     uv.append(q["light"][q["i"]] if lit else np.zeros((len(q["i"]), 3, 2)))
@@ -248,8 +256,9 @@ def l1(kept, nodes, tier, frame, problems, report):
             continue
         for finish, prim in prims.items():
             if prim["light"] is None:
-                kind = frame["materials"].get(finish, {}).get("class")
-                if finish not in glowing and kind not in ("glazing", "mirror", *glowing):
+                known = frame["materials"].get(finish, {})
+                kind = known.get("class")
+                if finish not in glowing and kind not in ("glazing", "mirror", *glowing) and not known.get("glow"):
                     problems.append(("L1", f"{tier}: {name} {finish} has no UV2"))
                 continue
             mask = owned.get((name, finish))
@@ -397,28 +406,33 @@ def l4(kept, nodes, space, tier, pages, problems, report, owners=None):
         spots, p = spots[shown], p[shown]
         if not len(spots):
             continue
-        pick = np.unique(np.linspace(0, len(spots) - 1, 32).astype(int))
-        ref = space.gather(p[pick], where.n)
-        at = tuple(spots[pick].T)
-        real = (weak[at] | (a[..., :2][at] > SHADE * ref)).all(1)
-        # Behind a pan or above a cupboard the neighbours are the cause. There the reference,
-        # one bounce between faces a few centimetres apart, is too coarse to judge by.
-        slot = space.slot & ~real
-        why["slot"] += int(round(slot.mean() * len(spots)))
-        real |= slot
-        # The last visible millimetres before a corner blend with a texel behind it. A wedge
-        # is wider than that: three of the places 15 mm around it must be too dark as well.
-        for k in np.flatnonzero(~real):
-            near = spots[pick[k]] + np.array([[0, 1], [0, -1], [1, 0], [-1, 0]]) * max(1, round(0.015 * density))
-            near = near[((near >= 0) & (near < [h, w])).all(1)]
-            q = where(near[:, ::-1] + [x + 0.5, y + 0.5])
-            near, q = (v[space.seen(q, np.broadcast_to(where.n, q.shape))] for v in (near, q))
-            if len(near):
-                level, spot = space.gather(q, where.n), tuple(near.T)
-                real[k] = (~weak[spot] & (a[..., :2][spot] <= SHADE * level)).any(1).sum() < 3
-            else:
-                real[k] = True
+        # A few places tell whether to look at all, and many tell how large it is. Shares of
+        # a few would make a wedge of one noisy sample beside a long, real shadow.
+        for count in (32, 512):
+            pick = np.unique(np.linspace(0, len(spots) - 1, count).astype(int))
+            ref = space.gather(p[pick], where.n)
+            at = tuple(spots[pick].T)
+            real = (weak[at] | (a[..., :2][at] > SHADE * ref)).all(1)
+            # Behind a pan or above a cupboard the neighbours are the cause. There the reference,
+            # one bounce between faces a few centimetres apart, is too coarse to judge by.
+            slot = space.slot & ~real
+            real |= slot
+            # The last visible millimetres before a corner blend with a texel behind it. A wedge
+            # is wider than that: three of the places 15 mm around it must be too dark as well.
+            for k in np.flatnonzero(~real):
+                near = spots[pick[k]] + np.array([[0, 1], [0, -1], [1, 0], [-1, 0]]) * max(1, round(0.015 * density))
+                near = near[((near >= 0) & (near < [h, w])).all(1)]
+                q = where(near[:, ::-1] + [x + 0.5, y + 0.5])
+                near, q = (v[space.seen(q, np.broadcast_to(where.n, q.shape))] for v in (near, q))
+                if len(near):
+                    level, spot = space.gather(q, where.n), tuple(near.T)
+                    real[k] = (~weak[spot] & (a[..., :2][spot] <= SHADE * level)).any(1).sum() < 3
+                else:
+                    real[k] = True
+            if real.all() or len(pick) == len(spots):
+                break
         area = (1 - real.mean()) * len(spots) / density**2
+        why["slot"] += int(round(slot.mean() * len(spots)))
         why["shadow"] += int(round((real & ~slot).mean() * len(spots)))
         # A few texels at the foot of a real shadow are its soft end, not a wedge.
         if area > WEDGE:
@@ -468,6 +482,8 @@ def l5(kept, nodes, space, tier, pages, problems, report):
         one, two = charts[i], charts[j]
         if not (one["structure"] and two["structure"]):
             continue
+        if abs(ka[-1] - ka[0]) * one["metres"][a > 1] < TOUCH:
+            continue
         t = np.linspace(0, 1, 9)[1:-1]
         ends = [np.interp(t, np.linspace(0, 1, len(k)), k) for k in (ka, kb)]
         at = side(one["rects"][tier], a, ends[0]), side(two["rects"][tier], b, ends[1])
@@ -485,7 +501,7 @@ def l5(kept, nodes, space, tier, pages, problems, report):
         code = 2 * np.sqrt(level * np.c_[pages.scales[one["page"]][:1], pages.scales[one["page"]][1:].max()]) / 255
         step = np.where((level > BLACK) & clear, np.maximum(step - code / np.maximum(level, 1e-9), 0), 0)
         steps.append(step.max(0))
-        colours.append(float(np.where(clear[:, 0] & (level.max(1) > BLACK), abs(first[:, 4:] - other[:, 4:]).max(1), 0).max()))
+        colours.append(float(np.where(clear[:, 0] & (level.max(1) > BLACK), np.maximum(abs(first[:, 4:] - other[:, 4:]).max(1) - 1 / 255, 0), 0).max()))
         spots.append((float(step.max()), one, two))
     if not steps:
         return
@@ -501,6 +517,27 @@ def l5(kept, nodes, space, tier, pages, problems, report):
                                f"{worst[0]:.1%} on {worst[1]['node']} {worst[1]['finish']}"))  # fmt: skip
     if max(colours) > STEP:
         problems.append(("L5", f"{tier}: the tint steps by {max(colours):.1%} across a seam"))
+
+
+def codes(kept, tier, pages, problems, report):
+    """How much one code of 255 changes the light where walls and ceilings really are."""
+    coarse = {}
+    for page in range(len(pages.scales)):
+        flat = [pages.chart(page, *c["rects"][tier]).reshape(-1, 4)[::7, :3]
+                for c in kept["charts"] if c["structure"] and c["page"] == page]  # fmt: skip
+        if not flat:
+            continue
+        flat = np.concatenate(flat)
+        for k, name in enumerate(("sky", "lamp", "pool")):
+            lit = flat[:, k][flat[:, k] > BLACK]
+            if len(lit) > 100:
+                step = 2 / 255 * float(np.sqrt(pages.scales[page][k] / np.median(lit)))
+                coarse[name] = round(max(coarse.get(name, 0), step), 4)
+    report[tier]["code"] = coarse
+    for name, step in coarse.items():
+        if step > CODE:
+            problems.append(("L5", f"{tier}: one code of the {name} light is {step:.0%} on an ordinary wall, at most {CODE:.0%}: "
+                                   "a glaring spot has taken the range"))  # fmt: skip
 
 
 def sentinel(kept, tier, frame, problems):
@@ -679,8 +716,13 @@ def built(build, nodes, frame, digest=None, glb_doc=None, cached_pages=None):
         space.light_up(build, scenes[tier], frame, pages, doc=glb_doc)
         # The owners' triangles are numbered as in the native scene.
         l4(kept, scenes[tier], space, tier, pages, problems, report, owners if scenes[tier] is nodes else {})
-        l5(kept, scenes[tier], space, tier, pages, problems, report)
+        if record.get("mode") != "draft":
+            l5(kept, scenes[tier], space, tier, pages, problems, report)
+            codes(kept, tier, pages, problems, report)
         sentinel(kept, tier, frame, problems)
+    if record.get("mode") == "draft":
+        # Its few texels step where the finished light does not.
+        skipped["L5"] = "a draft is too coarse to judge steps in the light"
     # Every image a project loads is the one that was checked.
     for kind in ("light", "tint"):
         for path in (build / "MirasaAAA/tex").glob(f"{kind}[0-9]*.png"):

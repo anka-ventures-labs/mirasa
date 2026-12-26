@@ -21,13 +21,10 @@ from . import pano
 from .build import bound
 
 
-def sheets(rgba, out, skipped=0):
+def sheets(rgba, out, spec):
     """Every region at twice its size, in tiles that fit a screen. Alpha is shown too."""
     made = []
-    for name, (x, y, w, h) in pano.REGIONS.items():
-        y -= skipped
-        if not 0 <= y < rgba.shape[0]:
-            continue
+    for name, (x, y, w, h) in pano.regions(spec)[0].items():
         part = Image.fromarray(rgba[y : y + h, x : x + w])
         for k in range(0, h, 512):
             tile = part.crop((0, k, w, min(h, k + 512)))
@@ -70,7 +67,7 @@ def main():
     if not args.reviewer:
         stamp.unlink(missing_ok=True)
         atlas.write_bytes(pano.png(rgba))
-        for sheet in sheets(rgba, args.out, pano.extent(spec)[2]):
+        for sheet in sheets(rgba, args.out, spec):
             print("LOOK", sheet)
         stamp.write_text(json.dumps(current))
         return

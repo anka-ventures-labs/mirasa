@@ -98,6 +98,8 @@ def convert(source, kept=None):
         room.update(rects[0] if len(rects) == 1 else dict(rects=rects))
         if "label_pos" in room:
             room["label_pos"] = point(room["label_pos"])
+        for part in room.get("soffits", []):
+            part.update(min=point(part["min"]), max=point(part["max"]))
         light = room.get("lighting", {})
         if isinstance(light.get("downlights"), list):
             light["downlights"] = [point(p) for p in light["downlights"]]

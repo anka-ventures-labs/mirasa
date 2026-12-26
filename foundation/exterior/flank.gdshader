@@ -26,7 +26,9 @@ bool shut(vec3 eye, vec3 at){
 	return side>.5 ? !through : through;
 }
 varying vec3 p;
-void vertex(){ p = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz; }
+void vertex(){
+	p = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+}
 void fragment(){
 	vec4 seen = texture(atlas,UV);
 	vec3 c = encoded>.5 ? pow(seen.rgb,vec3(2.2)) : seen.rgb;
