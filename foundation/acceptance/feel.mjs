@@ -424,17 +424,23 @@ async function hearing(tour, framed) {
   await tour.page.keyboard.press('n')
   await audible('N did not bring sound back again')
 
-  // Steps, by distance. A phone must carry the still room, and the steps well above it.
+  // Steps, by distance. A shut home is nearly silent, as the owner asked, but not dead: the room bed alone
+  // is near -57 on a phone, the street through shut glass lifts it to -50. The steps stand well above it.
   const count = (await tour.read('events')).length
   await tour.jump(0)
   await tour.page.waitForTimeout(1500)
   const still = (await tour.view.evaluate(small)).all
   await tour.page.keyboard.down('w')
-  await tour.page.waitForTimeout(1500)
+  // The meter holds two thirds of a second, and the takes of a step differ by 7 dB. So listen to the whole walk.
+  let step = -Infinity
+  for (let i = 0; i < 5; i++) {
+    await tour.page.waitForTimeout(300)
+    step = Math.max(step, (await tour.view.evaluate(small)).top)
+  }
   await tour.page.keyboard.up('w')
-  const step = (await tour.view.evaluate(small)).top
-  assert(still > -52 && still < -34, `The still room is at ${still.toFixed(1)} dBFS on a phone`)
+  assert(still > -62 && still < -46, `The still room is at ${still.toFixed(1)} dBFS on a phone`)
   assert(step > -38 && step < -20, `A step is at ${step.toFixed(1)} dBFS on a phone`)
+  assert(step - still > 12, `A step is only ${(step - still).toFixed(1)} dB above the still room`)
   const steps = (await tour.read('events')).slice(count).filter(n => n.startsWith('step_'))
   assert(steps.length >= 1 && steps.length <= 4, `${steps.length} steps in 1.5 s. The first view needs a metre of free floor ahead: ` + steps)
   const inside = await tour.read('mix')

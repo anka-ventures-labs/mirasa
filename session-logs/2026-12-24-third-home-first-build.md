@@ -32,4 +32,3 @@ It was not blind either: two drafts were compared with the photos and corrected 
 
 Two rules that only stood in the text are checked or applied now: the curtains above, and free floor ahead of the first view (B5, under 0.9 m).
 S3 and G3 show on a draft. The skill now runs the gate there, before the long build.
-

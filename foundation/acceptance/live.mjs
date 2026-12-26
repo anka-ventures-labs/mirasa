@@ -96,6 +96,9 @@ async function checkHeldVessel(page, {body, item, index}, touch, wait=30000) {
  }
  const room=[]
  for(let x=.05;x<.38;x+=.03)for(let y=.2;y<.6;y+=.04)room.push([x*width,y*height])
+ // The other side of the vessel as well: a plain curtain or wall on one side looks alike after a turn.
+ const around=[...room]
+ for(let x=.72;x<.96;x+=.03)for(let y=.2;y<.6;y+=.04)around.push([x*width,y*height])
  const start=await pixels()
  // The view is centred on the vase, so its body fills the middle of the picture.
  const spot=[]
@@ -128,7 +131,7 @@ async function checkHeldVessel(page, {body, item, index}, touch, wait=30000) {
  // Just inside the lip a wide vase rightly shows a lit wall, so its depth has to be dark.
  const inside=views.flatMap(img=>mouth.filter(p=>p[2]<=.6).map(p=>light(at(img,p))))
  const brightest=Math.max(...inside)
- const behind=Math.min(gap(views[0],views[1],room),gap(views[0],views[2],room))
+ const behind=Math.min(gap(views[0],views[1],around),gap(views[0],views[2],around))
  assert(gap(upright,views[0],room)<2,'Tipping the vessel turned the camera')
  assert(brightest<70,'Something bright shows through the mouth of the '+name)
  assert(behind>10,'The room behind the '+name+' looks the same from both sides')
