@@ -9,11 +9,16 @@ same, the step is not repeated, so an interrupted run goes on where it stopped.
 foundation/verify.py runs the steps that are missing and turns them into gates.
 
 A step passes when its command succeeds and prints every line it promises.
+
+On a Linux machine without a screen Godot gets a virtual one (xvfb-run) and no sound card.
+MIRASA_PATIENCE=3 gives every step three times its minutes, for a machine that draws in software.
 """
 
 import argparse
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -189,11 +194,21 @@ def possible(step, build):
     return None
 
 
+def screened(command):
+    """The same command where no screen is: Godot needs one even to draw into a file."""
+    if command[0] != "godot" or "--headless" in command or os.environ.get("DISPLAY") or not sys.platform.startswith("linux"):
+        return command
+    if not shutil.which("xvfb-run"):
+        return command
+    return ["xvfb-run", "-a", "-s", "-screen 0 1280x1024x24", "godot", "--audio-driver", "Dummy", *command[1:]]
+
+
 def perform(step, build, options, mark):
     began, text, ok = time.time(), "", True
+    patience = max(1.0, float(os.environ.get("MIRASA_PATIENCE", 1)))
     for command in step.commands(build, options):
         try:
-            run = subprocess.run(command, capture_output=True, text=True, timeout=step.minutes * 60, cwd=ROOT)
+            run = subprocess.run(screened(command), capture_output=True, text=True, timeout=step.minutes * 60 * patience, cwd=ROOT)
             text += run.stdout + run.stderr
             ok = ok and run.returncode == 0
         except subprocess.TimeoutExpired as late:

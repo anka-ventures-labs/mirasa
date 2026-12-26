@@ -37,6 +37,8 @@ def shrink(path, hide=()):
     small = path.stat().st_size <= privacy.PHOTO_BYTES and max(image.size) <= privacy.PHOTO_EDGE
     if small and not bare:
         return None
+    if privacy.uncovered(image, hide):
+        raise ValueError(f"{path.name}: areas under \"hide\" overlap, and each cover spoils the other. Join them into one")
     edge = min(max(image.size), privacy.PHOTO_EDGE)
     while True:
         small = image.copy()

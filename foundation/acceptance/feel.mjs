@@ -177,9 +177,12 @@ class Tour {
   }
   async dock(selector) { await this.press('#dock-toggle'); await this.press(selector) }
   async room() { const at = await this.read('at'); return floorAt(at.x, at.z)?.id }
+  // How far the body gets. A page that hangs draws a still picture, which is not a still body, so
+  // three newer poses must have come in as well.
   async moved(ms = 700) {
-    const a = await this.read('at')
+    const n = await this.read('ticks'), a = await this.read('at')
     await this.page.waitForTimeout(ms)
+    await this.view.waitForFunction(n => window.t4.ticks >= n, n + 3, { polling: 16 })
     const b = await this.read('at')
     return Math.hypot(a.x - b.x, a.z - b.z)
   }
@@ -247,21 +250,24 @@ async function walking(tour) {
       if (await tour.moved(400) < .01) break
     }
     there ||= await tour.room() === goal
-    if (!there) {
-      const at = await tour.read('at')
-      const text = `${frame.views[index][0]} to ${goal} [${p[0].toFixed(1)}, ${p[2].toFixed(1)}] ended in ${await tour.room()} at [${at.x.toFixed(1)}, ${at.z.toFixed(1)}]`
-      const seated = frame.interactions.some(a => ['sit', 'lie'].includes(a.kind) && a.eye && Math.hypot(at.x - a.eye[0], at.z - a.eye[2]) < .1)
+    while (await tour.moved(300) > .01) assert(Date.now() - began < 25000, 'Never stopped')
+    // The finger can meet a chair in that room. Whoever sits down there has not walked to the floor behind it.
+    const at = await tour.read('at')
+    const seated = frame.interactions.some(a => ['sit', 'lie'].includes(a.kind) && a.eye && Math.hypot(at.x - a.eye[0], at.y - a.eye[1], at.z - a.eye[2]) < .1)
+    if (!there || seated) {
+      there = false
+      const text = `${frame.views[index][0]} to ${goal} [${p[0].toFixed(1)}, ${p[2].toFixed(1)}] ended ${seated ? 'on a seat ' : ''}in ${await tour.room()} at [${at.x.toFixed(1)}, ${at.z.toFixed(1)}]`
       assert(seated || (await tour.read('notices')).slice(before).includes('Open door first'), text)
       tour.short.push({ index, p, text })
       tour.goal = null
       assert(tour.short.length < 5, `Never reached the room that was tapped. ${tour.short.map(s => s.text).join('; ')}`)
     }
   } while (!there)
-  while (await tour.moved(300) > .01) assert(Date.now() - began < 25000, 'Never stopped')
   const seconds = (Date.now() - began) / 1000
   const at = await tour.read('at'), start = frame.views[tour.goal.index][1]
   const metres = Math.hypot(at.x - start[0], at.z - start[2])
-  assert(Math.hypot(at.x - tour.goal.p[0], at.z - tour.goal.p[2]) < .45, 'Stopped somewhere else')
+  assert(Math.hypot(at.x - tour.goal.p[0], at.z - tour.goal.p[2]) < .45,
+    `Stopped ${Math.hypot(at.x - tour.goal.p[0], at.z - tour.goal.p[2]).toFixed(2)} m from the tap: at [${at.x.toFixed(2)}, ${at.z.toFixed(2)}] for [${tour.goal.p[0].toFixed(2)}, ${tour.goal.p[2].toFixed(2)}] in ${goal}, from ${frame.views[tour.goal.index][0]}`)
 
   // A stick or a key takes over, and letting go leaves the body where it is.
   await startWalk(tour)
@@ -317,7 +323,8 @@ async function walking(tour) {
     await tour.jump(index)
     const from = await tour.read('at')
     await tour.tap(seat.at)
-    await tour.page.waitForTimeout(900)
+    // Sitting down takes a moment, and longer where frames are slow. A walk to the floor would take longer still.
+    for (let i = 0; i < 10 && await tour.moved(900) > .01; i++);
     const sat = await tour.read('at')
     assert(Math.hypot(sat.x - from.x, sat.z - from.z) < .02 || Math.hypot(sat.x - seat.eye[0], sat.z - seat.eye[2]) < .1, 'A tap on a seat started a walk')
   }
@@ -466,7 +473,10 @@ async function measuring(tour, shot) {
   await tour.dock('#measure')
   await tour.view.waitForSelector('#ruler:not([hidden])')
   assert.equal((await tour.read('measure')).active, true)
-  const walls = frame.colliders.filter(c => c.kind === 'wall')
+  // Bare walls, and whatever is fixed flat to them: a tape stops at the cladding.
+  const walls = frame.colliders.filter(c => c.kind === 'wall').concat(frame.measure.volumes
+    .filter(v => v.kind === 'fixture' && v.min[1] < 2.1 && v.max[1] > 2.3)
+    .map(v => ({ at: v.min.map((a, i) => (a + v.max[i]) / 2), size: v.min.map((a, i) => v.max[i] - a) })))
   // A tap can land on a door frame or a pelmet just before the wall. That is another
   // distance and a fair one, so such a pair is passed over. A tape that is wrong finds none.
   let read = null, tape = null

@@ -9,16 +9,16 @@ import json
 import sys
 from hashlib import sha256
 from math import cos, radians, sin, tan
-from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
 from foundation.mesh import Piece, grid_faces
 
+from foundation.atum.outlook import outlook, pictures, town
+
 from . import pano
 
-LIBRARY = Path(__file__).with_name("library")
 ILLUSTRATIVE = {"vi": "Khung cảnh minh hoạ", "en": "Illustrative view"}
 NOTHING = {"vi": "", "en": ""}
 # The backdrop stands where its foot meets the ground, inside the ground's far edge.
@@ -29,11 +29,6 @@ LOWEST = -70
 FAR, NEAR, SHADE, PLAIN = "ExteriorFar", "ExteriorNear", "ExteriorShade", "ExteriorPlain"
 FINISH = {FAR: "exterior.far", NEAR: "exterior.near", SHADE: "exterior.shade",
           PLAIN: "exterior.plain"}  # fmt: skip
-GENERIC = {
-    "azimuth": [-60, 60], "elevation": [-19, 11],
-    "near": {"x": [-60, 60], "z": [-64, 0]}, "field": {"x": [-170, 170], "z": [-190, -30]},
-}  # fmt: skip
-
 
 def bound(spec):
     """Digest of everything in exterior.json that shapes the picture, without its review."""
@@ -60,8 +55,10 @@ def cleared(spec, rgba):
 class Planes:
     """Draws textured quads around the anchor straight into a scene."""
 
-    def __init__(self, s, at, atlas=pano.ATLAS, heading=0, mark=""):
-        """``heading`` turns the planes from -Z to the right, ``mark`` names another side."""
+    def __init__(self, s, at, atlas=None, heading=0, mark=""):
+        """``atlas`` is what pano.regions says. ``heading`` turns the planes from -Z to the right,
+        ``mark`` names another side."""
+        atlas = atlas or pano.regions(None)
         self.s, self.at, self.atlas, self.mark = s, np.array(at, float), atlas, mark
         a = radians(heading)
         self.turn = np.array([[cos(a), 0, -sin(a)], [0, 1, 0], [sin(a), 0, cos(a)]])
@@ -79,7 +76,7 @@ class Planes:
         if (face * (np.asarray(toward) - a)).sum() < 0:
             i = grid_faces(h, w, True)
         n = np.asarray(toward, float) - p
-        n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-6)
+        n = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-6)
         piece = Piece((p @ self.turn.T + self.at).astype("f"), (n @ self.turn.T).astype("f"),
                       uv.reshape(-1, 2).astype("f"), i, width=w)  # fmt: skip
         piece.owner = piece.part = None
@@ -97,11 +94,10 @@ class Planes:
         )
 
 
-def texels(name, u0=0.0, v0=0.0, u1=1.0, v1=1.0, atlas=pano.ATLAS):
+def texels(name, u0=0.0, v0=0.0, u1=1.0, v1=1.0, atlas=None):
     """Atlas coordinates of a part of one region."""
-    x, y, w, h = pano.inner(name)
-    W, H, *skipped = atlas
-    y -= sum(skipped)
+    at, (W, H) = atlas or pano.regions(None)
+    x, y, w, h = pano.inner(at[name])
     return (x + u0 * w) / W, (y + v0 * h) / H, (x + u1 * w) / W, (y + v1 * h) / H
 
 
@@ -130,7 +126,7 @@ def floor(draw, drop, near, field):
 
 def ground_haze(draw, drop):
     """Below and beside the picture there is only haze, never a hole."""
-    y, r = -drop - 1.5, 700
+    y, r = -drop - 12, 700
     draw.quad(PLAIN, [[-r, y, -r], [r, y, -r], [-r, y, r], [r, y, r]], (0, 0, 1, 1), (0, 0, 0))
 
 
@@ -157,7 +153,7 @@ def flank(draw, spec, name):
 def side(draw, spec, i):
     """Another photographed side: its strip on a cylinder and the wall opposite, if any."""
     az, el = spec["azimuth"], spec["elevation"]
-    u0, v0, u1, v1 = texels(f"side{i}", atlas=draw.atlas)
+    u0, v0, u1, v1 = texels(f"side{spec.get('like', i)}", atlas=draw.atlas)
     a = np.linspace(-85, 85, 69)
     # Below the footage its last row runs on down, so nobody looks past the picture's foot.
     e = np.r_[np.linspace(el[1], el[0], 9), LOWEST]
@@ -166,7 +162,10 @@ def side(draw, spec, i):
     A, E = np.radians(np.meshgrid(a, e))
     p = np.stack([np.sin(A), np.tan(E), -np.cos(A)], -1) * RADIUS
     down = np.clip((el[1] - e) / (el[1] - el[0]), 0, 1)
-    V, U = np.meshgrid(v0 + t * (v1 - v0), u0 + down * (u1 - u0))
+    if spec.get("wide"):
+        U, V = np.meshgrid(u0 + t * (u1 - u0), v0 + down * (v1 - v0))
+    else:
+        V, U = np.meshgrid(v0 + t * (v1 - v0), u0 + down * (u1 - u0))
     draw.grid(FAR, p, np.stack([U, V], -1), (0, 0, 0))
     wall = spec.get("facade")
     if not wall:
@@ -175,7 +174,7 @@ def side(draw, spec, i):
 
     def band(y0, y1, low, high):
         draw.quad(NEAR, [[x0, y1, z], [x1, y1, z], [x0, y0, z], [x1, y0, z]],
-                  texels(f"facade{i}", 0, low, 1, high, draw.atlas), (0, 0, 0))  # fmt: skip
+                  texels(f"facade{spec.get('like', i)}", 0, low, 1, high, draw.atlas), (0, 0, 0))  # fmt: skip
 
     band(wall["base_y"], wall["podium_y"], cut, 1)
     y = wall["podium_y"]
@@ -194,11 +193,10 @@ def portal(unit, spec):
     return [{"x": 0, "z": 1}[held[0]["wall_axis"]], held[0]["wall_coord"], min(ends), max(ends)]
 
 
-def solid(draw, group, xs, zs, ys, boxes=None):
+def solid(draw, group, xs, zs, ys):
     """The four sides and the roof of a box."""
     (a, b), (c, d), (l, h) = xs, zs, ys
     out = np.array([(a + b) / 2, (l + h) / 2, (c + d) / 2])
-    box = boxes or (0, 0, 1, 1)
     sides = [
         [[a, h, d], [b, h, d], [a, l, d], [b, l, d]],
         [[a, h, c], [b, h, c], [a, l, c], [b, l, c]],
@@ -208,31 +206,66 @@ def solid(draw, group, xs, zs, ys, boxes=None):
     ]
     for side in sides:
         side = np.array(side, float)
-        draw.quad(group, side, box, side.mean(0) * 2 - out)
+        draw.quad(group, side, (0, 0, 1, 1), side.mean(0) * 2 - out)
 
 
-def massing(draw, spec):
-    """Plain neighbours from footprints, clad in the library's anonymous facade."""
-    for item in spec["boxes"]:
-        low, high = item["y"]
-        step, wide = 12.8, 26.0
-        (a, b), (c, d) = item["x"], item["z"]
-        corners = [(a, d), (b, d), (b, c), (a, c)]
-        middle = np.array([(a + b) / 2, 0, (c + d) / 2])
-        for (x0, z0), (x1, z1) in zip(corners, corners[1:] + corners[:1]):
-            run = np.hypot(x1 - x0, z1 - z0)
-            across = max(1, round(run / wide))
-            up = max(1, round((high - low) / step))
-            for i in range(across):
-                for j in range(up):
-                    f, g = i / across, (i + 1) / across
-                    y0, y1 = low + (high - low) * j / up, low + (high - low) * (j + 1) / up
-                    p = [[x0 + (x1 - x0) * t, y, z0 + (z1 - z0) * t]
-                         for y in (y1, y0) for t in (f, g)]  # fmt: skip
-                    face = np.mean(p, 0)
-                    draw.quad(NEAR, p, texels("wing0", 0, 0, 1, pano.UPPER),
-                              face + (face - middle) * [1, 0, 1])  # fmt: skip
-        solid(draw, SHADE, (a, b), (c, d), (low, high))
+# ---------- what the photos show ----------
+
+
+def looks_out(unit):
+    """Every opening through which a visitor sees the world outside."""
+    return [op["id"] for op in unit["openings"]
+            if op.get("to_room", "exterior") == "exterior" and op["kind"] not in ("door", "arch")]  # fmt: skip
+
+
+def outward(unit):
+    """The middle of every opening that looks out, and the way it looks, as (x, z) pairs."""
+    for op in unit["openings"]:
+        if op["id"] in looks_out(unit):
+            across = 0 if op["wall_axis"] == "x" else 1
+            room = next(r for r in unit["rooms"] if r["id"] == op["from_room"])
+            inside = np.mean([(np.array(r["min"]) + r["max"]) / 2 for r in room.get("rects", [room])], 0)
+            at, way = np.zeros(2), np.zeros(2)
+            at[across], at[1 - across] = op["wall_coord"], op["center"]
+            way[across] = 1 if op["wall_coord"] > inside[across] else -1
+            yield at, way
+
+
+def contradicted(unit, spec, photographed):
+    """Why this view cannot stand beside the listing's photos. Empty for a home without any.
+
+    A tour that shows fields where a tower stands misleads whoever visits it, and only a person
+    who looked at the photos knows. So each opening says what its photo shows."""
+    if not photographed or spec and spec["mode"] in ("pano", "strips"):
+        return
+    seen = {row["opening"]: row for row in (spec or {}).get("seen", [])}
+    known = looks_out(unit)
+    for name in sorted(set(seen) - set(known)):
+        yield f"exterior.json: seen names {name}, which does not look outside"
+    missing = [name for name in known if name not in seen]
+    if missing:
+        yield (f"exterior.json: say under seen what the photos show outside {', '.join(missing)}: "
+               "buildings, city, open, or unseen when no photo tells")  # fmt: skip
+    for name, row in seen.items():
+        if row["shows"] != "unseen" and not row.get("photo"):
+            yield f"exterior.json: name the photo that shows {row['shows']} outside {name}"
+    shown = {row["shows"]: row["opening"] for row in seen.values()}
+    if "buildings" in shown and not (spec or {}).get("boxes"):
+        yield (f"exterior.json: a photo shows buildings outside {shown['buildings']}, and the view has none. "
+               "Measure them with python -m foundation.exterior.nearby")  # fmt: skip
+    if "city" in shown and (spec or {}).get("land") != "city":
+        yield f'exterior.json: a photo shows a city outside {shown["city"]}, and the view shows fields. Give "land": "city"'
+    # Over a rail one looks down. A court, a garden or a road there is what a visitor remembers.
+    drawn, city = {item["kind"] for item in (spec or {}).get("ground", [])}, (spec or {}).get("land") == "city"
+    rails = {op["id"] for op in unit["openings"] if op["kind"] == "balcony_rail"}
+    for name, row in seen.items():
+        if name in rails and row["shows"] != "unseen" and "below" not in row:
+            yield (f"exterior.json: say under below what the photo shows on the ground outside {name}: "
+                   f"any of {', '.join(town.KINDS)}, or an empty list when it shows none")  # fmt: skip
+        for kind in row.get("below", []):
+            if kind not in drawn and not (kind == "houses" and city):
+                yield (f"exterior.json: the photo shows {kind} below {name}, and the view has none. Mark it under ground "
+                       "and measure it with python -m foundation.exterior.nearby")  # fmt: skip
 
 
 # ---------- modes ----------
@@ -245,17 +278,50 @@ def anchor_of(spec, unit, frame):
     return [(a[0] + b[0]) / 2, 1.5, a[1]]
 
 
-def generic(s, unit, spec):
-    """An honest illustration: open ground and a hazy treeline that names no place."""
-    drop = max(2.0, float(unit["unit"].get("elevation_m", 30))) + 1.5
-    draw = Planes(s, anchor_of(spec, unit, s.spec))
-    backdrop(draw, GENERIC["azimuth"], GENERIC["elevation"], 180)
-    floor(draw, drop, GENERIC["near"], GENERIC["field"])
-    if spec and spec["mode"] == "massing":
-        massing(draw, spec)
-    with Image.open(LIBRARY / "generic.webp") as im:
-        atlas = np.asarray(im.convert("RGBA"))
-    return atlas, draw
+def plan(s, unit, spec):
+    """What Atum World's tools/outlook needs to draw the view: this home's outline, height and openings, and
+    whatever exterior.json tells of the neighbours, the ground and the land."""
+    at = np.array(anchor_of(spec, unit, s.spec), float)
+    eye = at[[0, 2]]
+    (a, c), (b, d) = (s.spec["bounds"][k] for k in ("min", "max"))
+    found = dict(anchor=at.tolist(), height=max(2.0, float(unit["unit"].get("elevation_m", 30))) + 1.5,
+                 home=(np.array([[a, c], [b, c], [b, d], [a, d]]) - eye).tolist(), **known(spec))  # fmt: skip
+    if windows := [dict(at=(p - eye).tolist(), way=way.tolist()) for p, way in outward(unit)]:
+        found["windows"] = windows
+    return found
+
+
+def known(spec):
+    """The part of exterior.json that shapes a drawn view."""
+    return {k: spec[k] for k in ("boxes", "faces", "ground", "land") if k in spec} if spec else {}
+
+
+def picture(spec):
+    """The atlas of a drawn view, from numbers alone. No photograph is in it."""
+    return pictures.illustration(known(spec))
+
+
+def drawn(s, unit, spec, say):
+    """An honest illustration that names no place: open country, or a city, with the neighbours that
+    the unit's photos show. The meshes go into the scene, for Outlook.dress() of the shared player."""
+    described = plan(s, unit, spec)
+    try:
+        view = outlook(described)
+    except ValueError as problem:
+        raise ValueError(f"exterior.json: {problem}") from None
+    for remark in view.about["remarks"]:
+        say(f"LOOK {remark}")
+    for group, pieces in view.parts.items():
+        if not pieces:
+            continue
+        finish = f"exterior.{group}"
+        s.materials[finish] = ([1, 1, 1], 1, 0, "", 1, 1, 0)
+        s.classes[finish] = {"name": "exterior"}
+        for piece in pieces:
+            piece.owner = piece.part = None
+        # In this order: the pieces of the ground cover one another.
+        s.parts["Exterior" + group.capitalize()][finish].extend(pieces)
+    return view
 
 
 def openings(unit, spec):
@@ -294,7 +360,7 @@ def stage(s, unit, spec, media=None, reviewed=None, say=None):
             record["draft"] = atlas if record["reason"] else None
     if atlas is not None and not record["reason"]:
         record["mode"] = "pano"
-        size = pano.extent(spec)
+        size = pano.regions(spec)
         draw = Planes(s, anchor_of(spec, unit, s.spec), size)
         far = spec.get("far", dict(distance_m=400))
         if spec["mode"] == "strips":
@@ -306,7 +372,7 @@ def stage(s, unit, spec, media=None, reviewed=None, say=None):
             for i, wing in enumerate(spec["wings"]):
                 flank(draw, wing, f"wing{i}")
         sides = []
-        for i, other in enumerate(spec.get("sides", [])):
+        for i, other in enumerate(pano.like(spec)):
             mark = "BCDE"[i]
             side(Planes(s, other["anchor"], size, other["heading_deg"], mark), other, i)
             sides.append(dict(mark=mark, anchor=other["anchor"], distance=other["distance_m"],
@@ -314,16 +380,18 @@ def stage(s, unit, spec, media=None, reviewed=None, say=None):
                               towers=other.get("towers", [])))  # fmt: skip
         public = dict(mode="pano", illustrative=False, caption=NOTHING,
                       towers=far.get("towers", []), distance=far["distance_m"],
-                      drawn=False, sides=sides, openings=openings(unit, spec))  # fmt: skip
+                      drawn=False, sides=sides, openings=openings(unit, spec),
+                      anchor=[float(v) for v in draw.at], radius=RADIUS)  # fmt: skip
     else:
         if record["reason"]:
             say(f"falls back to an illustration: {record['reason']}")
-        atlas, draw = generic(s, unit, spec)
-        record["mode"] = "massing" if spec and spec["mode"] == "massing" else "generic"
+        spec = spec if spec and spec["mode"] in ("massing", "generic") else None
+        view = drawn(s, unit, spec, say)
+        atlas = view.picture
+        record["mode"] = spec["mode"] if spec else "generic"
         # A view that is not the real one starts behind its sheers.
         public = dict(mode=record["mode"], illustrative=True, caption=ILLUSTRATIVE,
-                      towers=[], distance=400, drawn=True, sides=[], openings=openings(unit, None))  # fmt: skip
-    public.update(anchor=[float(v) for v in draw.at], radius=RADIUS)
+                      drawn=True, openings=openings(unit, None), **view.about)  # fmt: skip
     s.spec["exterior"] = public
     return atlas, record
 

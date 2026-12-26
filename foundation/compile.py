@@ -39,8 +39,9 @@ from foundation.audio import synth  # noqa: E402
 from foundation.exterior import build as outside  # noqa: E402
 from foundation.exterior import pano  # noqa: E402
 from foundation.habitat import pack  # noqa: E402
-from foundation.kit import batch, blueprint  # noqa: E402
-from foundation.kit.assemble import assemble  # noqa: E402
+from foundation.atum.interior import batch  # noqa: E402
+from foundation.kit import blueprint  # noqa: E402
+from foundation.atum.interior.assemble import assemble  # noqa: E402
 from foundation.kit.scene import Scene, digest  # noqa: E402
 from foundation.materials import palette as colours  # noqa: E402
 from foundation.materials import surface  # noqa: E402
@@ -62,16 +63,24 @@ RUNTIME = [
     "godot/feel_hooks.gd",
     "godot/measure.gd",
     "godot/audio.gd",
+    "godot/sharp.gd",
     "godot/surface.gdshader",
     "godot/pano.gdshader",
     "godot/sky.gdshader",
     "exterior/flank.gdshader",
+    "atum/outlook_view/outlook.gd",
+    "atum/outlook_view/outlook_far.gdshader",
+    "atum/outlook_view/outlook_ground.gdshader",
+    "atum/outlook_view/outlook_haze.gdshader",
+    "atum/outlook_view/outlook_near.gdshader",
+    "atum/outlook_view/outlook_near.gdshaderinc",
     "godot/mirror.gdshader",
     "godot/glazing.gdshader",
     "godot/splat.gd",
     "godot/main.tscn",
     "godot/project.godot",
     "atum/roomlight_view/roomlight.gdshaderinc",
+    "atum/roomlight_view/boxes.gdshaderinc",
     "atum/handling/handling.gd",
     "atum/walking/stride.gd",
     "atum/walking/ground.gd",
@@ -81,7 +90,9 @@ RUNTIME = [
     "atum/measuring/tape.gd",
     "atum/measuring/fit.gd",
     "atum/measuring/marks.gd",
+    "atum/handling/cloth.gdshaderinc",
     "atum/handling/drape.gdshader",
+    "atum/handling/sheer.gdshader",
     "habitat/habitat.gd",
     "habitat/check.gd",
 ]
@@ -175,6 +186,9 @@ def project_frame(s, unit, rects):
         view_labels=labels,
         walks=tour.get("walks", []),
         splat=tour.get("splat"),
+        start=tour.get("start", {}),
+        sun=tour.get("sun", {}),
+        look=tour.get("look", {}),
         plan=dict(
             status=evidence["plan"]["status"],
             dimensions=evidence.get("scale", {}).get("dimensions", "estimated"),
@@ -348,6 +362,9 @@ def textures(root, s, cache, maps, atlas):
         from foundation.materials import probes
 
         count = probes.render(s, cache, folder)
+    area = s.covered()
+    for name in known:
+        known[name]["area"] = round(area.get(name, 0.0), 2)
     s.spec["maps"], s.spec["heroes"] = known, s.heroes()
     return count
 

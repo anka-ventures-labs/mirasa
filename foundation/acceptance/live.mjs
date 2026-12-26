@@ -114,8 +114,9 @@ async function checkHeldVessel(page, {body, item, index}, touch, wait=30000) {
  await drag.down([x,low])
  for(let i=1;i<=8;i++)await drag.move([x,low+height*.27*i/8])
  await settle(60)
- // Leave out samples under the HUD.
- mouth=await page.evaluate(points=>points.filter(([x,y])=>document.elementFromPoint(x,y)?.id==='canvas'),mouth)
+ // Leave out samples under the HUD, and within 3 pixels of it: a button's border is brighter than any mouth.
+ mouth=await page.evaluate(points=>points.filter(([x,y])=>[[0,0],[3,0],[-3,0],[0,3],[0,-3]]
+   .every(([a,b])=>document.elementFromPoint(x+a,y+b)?.id==='canvas')),mouth)
  assert(mouth.length>200,'The mouth of the '+name+' is off screen')
  const views=[]
  for(const turn of [0,.3,-.6]){

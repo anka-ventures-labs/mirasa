@@ -10,8 +10,9 @@ from embreex.mesh_construction import TriangleMesh
 from embreex.rtcore_scene import EmbreeScene
 
 # SPOT is the cone that foundation/godot/tour.gd gives its live downlights too.
+from foundation.atum.roomlight import atlas as shared
 from foundation.atum.roomlight.bake import (  # noqa: F401
-    LIFT, LUMA, PULL, RIM, SEAM, SPOT, THIN, TRUSTED, Room, alike, lightmap, spot_falloff, visible,
+    LIFT, LUMA, PULL, RIM, SEAM, SPOT, THIN, TRUSTED, Points, Room, alike, lamplight, lightmap, spot_falloff, turned, visible,
 )  # fmt: skip
 from foundation.atum.roomlight.bake import overcast as sky
 

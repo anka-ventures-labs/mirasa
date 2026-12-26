@@ -54,8 +54,8 @@ func run():
 	chrome.shader=load("res://surface.gdshader")
 	tile.material_override=chrome
 	var settings={"probe_map":ImageTexture.create_from_image(atlas),"probed":1.,"encoded":1.,"metal":1.,
-		"probe_n":64. if atlas.get_width()<600 else 128.,"probe_scale":Vector2.ONE,
-		"probe_min":Vector3.ONE*-50,"probe_max":Vector3.ONE*50,"probe_at":Vector3.ZERO}
+		"probe_n":64. if atlas.get_width()<600 else 128.,"probe_scale":PackedVector2Array([Vector2.ONE,Vector2.ONE,Vector2.ONE,Vector2.ONE]),
+		"probe_min":four(Vector3.ONE*-50),"probe_max":four(Vector3.ONE*50),"probe_at":four(Vector3.ZERO)}
 	for name in settings: chrome.set_shader_parameter(name,settings[name])
 	for lamps in [false,true]:
 		chrome.set_shader_parameter("sky_light",Vector3.ZERO if lamps else Vector3.ONE)
@@ -71,10 +71,14 @@ func run():
 	chrome.set_shader_parameter("rough",.04)
 	chrome.set_shader_parameter("sky_light",Vector3.ONE)
 	chrome.set_shader_parameter("lamp_light",Vector3.ZERO)
-	chrome.set_shader_parameter("probe_min",Vector3.ONE*-2)
-	chrome.set_shader_parameter("probe_max",Vector3.ONE*2)
-	chrome.set_shader_parameter("probe_at",Vector3(1.6,0,-1.9))
+	chrome.set_shader_parameter("probe_min",four(Vector3.ONE*-2))
+	chrome.set_shader_parameter("probe_max",four(Vector3.ONE*2))
+	chrome.set_shader_parameter("probe_at",four(Vector3(1.6,0,-1.9)))
 	look(Vector3.RIGHT,.4,false)
 	await expect(SKY[4],"box projection")
 	print("PROBE_CHECK ","OK" if wrong==0 else "%d wrong" % wrong)
 	quit(1 if wrong else 0)
+
+# The shader holds a room's own box and three beside it. Here all four are the same.
+func four(v: Vector3) -> PackedVector3Array:
+	return PackedVector3Array([v,v,v,v])

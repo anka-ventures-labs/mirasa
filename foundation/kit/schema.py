@@ -1,150 +1,37 @@
-"""The unit, palette and photo schemas, and a checker for the subset they use.
+"""The unit, palette, photo and exterior schemas.
 
-The checker covers the JSON Schema keywords below and refuses any other, so a schema
+The checker, the forms of an opening, a fixture and a prop, and the building blocks are Atum World's
+(foundation/atum/interior/schema.py). The checker refuses any keyword it does not know, so a schema
 cannot quietly ask for something that is not enforced.
 """
 
-import math
-import re
+from foundation.atum.interior import schema as shared
+from foundation.atum.interior.registry import ARCHETYPES
+from foundation.atum.interior.schema import (  # noqa: F401
+    EYE,
+    ID,
+    KEYWORDS,
+    NOTE,
+    POINT,
+    RECT,
+    ROLE,
+    TEXT,
+    Invalid,
+    arr,
+    by_kind,
+    finishes,
+    num,
+    obj,
+    opening,
+    params,
+    pick,
+    prop,
+    styles,
+)
+from foundation.atum.outlook.town import KINDS
 
-from .registry import ARCHETYPES
-
-KEYWORDS = {
-    "$schema", "$id", "title", "description", "default", "type", "properties",
-    "required", "additionalProperties", "enum", "const", "items", "minItems",
-    "maxItems", "minimum", "maximum", "exclusiveMinimum", "pattern", "anyOf",
-    "minLength", "maxLength",
-}  # fmt: skip
-TYPES = {
-    "object": dict,
-    "array": list,
-    "string": str,
-    "boolean": bool,
-    "null": type(None),
-}
-
-
-class Invalid(ValueError):
-    pass
-
-
-def is_type(value, name):
-    if name in ("number", "integer"):
-        real = isinstance(value, (int, float)) and not isinstance(value, bool)
-        if name == "integer":
-            return real and float(value).is_integer()
-        return real
-    return isinstance(value, TYPES[name])
-
-
-def check(value, schema, at="$"):
-    """Raise Invalid at the first place where ``value`` breaks ``schema``."""
-    unknown = set(schema) - KEYWORDS
-    if unknown:
-        raise TypeError(f"Unsupported schema keywords {sorted(unknown)} at {at}")
-
-    def bad(text):
-        raise Invalid(f"{at}: {text}")
-
-    if isinstance(value, float) and not math.isfinite(value):
-        bad("number must be finite")
-    if "anyOf" in schema:
-        options = schema["anyOf"]
-        # Name the branch that a discriminator picks, so the message is about it.
-        if isinstance(value, dict):
-            chosen = [
-                o
-                for o in options
-                if any(
-                    "const" in spec and value.get(key) == spec["const"]
-                    for key, spec in o.get("properties", {}).items()
-                )
-            ]
-            if len(chosen) == 1:
-                return check(value, chosen[0], at)
-        problems = []
-        for option in options:
-            try:
-                check(value, option, at)
-                break
-            except Invalid as problem:
-                problems.append(str(problem))
-        else:
-            bad("matches no allowed form. " + "; ".join(dict.fromkeys(problems)))
-    if "type" in schema:
-        names = schema["type"]
-        names = [names] if isinstance(names, str) else names
-        if not any(is_type(value, n) for n in names):
-            bad(f"expected {' or '.join(names)}, got {type(value).__name__}")
-    # True equals 1 in Python, but not in JSON.
-    if "const" in schema and (
-        value != schema["const"] or isinstance(value, bool) != isinstance(schema["const"], bool)
-    ):
-        bad(f"expected {schema['const']!r}")
-    if "enum" in schema and not any(
-        value == e and isinstance(value, bool) == isinstance(e, bool)
-        for e in schema["enum"]
-    ):
-        bad(f"{value!r} is not one of {schema['enum']}")
-    if is_type(value, "number"):
-        if value < schema.get("minimum", -math.inf):
-            bad(f"{value} is below {schema['minimum']}")
-        if value > schema.get("maximum", math.inf):
-            bad(f"{value} is above {schema['maximum']}")
-        if value <= schema.get("exclusiveMinimum", -math.inf):
-            bad(f"{value} must exceed {schema['exclusiveMinimum']}")
-    if isinstance(value, str):
-        if "pattern" in schema and not re.search(schema["pattern"], value):
-            bad(f"{value!r} does not match {schema['pattern']}")
-        if not schema.get("minLength", 0) <= len(value) <= schema.get("maxLength", 1e9):
-            bad("text length out of range")
-    if isinstance(value, list):
-        if not schema.get("minItems", 0) <= len(value) <= schema.get("maxItems", 1e9):
-            bad(f"{len(value)} items are out of range")
-        for i, item in enumerate(value):
-            check(item, schema.get("items", {}), f"{at}[{i}]")
-    if isinstance(value, dict):
-        fields = schema.get("properties", {})
-        for key in schema.get("required", []):
-            if key not in value:
-                bad(f"missing {key}")
-        extra = schema.get("additionalProperties", True)
-        for key, item in value.items():
-            if key in fields:
-                check(item, fields[key], f"{at}.{key}")
-            elif extra is False:
-                bad(f"unknown field {key}")
-            elif isinstance(extra, dict):
-                check(item, extra, f"{at}.{key}")
-
-
-# ---------- building blocks ----------
-
-
-def obj(required=(), extra=False, **fields):
-    spec = dict(type="object", properties=fields, additionalProperties=extra)
-    if required:
-        spec["required"] = list(required)
-    return spec
-
-
-def arr(items, low=0, high=512):
-    return dict(type="array", items=items, minItems=low, maxItems=high)
-
-
-def num(low=-1000, high=1000):
-    return dict(type="number", minimum=low, maximum=high)
-
-
-ID = dict(type="string", pattern=r"^[a-z][a-z0-9_]{0,47}$")
 UNIT_ID = dict(type="string", pattern=r"^[a-z0-9][a-z0-9-]{1,63}$")
-ROLE = dict(type="string", pattern=r"^[a-z]+(\.[a-z_]+)?$")
-TEXT = dict(type="string", minLength=1, maxLength=160)
-NOTE = dict(type="string", minLength=1, maxLength=600)
 BOTH = obj(["vi", "en"], vi=TEXT, en=TEXT)
-POINT = arr(num(), 2, 2)
-EYE = arr(num(), 3, 3)
-RECT = obj(["min", "max"], min=POINT, max=POINT)
 SIGN = dict(enum=[-1, 1])
 SECONDS = arr(num(0, 36000), 1, 2)
 FILE = dict(type="string", pattern=r"^[^/\\\x00]{1,160}$")
@@ -159,53 +46,9 @@ SOURCE = dict(
 )
 
 
-def finishes(item):
-    return obj(**{slot: ROLE for slot in item.slots})
-
-
-def params(item):
-    return obj(**item.params)
-
-
-def by_kind(key, items, required, shared):
-    """One closed object per archetype, picked by its ``key``."""
-    return dict(
-        anyOf=[
-            obj([key, *required], **{key: dict(const=item.id)}, **shared(item))
-            for item in items
-        ]
-    )
-
-
-def pick(*kinds):
-    return sorted(
-        (a for a in ARCHETYPES.values() if a.kind in kinds), key=lambda a: a.id
-    )
-
-
-def styles(item):
-    return dict(enum=list(item.styles))
-
-
-def opening(item):
-    fields = dict(
-        id=ID,
-        style=styles(item),
-        wall_axis=dict(enum=["x", "z"]),
-        wall_coord=num(),
-        center=num(),
-        width=num(0.3, 12),
-        from_room=ID,
-        to_room=ID,
-        finishes=finishes(item),
-        **item.params,
-    )
-    if item.id in ("window", "slider"):
-        soft = ARCHETYPES["curtain"]
-        fields["curtain"] = obj(style=styles(soft), params=params(soft))
-    if item.id == "door":
-        fields["landing"] = params(ARCHETYPES["landing"])
-    return fields
+def check(value, schema, at="$"):
+    """Raise Invalid at the first place where ``value`` breaks ``schema``."""
+    return shared.check(value, schema, at)
 
 
 ANCHOR = dict(
@@ -218,38 +61,8 @@ ANCHOR = dict(
 
 
 def fixture(item):
-    return dict(
-        id=ID,
-        style=styles(item),
-        room=ID,
-        label=TEXT,
-        pos=POINT,
-        size=arr(num(0.02, 12), 2, 2),
-        yaw_deg=dict(enum=[-90, 0, 90, 180, 270]),
-        mirror_x=dict(type="boolean"),
-        anchors=arr(ANCHOR, 0, 8),
-        finishes=finishes(item),
-        params=params(item),
-        loose=dict(type="boolean"),
-    )
-
-
-def prop(item):
-    return dict(
-        id=ID,
-        style=styles(item),
-        label=dict(type="string", pattern=r"^[a-z][a-z ]{0,40}$"),
-        on=dict(type="string", pattern=r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$"),
-        room=ID,
-        pos=POINT,
-        offset=EYE,
-        yaw_deg=num(-360, 360),
-        fit=dict(enum=["metric", "support"]),
-        movable=dict(type="boolean"),
-        grip=num(0, 2),
-        finishes=finishes(item),
-        params=params(item),
-    )
+    """As in the shared kit, with a public name and what each handed feature lies near."""
+    return dict(shared.fixture(item), label=TEXT, anchors=arr(ANCHOR, 0, 8))
 
 
 def unit_schema():
@@ -267,6 +80,11 @@ def unit_schema():
         max=POINT,
         rects=arr(RECT, 1, 24),
         floor_y=num(-0.5, 0.5),
+        soffits=arr(obj(["min", "max", "height"], min=POINT, max=POINT, height=num(1.9, 6), finish=ROLE), 0, 16),
+        accents=arr(obj(["axis", "at", "finish"], axis=dict(enum=["x", "z"]), at=num(), finish=ROLE,
+                        bottom=num(0, 6), top=num(0.1, 6), **{"from": num(), "to": num()}), 1, 24),
+        cornice=dict(type="boolean"),
+        baseboard=obj(height=num(0, 0.3), finish=ROLE),
         indoors=dict(type="boolean"),
         label_pos=POINT,
         finishes=obj(
@@ -282,6 +100,8 @@ def unit_schema():
                     **{"from": EYE, "to": EYE},
                     reach=num(0.3, 6),
                     power=num(0.01, 3),
+                    aim=dict(enum=["down", "up"]),
+                    color=dict(type="string", pattern="^#[0-9a-fA-F]{6}$"),
                 ),
                 0,
                 16,
@@ -291,6 +111,7 @@ def unit_schema():
     )
     evidence = obj(
         ["plan", "handedness"],
+        measured=arr(obj(["items", "sources"], items=arr(ID, 1, 64), sources=arr(SOURCE, 1, 12), doubt_m=num(0, 1), note=NOTE), 1, 24),
         plan=obj(
             ["status"],
             status=dict(enum=["verified", "estimated"]),
@@ -354,6 +175,9 @@ def unit_schema():
                 ceiling_finish=ROLE,
                 wall_thickness=num(0.06, 0.4),
                 baseboard=obj(height=num(0, 0.3), finish=ROLE),
+                lamp_color=dict(type="string", pattern=r"^[0-9a-f]{6}$"),
+                downlight=dict(enum=["deep", "flush"]),
+                cornice=obj(["height"], height=num(0, 0.3), depth=num(0.02, 0.3), finish=ROLE),
             ),
             rooms=arr(room, 1, 64),
             openings=arr(by_kind("kind", pick("opening"),
@@ -366,6 +190,9 @@ def unit_schema():
                 views=arr(view, 0, 64),
                 walks=arr(arr(POINT, 2, 64), 0, 32),
                 splat=dict(type="string", pattern=r"^[\w-]{1,64}$"),
+                start=obj(curtains=dict(enum=["open", "drawn"]), television=dict(enum=["on", "off"]), lamps=dict(enum=["on", "off"])),
+                look=obj(exposure=num(0.7, 1.8), warmth=num(0.6, 1.4)),
+                sun=obj(north_deg=num(-180, 180), sky=dict(enum=["clear", "hazy", "overcast"])),
             ),
         ),
     }
@@ -572,12 +399,21 @@ def exterior_schema():
         skyline=arr(arr(num(-90, 90), 2, 2), 2, 64),
         towers=arr(box, 0, 6),
         foot_deg=num(1, 20),
+        wide=dict(const=True),
         facade=obj(
             [k for k in wing["required"] if k != "z"] + ["distance_m"],
             **dict(front, x=POINT, distance_m=num(3, 130), bays=arr(
                 obj(["kind", "x"], kind=front["bays"]["items"]["properties"]["kind"], x=POINT), 1, 128)),
         ),
     )  # fmt: skip
+    # The same front seen from another wall: one picture, its own openings and eye.
+    side = dict(anyOf=[side, obj(
+        ["openings", "heading_deg", "anchor", "like"],
+        openings=arr(TEXT, 1, 8),
+        heading_deg=dict(enum=[0, 90, -90, 180]),
+        anchor=EYE,
+        like=dict(type="integer", minimum=0, maximum=2),
+    )])  # fmt: skip
     review = obj(
         ["reviewed_by", "reviewed_at", "note", "spec_sha256", "pixels_sha256"],
         reviewed_by=TEXT,
@@ -587,6 +423,22 @@ def exterior_schema():
         pixels_sha256=mark,
     )
     shared = dict(schema=dict(const="mirasa.unit-exterior/1"), note=NOTE, anchor=EYE)
+    face = obj(
+        ["storey_m", "width_m", "bays"],
+        storey_m=num(2, 6),
+        width_m=num(4, 60),
+        paint=obj([], **{k: colour for k in paints}),
+        bays=arr(obj(["kind", "x"], kind=front["bays"]["items"]["properties"]["kind"], x=POINT), 1, 64),
+        fins=arr(POINT, 0, 16),
+        bands=dict(type="boolean"),
+    )
+    seen = obj(["opening", "shows"], opening=TEXT, photo=TEXT, note=NOTE,
+               shows=dict(enum=["buildings", "city", "open", "unseen"]),
+               below=arr(dict(enum=list(KINDS)), 0, len(KINDS)))  # fmt: skip
+    ground = obj(["kind", "corners"], kind=dict(enum=list(KINDS)), corners=arr(POINT, 3, 12), height=num(3, 25),
+                 roofs=dict(enum=["mixed", "red", "blue", "grey"]), storeys=arr(dict(type="integer", minimum=1, maximum=8), 2, 2))  # fmt: skip
+    roof = obj(["rise"], rise=num(0.5, 20), ridges=dict(type="integer", minimum=1, maximum=12), tone=dict(enum=["red", "blue", "grey"]))
+    drawn = dict(land=dict(enum=["country", "city"]), seen=arr(seen, 0, 32), ground=arr(ground, 1, 48))
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "$id": "mirasa.unit-exterior/1",
@@ -619,9 +471,11 @@ def exterior_schema():
                 ["schema", "mode", "anchor", "boxes"],
                 mode=dict(const="massing"),
                 source=NOTE,
-                boxes=arr(obj(["x", "z", "y"], x=POINT, z=POINT, y=POINT), 1, 128),
+                boxes=arr(obj(["x", "z", "y"], x=POINT, z=POINT, y=POINT, face=dict(enum=[0, 1, 2, 3]), roof=roof), 1, 128),
+                faces=arr(face, 1, 4),
+                **drawn,
                 **shared,
             ),
-            obj(["schema", "mode"], mode=dict(const="generic"), **shared),
+            obj(["schema", "mode"], mode=dict(const="generic"), **drawn, **shared),
         ],
     }  # fmt: skip

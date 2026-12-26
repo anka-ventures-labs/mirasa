@@ -20,6 +20,8 @@ What `foundation/godot/feel_hooks.gd` needs in a build. `foundation/compile.py` 
   the verdict on furniture and the marks come from Atum World and are explained
   [there](https://github.com/anka-ventures-labs/atum-world/tree/main/addons/anka_world/measuring). `measure.gd` keeps the
   furniture on offer, the languages and the page.
+  In a browser the same triangles cast the sun's shadow, one mesh for the fixed rooms (`outline` in `tour.gd`). Glass casts none, and whatever
+  is left out of this file lets the sun through too.
 - **`frame.measure.volumes`** carries true heights. Walls and openings count as full height. Door leaves are left out
   because the fit tool tests every position of their swing.
 - **`frame.measure.presets`** may replace the four standard sizes. Each has `id`, `name` (`vi`, `en`), `size`

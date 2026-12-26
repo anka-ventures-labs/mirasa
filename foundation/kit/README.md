@@ -75,7 +75,7 @@ S5 puts a grey copy of every vessel alone on a reference stage, once under an ev
 B and H live in `gates.py`, L and G4 in `light.py`, the other G gates, W1, W7 and P4 in `budgets.py`, the other P gates in `privacy.py`. What needs a running player comes from `foundation/acceptance`. A gate without its input says `not run` and what it needs, and a full run then fails. A gate that this home gives nothing to look at says `not applicable` and why. Every budget is final and fails.
 
 A fixture's `size` stretches its model to the traced footprint. Boxes and shelves may stretch. Pipes, rain heads, handles
-and round mirrors may not: `bath.py` draws them inside `stretch(s)`, a frame scaled by the inverse. Do the same in a new
+and round mirrors may not: the shared `bath.py` draws them inside `stretch(s)`, a frame scaled by the inverse. Do the same in a new
 archetype with round parts. Before this, a shower twice as deep as the nominal one had an oval rain head, and the bake
 turned it into an oval shadow on the tiles.
 
@@ -90,9 +90,9 @@ turned it into an oval shadow on the tiles.
 
 `unit_frame.json` lists under `lightmap` which page each assembly uses, and size, gutter and scales per tier. The native player has 4096 texels a side, every Web pack 2048. Both come from one bake: the native chart has `2w - 1` samples where the Web has `w`, so they share their end points. The two scene files differ in UV2 only. Pages must stay lossless, linear, without mips and without repeat. `surface.gdshader` adds
 
-    tint * ((sky + fill * open) * sky_light + lamp * lamp_light) + pooled * pool * lamp_light
+    tint * ((sky + fill * open * smoothstep(0, .03, sky)) * sky_light + lamp * lamp_light) + pooled * pool * lamp_light
 
-with `pooled` 0 where real spots shine (Forward+) and 1 elsewhere. `fill` stands in for the live bounce light (VoxelGI) of Forward+, which no Web renderer has. L7 compares the pictures of both renderers, view by view. The 35 cm openness only dims reflections, because the baked light already has that shadow.
+with `pooled` 0 where real spots shine (Forward+) and 1 elsewhere. `fill` stands in for the live bounce light (VoxelGI) of Forward+, which no Web renderer has. It fades out where the baked sky does, so a room without a window stays dark by day. L7 compares the pictures of both renderers, view by view. The 35 cm openness only dims reflections, because the baked light already has that shadow.
 
 A bake first solves the bounces on 12 cm cells, then every texel looks around once with 128 rays and reads the cells its rays meet, with its own shadowed look at every lamp: eight fixed places on the lens, and 32 where those disagree. Then it is filtered inside its own rectangle, matched across seams and padded. Only surfaces that run on count as a seam. The front of a door and its side do not. A face that another fixed solid covers completely leaves the scene file, but keeps blocking and returning light. Something loose never hides anything.
 
@@ -119,7 +119,7 @@ is still refused.
 
 ## Reflections
 
-`batch.py` splits the interior by room. `foundation/materials/probes.py` renders each room once, offline, into one
+The shared `batch.py` splits the interior by room. `foundation/materials/probes.py` renders each room once, offline, into one
 atlas: the sky's part and the lamps' part, six faces, four roughness levels, and the distance to what is seen.
 `surface.gdshader` mixes the two with the live light, corrects for the room's box, and ignores furniture that hid the
 true spot. Web and Compatibility use these. Forward+ keeps its live probes. Mirrors are always live. Balconies and
@@ -128,9 +128,9 @@ reflection here, so `heaven()` in the shader stands in for it.
 
 ## The kit
 
-[The catalog](../../skills/mirasa-apartment-reconstruction/references/kit-catalog.md) lists every archetype with its parameters, features and finish roles. It is generated: run `python -m foundation.kit.catalog` after changing a builder, or a test fails.
+[The catalog](../../skills/mirasa-apartment-reconstruction/references/kit-catalog.md) lists every archetype with its parameters, features and finish roles. It is generated: run `python -m foundation.kit.catalog` after a sync, or a test fails.
 
-To add an archetype, write a builder with `@archetype` in the module of its family. Model it facing +Z with its right side toward +X, draw with finish roles and never with a colour, and wrap each handed part in `s.feature(name)`. For a single odd object use the `assembly` prop, which needs no code.
+The builders are Atum World's `tools/interior`, copied to `foundation/atum/interior` and never edited here. `scene.py` adds what only this engine needs: proofs of what never shows, the light page and the private maps. To add an archetype, work in a clone of Atum World: write a builder with `@archetype` in the module of its family. Model it facing +Z with its right side toward +X, draw with finish roles and never with a colour, and wrap each handed part in `s.feature(name)`. For a single odd object use the `assembly` prop, which needs no code.
 
 ## Using a unit in another game
 

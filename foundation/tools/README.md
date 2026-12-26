@@ -5,7 +5,11 @@
 | `new_unit.py` | Starts a valid one-room unit |
 | `gallery.py` | Brings gallery photos within the size budget |
 | `poster.py` | Cuts the poster and the share image from a real photo or frame |
+| `still.py` | Takes the picture that invites into the tour, from inside the tour |
 | `camera.py` | Works out where a photo was taken from, and measures in it |
+| `look.py` | Measures the exposure and white balance of the photos against the tour |
+| `headless.py` | Builds a home on a machine without a screen, such as a cloud session, and says which gates stand, fail, or cannot be judged there |
+| `shape.py` | Draws single pieces of the kit in seconds, without a build |
 
 ## Where a photo was taken from
 
@@ -44,3 +48,15 @@ the photo gave, not the guess.
 
 The camera is a plain one: a picture that was cropped off centre or shot with a fisheye does not fit. The pictures written to
 `--out` show the home and stay private.
+
+## How bright and how white the photos are
+
+A photographer opens the camera for a dark interior and lets its lamps look white. With one setting for every home, a flat of dark
+timber comes out dim and brown beside its photos. Take pictures of a draft from the photos' own cameras (above), give them the names
+of the photos, and compare:
+
+    python foundation/tools/look.py "$CLEAN" "$WORK/same-place" --unit units/<id>
+
+It prints `tour.look` for the blueprint. It uses the middle of all pairs, goes 70% of the way because listing photos are lifted
+beyond what a room looks like, and stays within what the schema allows. Do it once the finishes and lamps are right, then look: it
+cannot tell a dark wall from a dark picture.

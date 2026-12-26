@@ -7,6 +7,11 @@ static func run(scene):
 	# These checks move the camera by hand, so it stands in for the body here.
 	var stood=h.body
 	h.body=null
+	for n in scene.building.find_children("*","MeshInstance3D",true,false):
+		for i in n.mesh.get_surface_count():
+			var m=n.mesh.surface_get_material(i)
+			# Any other kind of transparency casts a full shadow, and no sun comes in at a window.
+			if m!=null and m.resource_name=="glass":assert(m.transparency==BaseMaterial3D.TRANSPARENCY_ALPHA)
 	var counts={}
 	for a in h.items:
 		counts[a.kind]=counts.get(a.kind,0)+1
@@ -60,7 +65,8 @@ static func run(scene):
 		var point=h.point_for(a)
 		var matched=false
 		for i in 16:
-			for distance in [1.1,1.6,2.1]:
+			# Close steps: a narrow bathroom leaves only a small patch of floor to stand on.
+			for distance in [.85,1.1,1.35,1.6,1.85,2.1]:
 				var pos=point+Vector3(sin(i*PI/8),0,cos(i*PI/8))*distance
 				if scene.unit.blocked(pos,.184):continue
 				pos.y=1.57
@@ -157,7 +163,8 @@ static func poses(h,cam):
 		eased+=1
 	cam.transform=original
 	h.pose_changed.disconnect(count)
-	assert(eased>0)
+	# An empty home has nothing to sit or lie on.
+	assert(eased>0 or not h.items.any(func(a): return a.kind in ["sit","lie"]))
 	print("POSE_PASS eased ",eased," cut from the first view ",cut)
 
 static func follow(scene,seconds,each=null):
@@ -196,14 +203,21 @@ static func walks(scene):
 		var goal=scene.unit.viewpoints[scene.room_views[id]].pos
 		goal.y=0.
 		results.clear()
-		assert(feel.walk_to(goal),"No way to "+id)
-		var time=follow(scene,60)
+		var closed=null
+		var time=follow(scene,60) if feel.walk_to(goal) else 0.
+		if results!=["arrived"]:
+			closed=shut_the_way(scene,goal,results)
+			assert(closed!=null,"No way to "+id)
 		assert(results==["arrived"],"%s: %s" % [id,results])
 		assert(scene.unit.room_id_at(feel.body)==id)
 		assert(Vector2(feel.body.x-goal.x,feel.body.z-goal.z).length()<.45)
 		slowest=maxf(slowest,time)
 		most=maxi(most,nav.expansions)
 		assert(nav.expansions<=nav.limit)
+		if closed!=null:
+			stand(scene,scene.unit.viewpoints[0].pos)
+			h.use(closed)
+			for i in 60:h.tick(.033,true)
 	# Shut doors: known before starting, and shut while walking.
 	var shut=0
 	for a in h.items:
@@ -306,11 +320,33 @@ static func walks(scene):
 	assert(fastest<1.27 and fastest>1.2,str(fastest))
 	assert(longest[0]>.008 and longest[0]<=.0101 and longest[1]<=.0041,str(longest))
 	feel.set_reduced(true)
-	assert(feel.walker.eye(1.)==feel.body-Vector3.UP*feel.walker.rise)
+	# The eye may still be settling after a step in the floor, so the two sums round differently.
+	assert(feel.walker.eye(1.).is_equal_approx(feel.body-Vector3.UP*feel.walker.rise))
 	feel.set_reduced(false)
 	nav.finished.disconnect(note)
 	scene.jump(0)
 	print("PATH_PASS slowest %.1f s, most cells %d, shut doors %d, slides %d" % [slowest,most,shut,slid])
+
+static func shut_the_way(scene,goal,results):
+	# An open leaf stands before the next door. Shut the one that bars the way, and walk on.
+	var h=scene.habitat
+	for a in h.items:
+		if a.kind!="door" or a.entry:continue
+		var axis=(h.v(a.at)-h.v(a.pivot)).slide(Vector3.UP).normalized().cross(Vector3.UP)
+		# It will not shut on someone, so try a few places on either side, clear of its swing.
+		for i in 24:
+			var spot=h.v(a.at)+axis*[1.1,-1.1,1.5,-1.5][i%4]+axis.cross(Vector3.UP)*[0.,.4,-.4,.8,-.8,1.2][i/4]
+			if scene.unit.blocked(spot,.184) or scene.unit.room_id_at(spot)=="":continue
+			stand(scene,spot)
+			h.use(a)
+			for k in 60:h.tick(.033,true)
+			results.clear()
+			if a.progress==1. and scene.feel.walk_to(goal):follow(scene,60)
+			if results==["arrived"]:return a
+			if scene.feel.nav.active():scene.feel.nav.cancel()
+			if a.on:h.use(a)
+			for k in 60:h.tick(.033,true)
+	return null
 
 static func measures(scene):
 	var m=scene.feel.measure
@@ -327,6 +363,12 @@ static func measures(scene):
 		for axis in [Vector3.RIGHT,Vector3.BACK]:
 			var a=m.ray(middle,axis)
 			var b=m.ray(middle,-axis)
+			# Under a low ceiling a crown moulding reaches down to here.
+			if not a.is_empty() and not b.is_empty():
+				var low=[m.ray(middle+Vector3.DOWN*.25,axis),m.ray(middle+Vector3.DOWN*.25,-axis)]
+				if low.all(func(r):return not r.is_empty() and r.owner=="") and low[0].distance+low[1].distance>a.distance+b.distance+.002:
+					a=low[0]
+					b=low[1]
 			if a.is_empty() or b.is_empty() or a.owner!="" or b.owner!="":continue
 			var ends=[]
 			for d in [axis,-axis]:
@@ -338,9 +380,9 @@ static func measures(scene):
 					var hit=AABB(wall.at-wall.size*.5,wall.size).intersects_ray(from,d)
 					if hit!=null:near=minf(near,from.distance_to(hit))
 				ends.append(near)
-			# Tile, or a room's own paint, is a skin of 11 mm on each wall. The tape stops at it.
+			# Tile, or a room's own paint, is a skin of 11 mm on a wall, on neither, one or both. The tape stops at it.
 			var short=ends[0]+ends[1]-a.distance-b.distance
-			var error=minf(absf(short),absf(short-.022))
+			var error=minf(absf(short),minf(absf(short-.011),absf(short-.022)))
 			if error<.1:
 				pairs+=1
 				worst=maxf(worst,error)
@@ -379,13 +421,14 @@ static func measures(scene):
 	var solids=unit.blocks.size()
 	var before=scene.building.get_children().filter(func(n): return n.visible).size()
 	m.set_hidden(true)
-	assert(scene.building.get_children().filter(func(n): return n.visible).size()<before)
+	assert(not m.can_hide() or scene.building.get_children().filter(func(n): return n.visible).size()<before)
 	assert(unit.blocks.size()==solids)
 	var body=scene.feel.body
 	scene.motion=Vector2(0,-1)
 	for i in 10:scene.feel.step(1/30.)
 	scene.motion=Vector2.ZERO
-	assert(scene.feel.body.is_equal_approx(body),"Walked while furniture was hidden")
+	# With nothing to hide the visit just goes on.
+	assert(not m.can_hide() or scene.feel.body.is_equal_approx(body),"Walked while furniture was hidden")
 	# A jump leaves the mode completely.
 	scene.jump(1)
 	assert(not m.active and not h.quiet and m.measures.is_empty() and m.ghost==null)

@@ -7,11 +7,46 @@ generic view.
 | --- | --- | --- |
 | `pano` | The listing's own still and video, reviewed | none |
 | `strips` | Video of each side, reviewed. For a home without a usable still from the rail | none |
-| `massing` | Boxes from measured footprints, with haze | Khung cảnh minh hoạ / Illustrative view |
-| `generic` | `library/generic.webp` | the same |
+| `massing` | Boxes from measured footprints or from the listing's photos, with haze | Khung cảnh minh hoạ / Illustrative view |
+| `generic` | Open country or a city, from numbers alone | the same |
 
 An illustrated view starts with its sheer curtains drawn. The frame carries `exterior.mode`, `exterior.illustrative`
 and `exterior.caption` for the HUD.
+
+## Neighbours from the listing's photos
+
+Most listings have no footage from the rail, but their room photos show what stands outside. `nearby.py` turns that into a
+`massing`. It needs the camera of each photo, from `foundation/tools/camera.py`:
+
+    python -m foundation.exterior.nearby "$WORK/outside.json" --poses "$WORK/cameras/poses.json" --media "$MEDIA" \
+        --elevation 60 --out units/<id>/exterior.json
+
+```json
+{"photos": {"living": "p04.jpg"}, "storey_m": 3.1, "buildings": [{
+  "name": "tower opposite", "face": 0,
+  "runs": [{"photo": "living", "from": [0.570, 0.423], "to": [0.570, 0.613], "storeys": 4},
+           {"photo": "living", "from": [0.435, 0.419], "to": [0.435, 0.593], "storeys": 4}],
+  "low": {"photo": "living", "at": [0.21, 0.4]}
+}]}
+```
+
+- A run goes up one line of the building over a counted number of storeys, from slab to slab or from sill to sill. Its height in
+  the picture gives the distance. Mark two or more runs far apart: they show how the front stands, and whether they agree.
+- `low` and `high` are the building's ends toward smaller and larger x (or z), `top` its roof. What no photo shows is a guess, and the
+  tool says so. Read the `LOOK` lines and correct them by hand where another photo tells more, such as sky beside the tower.
+- `--elevation` is the height of the floor above the street. Count storeys down to the ground in a photo from the rail.
+- Then add `faces` in the colours and rhythm of the real front, `land`, and `seen` for every opening. The rest of the file is kept
+  when the tool runs again. Compare with the photos from their own cameras.
+
+- `ground` measures what lies between the towers, from a photo that looks down over the rail:
+  `{"ground": [{"kind": "court", "photo": "rail", "at": [[0.44, 0.68], [0.55, 0.72], [0.49, 0.90], [0.37, 0.89]]}]}`, corners once round.
+  A tennis court is always about 36 by 18 m with its fence, so the tool tells from it whether `--elevation` is right.
+- Beyond 110 m everything is drawn nearer in the same direction, so give true distances: windows keep their size and nothing is
+  hidden. Atum World's `tools/outlook` (`foundation/atum/outlook`) draws the neighbours, houses, trees, courts and the land. It is the
+  same town every time and no real place. `build.py` tells it this home's outline, height and openings, and prints as `LOOK` what may look odd, such
+  as a tower that hangs above the ground. `outlook.gd` lights it.
+
+It stays an illustration and says so in the player. No photograph gets into it, so it needs no review.
 
 ## A photographed view
 
@@ -99,6 +134,24 @@ some frame. The composer keeps the clear samples and drops the bars:
 The player shows a side only through its own openings, and the front through none of them, so two views never meet
 round a corner. With `mode: "strips"` a home has sides only. Then every facade is a side with its own `heading_deg`: 0 for a front that
 faces -z, 180 for one that faces +z. Use this mode, not a turned plan, when the plan puts the front at its foot.
+
+### A whole front from a pan alone
+
+A side's strip is 496 pixels across, enough for 30 degrees and mush for 120. When the front has no usable still, use
+`mode: "strips"` and give its side `wide: true`: the strip then fills a band of 2048 by 1024, about 17 pixels a degree,
+and has no `facade`. Rooms whose openings lie in another wall but look the same way need no second picture:
+`{"openings": [...], "heading_deg": 0, "anchor": [...], "like": 0}` shows side 0 from their own eye.
+
+1. **Focal length.** `align side ... --frames 0-20 --focal 550-1500` turns the pan through seven lengths and prints
+   `FOCAL_PX`. Phones film indoors with the wide lens, so expect 0.45 to 0.8 of the frame's long side, not the still's.
+   Check it: one far landmark must have the same bearing from every room.
+2. **Bearing.** A rail, a sill or a ceiling edge runs along the facade, so it meets the horizon 90 degrees off straight
+   out. With the crossing `d` pixels from the middle column, the frame looks `90 - atan(d / focal_px)` degrees to
+   that side. Give this frame its pose by hand, and leave `--horizon` out.
+3. **The rail.** Rails and jambs are bright, so `bars_below` does not see them. Set it to 10 and cut them out of each
+   frame with a staircase of `mask` boxes, each limited to its frame.
+4. **Near trees** move against the far view and blur in the median. Eight or nine frames that overlap two or three deep
+   are sharper than twenty. A car that drives along is still gone.
 
 ## The fields of `pano`
 

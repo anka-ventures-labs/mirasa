@@ -26,6 +26,9 @@ TAKES = {
     "addons/anka_world/walking": "walking",
     "tools/measuring": "pointing",
     "addons/anka_world/measuring": "measuring",
+    "tools/interior": "interior",
+    "tools/outlook": "outlook",
+    "addons/anka_world/outlook": "outlook_view",
 }
 CODE = {".py", ".gd", ".gdshader", ".gdshaderinc"}
 

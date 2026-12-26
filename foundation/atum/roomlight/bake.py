@@ -60,6 +60,16 @@ def spot_falloff(distance, cosine, spot=SPOT):
     return reach * cone / np.maximum(distance, 0.05) ** 2
 
 
+def hue(colour):
+    """A colour as linear light of luminance one, from "#rrggbb" as shown or three linear numbers."""
+    if isinstance(colour, str):
+        c = np.array([int(colour[i : i + 2], 16) for i in (1, 3, 5)]) / 255
+        c = np.where(c > 0.04045, ((c + 0.055) / 1.055) ** 2.4, c / 12.92)
+    else:
+        c = np.array(colour, float)
+    return (c / max(float(c @ LUMA), 1e-6)).astype("f4")
+
+
 def overcast(d):
     """A cloudy sky after the CIE, white and 1 at the zenith, over a dull green ground."""
     up = d[:, 1:2]
@@ -253,8 +263,10 @@ def visible(room, scope, start, at, soft):
     return share
 
 
-def lamplight(room, scope, points, spots, strips, soft=True):
-    """Direct light of the downlights' pools and of the lit strips."""
+def lamplight(room, scope, points, spots, strips, soft=True, extra=None):
+    """Direct light of the downlights' pools and of the lit strips, as luminance.
+
+    ``extra`` is an (n, 3) array. A strip with a ``hue`` adds there what its light has beside white."""
     pool, strip = np.zeros(len(points.p), "f4"), np.zeros(len(points.p), "f4")
     start, n = points.start, points.n
     for at in spots:
@@ -291,7 +303,10 @@ def lamplight(room, scope, points, spots, strips, soft=True):
             for j in range(0, len(lit_), TILE):
                 k = lit_[j : j + TILE]
                 clear = room.open(scope, start[near[k]], way[k].astype("f4"), far[k])
-                strip[near[k]] += (gain[k] * clear).astype("f4")
+                seen = (gain[k] * clear).astype("f4")
+                strip[near[k]] += seen
+                if extra is not None and "hue" in item:
+                    extra[near[k]] += seen[:, None] * (hue(item["hue"]) - 1)
     return pool, strip
 
 
@@ -383,10 +398,13 @@ def solve(room, spots, strips, pool, rays=PROXY):
         where = np.concatenate([np.arange(first[i], first[i + 1]) for i in items])
         mine = np.empty((len(where), rays), "i4")
         got, share = look_around(room, scope, points, rays, rng, mine)
-        lamps = lamplight(room, scope, points, spots, strips, False)
+        extra = np.zeros((len(where), 3), "f4") if any("hue" in item for item in strips) else None
+        lamps = lamplight(room, scope, points, spots, strips, False, extra)
         hits[where] = mine
         direct[where, :3] = got[:, :3]
         direct[where, 3:] = (lamps[0] + lamps[1])[:, None]
+        if extra is not None:
+            direct[where, 3:] += extra
         trust[where] = (share >= TRUSTED) & points.inside
         # A mean over usable rays only.
         scale[where] = 1 / np.maximum(share, 1 / rays) / rays
@@ -511,7 +529,10 @@ def expose(room, scope, items, charts, spots, strips, rays, adaptive):
     def measure(sets):
         points = merged(sets)
         got, share = look_around(room, scope, points, rays, rng)
-        lamps = lamplight(room, scope, points, spots, strips)
+        extra = np.zeros((len(got), 3), "f4") if any("hue" in item for item in strips) else None
+        lamps = lamplight(room, scope, points, spots, strips, True, extra)
+        if extra is not None:
+            got[:, :3] += extra
         got = np.c_[got[:, :3] + lamps[1][:, None], got[:, 3], got[:, 4] + lamps[1], lamps[0], got[:, 5:]]
         return got.astype("f4"), (share >= TRUSTED) & points.inside
 
@@ -718,7 +739,7 @@ class Lightmap:
         return dict(pages=dict(sorted(self.page.items())), tiers=tiers)
 
 
-def accept(patches, lit_, structure, rho, spots, strips, draft, tiers, spot):
+def accept(patches, lit_, structure, rho, spots, strips, draft, tiers, spot, knee=None):
     """Refuse what would bake to a wrong light instead of failing."""
     if not len(patches) == len(lit_) == len(structure):
         raise ValueError(f"{len(patches)} patches need as many entries in lit_ ({len(lit_)}) and structure ({len(structure)})")
@@ -739,10 +760,17 @@ def accept(patches, lit_, structure, rho, spots, strips, draft, tiers, spot):
     for item in strips:
         if not (abs(np.linalg.norm(item["facing"]) - 1) < 0.01 and 0 < item["reach"] < np.inf and 0 <= item["power"] < np.inf):
             raise ValueError("A strip needs a facing of length one, a reach, and a power that is not negative")
+        if "hue" in item:
+            colour = hue(item["hue"])
+            if colour.shape != (3,) or not (np.isfinite(colour).all() and colour.min() >= 0 and colour.max() > 0):
+                raise ValueError("The hue of a strip is #rrggbb or three linear numbers, not all of them 0")
+    for channel, (start, limit) in (knee or {}).items():
+        if channel not in (atlas.SKY, atlas.LAMP, atlas.POOL) or not 0 < start < limit < np.inf:
+            raise ValueError("A knee maps SKY, LAMP or POOL to where it starts and a limit above that")
 
 
 def lightmap(patches, lit_, structure, rho, spots=(), strips=(), draft=False, say=print, adaptive=True,
-             tiers=None, sky=overcast, spot=SPOT):  # fmt: skip
+             tiers=None, sky=overcast, spot=SPOT, knee=None):  # fmt: skip
     """Bake a scene into texels.
 
     ``patches`` is every opaque surface, hidden ones included, because all of them stop and
@@ -750,14 +778,17 @@ def lightmap(patches, lit_, structure, rho, spots=(), strips=(), draft=False, sa
     ceilings, which get more texels. ``rho`` maps a finish to its mean reflectance, three numbers.
 
     ``spots`` are places of downlights that shine straight down with the cone ``spot``.
-    ``strips`` are dicts of ``from``, ``to``, ``facing``, ``reach`` and ``power``. ``sky`` gives the
-    colour that arrives from unit directions, an (n, 3) array each.
+    ``strips`` are dicts of ``from``, ``to``, ``facing``, ``reach`` and ``power``, and ``hue`` if they are
+    not white. ``sky`` gives the colour that arrives from unit directions, an (n, 3) array each.
+
+    With a ``knee``, such as ``atlas.KNEE``, glare is bent under a limit, so that a few texels beside a lamp
+    do not take the range of the whole page, and between two codes a page mixes both. ``{}`` only mixes.
 
     Return the ``Lightmap`` and, for checks, (values per tier, seams per tier, pairs)."""
     clock = time.time()
     rays = SKETCH if draft else GATHER
     tiers = tiers or (dict(web=atlas.DRAFT) if draft else atlas.TIERS)
-    accept(patches, lit_, structure, rho, spots, strips, draft, tiers, spot)
+    accept(patches, lit_, structure, rho, spots, strips, draft, tiers, spot, knee)
     charts = [atlas.Chart(q, bool(b)) for q, a, b in zip(patches, lit_, structure) if a]
     aim, floor = (dict(structure=26.0, other=16.0), 8.0) if draft else (atlas.AIM, atlas.FLOOR)
     plan = atlas.arrange(charts, tiers, aim, floor, not draft)
@@ -822,7 +853,10 @@ def lightmap(patches, lit_, structure, rho, spots=(), strips=(), draft=False, sa
         joined = atlas.links(pairs, shape, begin, sure)
         atlas.stitch(values, joined, shape, begin, 8 if tier == "native" else 5, lambda i, hw: turned(charts[i].patch, hw))
         joints[tier] = joined
-        pages[tier] = atlas.paint(charts, values, begin, tier, tiers[tier], plan["pages"])
+        if knee is None:
+            pages[tier] = atlas.paint(charts, values, begin, tier, tiers[tier], plan["pages"])
+        else:
+            pages[tier] = atlas.repaint(charts, values, begin, tier, tiers[tier], plan["pages"], knee)
     facts = dict(
         charts=len(charts),
         texels=int(starts[-1]),

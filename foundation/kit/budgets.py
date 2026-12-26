@@ -5,7 +5,8 @@
     G3  triangles, scene size, draw calls, and no texture left inside the scene file
     W1  every pack started in a browser without errors (foundation/exterior/web_check.mjs)
     W7  every interior surface has its room's reflections, and the browser drew them
-    P4  the photographed view outside is the one that a person reviewed
+    P4  the photographed view outside is the one that a person reviewed, and nothing of the home itself
+        walls up a window or the air over a rail
 
 Sizes are decimal megabytes. A check that could not run is listed in ``skipped``. Every
 budget is final: a build beyond one fails. Between the aim and the ceiling for textures in
@@ -26,7 +27,9 @@ from PIL import Image
 
 from foundation.exterior import build as outside
 from foundation.exterior import pano
+from foundation.atum.solids.check import cast
 from foundation.kit import blueprint, pack
+from foundation.atum.interior.registry import get
 
 GATES = {"G": ["G1", "G2", "G3"], "W": ["W1", "W7"], "P": ["P4"]}
 MB = 1_000_000
@@ -42,6 +45,8 @@ TRIANGLES = 450_000
 SCENE_BYTES = 14
 # The worst view of the last build before rooms were split drew 1910 on the same Mac.
 DRAWS = 1500
+# Share of a window or of the air over a rail that has to be free. Frames and sashes take the rest.
+CLEAR = 0.4
 MEDIA = {".jpg", ".jpeg", ".png", ".heic", ".webp", ".mp4", ".mov"}
 
 
@@ -258,7 +263,46 @@ def png_chunks(data):
     return found
 
 
-def p4(folder, build, frame, report, problems):
+def clear_share(unit, op, nodes, reach=(0.35, 1.2)):
+    """Share of an opening that nothing solid of the home itself stands in, seen straight on."""
+    p = get(op["kind"], "opening").fill(op.get("style"), {k: v for k, v in op.items() if k in get(op["kind"], "opening").params})
+    top = unit["shell"]["ceiling_height"]
+    low, high = (p["height"], top) if op["kind"] == "balcony_rail" else (p.get("sill", 0), p["height"])
+    across = 0 if op["wall_axis"] == "x" else 2
+    room = next(r for r in unit["rooms"] if r["id"] == op["from_room"])
+    inside = np.mean([(np.array(r["min"]) + r["max"]) / 2 for r in room.get("rects", [room])], 0)[across // 2]
+    out = 1.0 if op["wall_coord"] > inside else -1.0
+    # Scattered rays, because safety wires are as regular as any grid.
+    i = np.arange(400)
+    a = (i * 0.7548776662 % 1 - 0.5) * 0.92 * op["width"] + op["center"]
+    y = low + 0.12 + (i * 0.5698402910 % 1) * (high - low - 0.24)
+    start, way = np.zeros((a.size, 3)), np.zeros((a.size, 3))
+    start[:, across], start[:, 2 - across], start[:, 1] = op["wall_coord"] - out * reach[0], a.ravel(), y.ravel()
+    way[:, across] = out
+    box = np.array([start.min(0), start.max(0) + way[0] * sum(reach)])
+    box = box.min(0) - 0.05, box.max(0) + 0.05
+    near = []
+    for name, prims in nodes.items():
+        for finish, prim in prims.items() if name.startswith(("Apartment", "Part")) else ():
+            if not finish.startswith("glass"):
+                t = prim["p"][prim["i"]]
+                near.append(t[((t.max(1) > box[0]) & (t.min(1) < box[1])).all(1)])
+    near = np.concatenate(near) if near else np.zeros((0, 3, 3))
+    if not len(near):
+        return 1.0
+    far, _, _ = cast(start, way, near.reshape(-1, 3), np.arange(near.size // 3).reshape(-1, 3))
+    return float((far > sum(reach)).mean())
+
+
+def walled_up(unit, nodes):
+    """Openings that ought to show the world and show a wall of the home instead."""
+    for op in unit["openings"]:
+        if op["id"] in outside.looks_out(unit) and op["kind"] != "louver" and not op.get("frosted"):
+            if (share := clear_share(unit, op, nodes)) < CLEAR:
+                yield f"{op['id']}: something of the home itself fills this opening, {share:.0%} of it is clear"
+
+
+def p4(folder, build, frame, nodes, report, problems):
     """The view outside is an illustration that says so, or exactly the reviewed picture."""
     view = frame["exterior"]
     data = (build / "tex/exterior.png").read_bytes()
@@ -266,14 +310,16 @@ def p4(folder, build, frame, report, problems):
     if odd:
         problems.append(("P4", f"the picture outside carries extra data: {sorted(odd)}"))
     spec = blueprint.exterior(folder)
+    problems += [("P4", text) for text in walled_up(json.loads((Path(folder) / "blueprint.json").read_text()), nodes)]
     with Image.open(build / "tex/exterior.png") as im:
         rgba = np.asarray(im.convert("RGBA"))
     if view["mode"] != "pano":
         if not view["illustrative"] or not all(view["caption"].get(k) for k in ("vi", "en")):
             problems.append(("P4", "an illustrated view must say so in both languages"))
-        with Image.open(outside.LIBRARY / "generic.webp") as generic:
-            if not np.array_equal(rgba, np.asarray(generic.convert("RGBA"))):
-                problems.append(("P4", "an illustrated view must use the generic atlas"))
+        # An unreviewed photograph falls back to a view that knows nothing of this home.
+        drawn = outside.picture(spec if spec and spec["mode"] == view["mode"] else None)
+        if not np.array_equal(rgba, drawn):
+            problems.append(("P4", "an illustrated view must show exactly what its own numbers draw, or the generic atlas"))
         report["exterior"] = view["mode"]
     elif why := outside.cleared(spec, rgba) if spec else "the unit describes no view outside":
         problems.append(("P4", why))
@@ -361,5 +407,5 @@ def built(folder, build, nodes, frame=None, glb_info=None):
     reason = w7(build, frame, nodes, browser, report, problems)
     if reason:
         skipped["W7"] = reason
-    p4(folder, build, frame, report, problems)
+    p4(folder, build, frame, nodes, report, problems)
     return dict(problems=problems, skipped=skipped, report=report)

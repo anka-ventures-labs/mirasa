@@ -7,6 +7,7 @@ var playing := true
 var source_color: Color
 var is_web := OS.has_feature("web")
 var last_prompt := ""
+var thin := [] # Sheers, which the day shines through
 
 func setup(model, data, blocks, eye, screen=null):
 	film=screen
@@ -17,9 +18,23 @@ func setup(model, data, blocks, eye, screen=null):
 	weave=data_texture(model)
 	for c in data.get("curtains",[]):
 		c.front=-c.inward if c.axis=="z" else c.inward
+		c.daylight=true
 	super(model,data,blocks,eye)
+	thin=panels.filter(func(cloth): return cloth.get_shader_parameter("sheer"))
+	var start=data.get("start",{})
+	if start.get("curtains","")=="drawn":
+		closed=true
+		travel=1.
+		hem=1.
+		for cloth in panels:
+			for key in ["draw","hem"]: cloth.set_shader_parameter(key,0. if cloth in still else 1.)
+	if film and start.get("television","")=="off": act({"kind":"tv"})
 	for a in items:
 		if a.kind=="door": a.shut=a.entry
+		# It is lit and checked as drawn, and only a visit starts with it shut.
+		if a.get("rests","")=="shut":
+			a.on=true
+			animate_leaf(a,1.)
 	if is_web: return
 	focus=Button.new()
 	focus.focus_mode=Control.FOCUS_NONE

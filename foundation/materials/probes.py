@@ -29,6 +29,8 @@ SIZES = (64, 128)
 TIER = "web"
 PAD = 2
 LEVELS = 4
+# Rays along each side of a texel beside something lit.
+FINE = 8
 # Perceptual roughness each level stands for. surface.gdshader has the same row.
 ROUGH = (0.04, 0.28, 0.55, 0.9)
 # Radiance of a lit downlight in units of the lamps' own strength.
@@ -134,6 +136,7 @@ class World:
         a, b, c = (self.p[self.tri[:, k]] for k in range(3))
         n = np.cross(b - a, c - a)
         self.n = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+        self.glows = self.paint[:, 4] > 0
         self.scene = EmbreeScene()
         self.mesh = TriangleMesh(self.scene, np.ascontiguousarray(self.p[self.tri]))
 
@@ -278,6 +281,16 @@ def _level0(world, at, n, place, width, block):
         rad = world.radiance(*rays, hit=hit) if isinstance(world, World) else world.radiance(*rays)
         got = np.concatenate([rad.reshape(-1, 6), away[:, None]], 1)
         got = got.reshape(shape[0] // split, split, shape[1] // split, split, 7).mean((1, 3))
+        # A lit line thinner than the rays are apart would come out as a row of dots.
+        lamp = np.where(k < 0, False, world.glows[np.maximum(k, 0)])
+        lamp = lamp.reshape(shape[0] // split, split, shape[1] // split, split).any((1, 3))
+        near = np.pad(lamp, 2)
+        near = np.max([np.roll(near, (y, x), (0, 1)) for y in range(-2, 3) for x in range(-2, 3)], 0)[2:-2, 2:-2]
+        if near.any():
+            fine = square(face, n, split=FINE)
+            fine = fine.reshape(n + 2 * PAD, FINE, n + 2 * PAD, FINE, 3).swapaxes(1, 2)[near].reshape(-1, 3)
+            seen = world.radiance(np.broadcast_to(start, fine.shape), fine).reshape(-1, FINE * FINE, 6)
+            got[near, :6] = seen.mean(1)
         _paste(atlas, place, block, n, 0, face, got)
         # A 32 pixel cube, by area, is plenty of source for the rough levels.
         inner = got[PAD:-PAD, PAD:-PAD]

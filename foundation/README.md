@@ -50,10 +50,10 @@ or `godot --path "$BUILD/MirasaAAA"` after one
 
 | Folder | Does |
 |---|---|
-| `kit/` | Reads and validates a unit, draws its rooms and furniture, splits it by room, and holds the gates |
-| `atum/` | Shapes with their check, baked room light, walking, measuring, and doors, curtains, seats and things to lift, from [Atum World](https://github.com/anka-ventures-labs/atum-world), the engine that several projects share. Copied from one commit, never edited here |
+| `kit/` | Reads and validates a unit, hands it to the shared kit, bakes and writes the scene, and holds the gates |
+| `atum/` | Rooms, openings and furniture (the kit), the drawn view outside, shapes with their check, baked room light, walking, measuring, and doors, curtains, seats and things to lift, from [Atum World](https://github.com/anka-ventures-labs/atum-world), the engine that several projects share. Copied from one commit, never edited here |
 | `mesh/` | The way to those shapes for this engine, and the tests that they hold in every fixture |
-| `materials/` | Palette from photos, its match against a render, texture recipes, room reflections |
+| `materials/` | Palette from photos, its match against a render, texture sizes and formats, room reflections |
 | `habitat/` | What a home adds to the baked light, doors, seats and props |
 | `exterior/` | The view outside: a reviewed photograph or an illustration. `align.py` finds the cameras |
 | `nav/` | Which of a home's colliders the walking grid takes, measurable surfaces, loose furniture |
@@ -74,6 +74,8 @@ shared path and Brotli files beside the large ones. Of three scene packs a visit
 
 ## Shared with other projects
 
+Rooms, openings, joinery, furniture, props and texture recipes live in Atum World under `tools/interior`, all 88 archetypes.
+The drawn view out of a window is `tools/outlook`, and `addons/anka_world/outlook` lights it by the hour.
 Closed bars, boards, tubes and hollow vessels, and the check for S1 to S3, live in Atum World under `tools/solids`.
 Doors, panels, curtains, taps, seats and carried things live there under `addons/anka_world/handling`.
 The baker of room light is `tools/roomlight`, and `addons/anka_world/roomlight` reads its pages in a shader.
@@ -85,8 +87,9 @@ and merged there, then
     python foundation/atum/sync.py <clone of atum-world> <commit>
     python -m unittest discover -s foundation/mesh -t .
 
+While a change waits for its review, try it on a home by copying the file into `foundation/atum/` by hand. Never commit that:
 `sync.py` alone says whether the copy is still the recorded one, and the tests refuse an edited file. How a photo becomes a
-home stays here. What other worlds need too should go the same way as the shapes, one part at a time.
+home stays here. What other worlds need too goes there first.
 
 ## Checks
 

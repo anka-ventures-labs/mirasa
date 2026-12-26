@@ -7,9 +7,12 @@ const FLANK_SHADER := preload("res://flank.gdshader")
 const SKY_SHADER := preload("res://sky.gdshader")
 const MIRROR_SHADER := preload("res://mirror.gdshader")
 const GLAZING_SHADER := preload("res://glazing.gdshader")
+const Outlook := preload("res://outlook.gd")
 const LAMP := 3.
-const FILL := .16
-const WARM := Color("fff0dc")
+const DAYLIGHT := 2.8
+# Fitted so that Compatibility shows a room as Forward+ does. L7 compares them. It was .16 while the
+# voxels of Forward+ still took the lamps, whose bounces the bake holds.
+const FILL := .08
 
 var web := OS.has_feature("web")
 var host = null
@@ -36,6 +39,7 @@ var lamps := []
 var probes := []
 var sky_shown := -1
 var outside := []
+var outlook: Outlook
 var rooms_seen := []
 var lost := []
 var bare := {}
@@ -45,8 +49,10 @@ var curtains := []
 var fixtures: StandardMaterial3D
 var period := 1
 var lit := true
+var waiting := false # Lamps that are off by day until somebody touches the switch
 var habitat = preload("res://habitat.gd").new()
 var feel = preload("res://feel_hooks.gd").new()
+var sharp = preload("res://sharp.gd").new()
 var press_at := Vector2.ZERO
 var pointer := -2
 var capture := false
@@ -72,8 +78,10 @@ var baked := false
 var lite := false
 var surfaces := []
 var drape_fill := []
+var frosted := {} # Obscured window glass, and how bright it is by day
 var pages := []
 var made := {}
+var lamp_color := Color("fff0dc") # Warm white, unless the unit names its own
 
 func vec(a) -> Vector3:
 	return Vector3(a[0],a[1],a[2])
@@ -81,6 +89,7 @@ func vec(a) -> Vector3:
 func _ready():
 	unit.load_frame()
 	spec = unit.spec
+	lamp_color = balanced(Color(spec.get("lamp_color","fff0dc")).srgb_to_linear()).linear_to_srgb()
 	get_window().title = spec.title
 	for i in unit.viewpoints.size():
 		var id=unit.room_id_at(unit.viewpoints[i].pos)
@@ -107,16 +116,29 @@ func _ready():
 		stride.reset())
 	lighting()
 	reflection()
+	waiting=spec.get("start",{}).get("lamps","")=="off"
 	set_time(1)
 	if web:
 		host=load("res://host_web.gd").new()
 		if host.refused(lost): return
 		host.attach(spec,web_action)
 		habitat.prompt_changed.connect(host.prompt)
+	if not capture:
+		var dense=DisplayServer.screen_get_scale()
+		if not web and dense>1. and get_window().mode==Window.MODE_WINDOWED:
+			# The window's size is in the screen's own pixels now.
+			get_window().size=Vector2i(get_window().size*dense)
+			get_window().move_to_center()
+		add_child(sharp)
 	add_child(feel)
 	feel.setup(self)
 	if "--interactions" in args:
 		habitat.closed=false
+		if not habitat.playing: habitat.act({"kind":"tv"})
+		for a in habitat.items:
+			if a.get("rests","")!="shut": continue
+			a.on=false
+			habitat.animate_leaf(a,0.)
 		load("res://check.gd").run(self)
 		await finish()
 	elif capture:
@@ -160,6 +182,7 @@ func web_action(args):
 		"period": set_time(int(args[1]))
 		"curtains": habitat.closed=not habitat.closed
 		"lights":
+			waiting=false
 			lit=not lit
 			set_time(period)
 
@@ -199,11 +222,16 @@ func build():
 			if m.resource_name == "film":
 				screen=m
 				screen.uv1_scale=Vector3(.85,.85,1)
+			if kind(m,"class")=="frosted": frosted[m]=m.emission_energy_multiplier
 			if kind(m,"class")=="glazing": n.set_surface_override_material(i,glass_shader)
 			if m.resource_name == "glass" and not clear.has(m):
 				clear[m]=true
 				m.cull_mode=BaseMaterial3D.CULL_DISABLED
+				# As imported it would write depth first, and then a pane stops the sun like a wall.
+				m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 				m.albedo_color=Color(m.albedo_color*.03,m.albedo_color.a)
+				# The Compatibility renderer blends display colours, where the same share takes twice the light.
+				if compat(): m.albedo_color.a=1.-pow(1.-m.albedo_color.a,1./2.2)
 	dress_curtains()
 	look_out()
 	print("Imported ",building.get_child_count()," assemblies, curtains ",curtains.size())
@@ -278,6 +306,17 @@ func look_out():
 	var view=spec.get("exterior",{})
 	var atlas=finish_map("exterior")
 	if not view.has("anchor") or atlas==null: return
+	if view.illustrative:
+		# A drawn view is Atum World's. Its meshes came with the home, and the picture in this pack's own size.
+		var parts: Array[MeshInstance3D]=[]
+		for n in building.find_children("Exterior*","MeshInstance3D",true,false): parts.append(n)
+		outlook=Outlook.new()
+		add_child(outlook)
+		outlook.dress(parts,atlas,view)
+		outlook.set_time({"air":1000. if spec.get("sun",{}).get("sky","") in ["hazy","overcast"] else 1700.})
+		outside.append_array(outlook.materials)
+		if view.get("drawn",false): habitat.closed=true
+		return
 	var sides={}
 	var portals=[]
 	for one in view.get("sides",[]):
@@ -374,7 +413,47 @@ func shade():
 	for node_name in loose:
 		var n=building.find_child(node_name,true,false)
 		if n: carried.append([n,home(n),n.position])
+	if lite: outline()
 	print("Radiosity surfaces ",surfaces.size()," reflection boxes ",rooms_seen.size()," light pages ",pages.size())
+
+func outline():
+	# The sun's shadow needs shapes, not finishes. Cast as drawn, every finish of every room costs a call
+	# in each cascade. What a finger points at has the same shape, so the fixed rooms cast it as one mesh,
+	# and whatever moves or can be hidden as one each. The sun comes through glass.
+	var known=spec.get("measure",{}).get("surfaces",{})
+	if known.is_empty(): return
+	var file=FileAccess.open("res://"+known.file,FileAccess.READ)
+	var apart=spec.get("loose",[]).map(func(item): return item.node)
+	var shapes={}
+	for c in known.chunks:
+		var n=building.find_child(c.node,false,false)
+		if n==null: continue
+		n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if c.glass: continue
+		var carrier=building if role(n)=="interior" and not c.node in apart else n
+		file.seek(int(c.first)*12)
+		var corners=shapes.get(carrier,PackedVector3Array())
+		corners.append_array(file.get_buffer(int(c.count)*12).to_vector3_array())
+		shapes[carrier]=corners
+	var plain=StandardMaterial3D.new()
+	plain.resource_name="shadow"
+	for carrier in shapes:
+		# These triangles face either way, and a shadow drops the backs whatever the material says. Read
+		# from its end, the list holds the same triangles turned round.
+		var turned=shapes[carrier].duplicate()
+		turned.reverse()
+		shapes[carrier].append_array(turned)
+		var arrays=[]
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX]=shapes[carrier]
+		var shape=MeshInstance3D.new()
+		shape.name="Shadow"
+		shape.mesh=ArrayMesh.new()
+		shape.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+		shape.mesh.surface_set_material(0,plain)
+		shape.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		shape.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
+		carrier.add_child(shape)
 
 func page_of(n):
 	if pages.is_empty(): return -1
@@ -425,13 +504,26 @@ func shaded(m,inside,room,loose=false,page=-1):
 	if room>=0:
 		var r=rooms_seen[room]
 		s.set_shader_parameter("probed",1.)
-		s.set_shader_parameter("probe_map",r.map)
 		s.set_shader_parameter("probe_n",float(r.n))
-		s.set_shader_parameter("probe_min",r.pos_v-r.half_v)
-		s.set_shader_parameter("probe_max",r.pos_v+r.half_v)
-		s.set_shader_parameter("probe_at",vec(r.capture))
-		var scale=r["scale%d" % r.n]
-		s.set_shader_parameter("probe_scale",Vector2(scale[0],scale[1]))
+		var boxes=[r]
+		for i in r.get("beside",[]): boxes.append(rooms_seen[int(i)])
+		var low=PackedVector3Array()
+		var high=PackedVector3Array()
+		var eye=PackedVector3Array()
+		var scales=PackedVector2Array()
+		for k in 4:
+			var b=boxes[mini(k,boxes.size()-1)]
+			low.append(b.pos_v-b.half_v)
+			high.append(b.pos_v+b.half_v)
+			eye.append(vec(b.capture))
+			var scale=b["scale%d" % b.n]
+			scales.append(Vector2(scale[0],scale[1]))
+			if k<boxes.size(): s.set_shader_parameter("probe_map%s" % (str(k) if k else ""),b.map)
+		s.set_shader_parameter("probe_count",boxes.size())
+		s.set_shader_parameter("probe_min",low)
+		s.set_shader_parameter("probe_max",high)
+		s.set_shader_parameter("probe_at",eye)
+		s.set_shader_parameter("probe_scale",scales)
 		s.set_shader_parameter("loose",1. if loose else 0.)
 	made[key]=s
 	surfaces.append(s)
@@ -458,11 +550,21 @@ func light_surface(s):
 	s.set_shader_parameter("sky_light",Vector3(sky.r,sky.g,sky.b))
 	s.set_shader_parameter("lamp_light",Vector3(lamp.r,lamp.g,lamp.b))
 
+# The white balance and exposure of the listing's own photos (foundation/tools/look.py).
+func balanced(c: Color) -> Color:
+	var w=sqrt(float(spec.get("look",{}).get("warmth",1.)))
+	return Color(c.r*w,c.g,c.b/w)
+
+func expose():
+	# A home photographed by daylight alone. The camera opens up for it, as the photographer's did.
+	var alone=spec.get("start",{}).get("lamps","")=="off" and period!=3 and not lit
+	env.tonemap_exposure=(1.12 if baked else .857)*(DAYLIGHT if alone else 1.)*float(spec.get("look",{}).get("exposure",1.))
+
 func sky_strength(t):
-	return Color(["dfe9f7","e6eef8","ffd9b8","5d74ad"][t]).srgb_to_linear()*[1.5,1.8,1.3,.04][t]
+	return balanced(Color(["dfe9f7","e6eef8","ffd9b8","5d74ad"][t]).srgb_to_linear()*[1.5,1.8,1.3,.04][t])
 
 func lamp_strength():
-	return WARM.srgb_to_linear()*(LAMP if lit else 0.)
+	return lamp_color.srgb_to_linear()*(LAMP if lit else 0.)
 
 func lighting():
 	env.background_mode=Environment.BG_SKY
@@ -474,7 +576,8 @@ func lighting():
 	env.tonemap_mode=Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure=.857
 	env.tonemap_white=5.0
-	env.ssao_enabled=not web
+	# Compatibility draws it as a dotted line round every edge, and no visitor sees that: the web has none.
+	env.ssao_enabled=not web and not compat()
 	env.ssao_radius=.61
 	env.ssao_intensity=2.92
 	env.ssil_enabled=not web
@@ -507,8 +610,14 @@ func lighting():
 	world.environment=env
 	add_child(world)
 	sun.shadow_enabled=true
-	sun.directional_shadow_max_distance=95
-	sun.shadow_blur=2.0
+	# Only the home itself takes this shadow. Cascades beyond it would draw every room again.
+	var across=(unit.bounds_max-unit.bounds_min).length()+2.
+	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance=across
+	sun.directional_shadow_split_1=clampf(9.5/across,.2,.7)
+	sun.directional_shadow_fade_start=1.
+	# On the desktop a wider edge reaches past the ceiling slab and draws a bright band along the wall.
+	sun.shadow_blur=2. if compat() else 1.
 	sun.directional_shadow_blend_splits=true
 	add_child(sun)
 	for p in spec.spots:
@@ -530,8 +639,10 @@ func lighting():
 			l.spot_angle_attenuation=1.
 			l.spot_attenuation=2.
 			l.light_bake_mode=Light3D.BAKE_DISABLED
+			# The bake mode alone does not keep it out of the voxels, and the bake holds its bounces already.
+			l.light_indirect_energy=0.
 			l.light_specular=.5
-			l.light_color=WARM
+			l.light_color=lamp_color
 		add_child(l)
 		lamps.append([l,LAMP if baked else 1.19,false])
 	if baked:
@@ -543,6 +654,8 @@ func lighting():
 				l.light_cull_mask=4
 				l.light_specular=0.
 				l.light_bake_mode=Light3D.BAKE_DISABLED
+				# Neither the mask nor the bake mode keeps it out of the voxels, where it shone through every wall.
+				l.light_indirect_energy=0.
 				add_child(l)
 				l.look_at(l.position-facing*side-Vector3(0,.35,0))
 				drape_fill.append([l,facing,side])
@@ -575,6 +688,8 @@ func fill(at,c,e,r,day=false):
 
 func set_time(t):
 	period=t
+	if waiting: lit=t==3
+	expose()
 	var sky_file=[0,1,2,0][t]
 	if sky_file!=sky_shown:
 		sky_shown=sky_file
@@ -592,6 +707,7 @@ func set_time(t):
 		s.set_shader_parameter("veil",veil)
 		s.set_shader_parameter("night",is_night)
 	env.background_energy_multiplier=[1.25,1.82,1.18,.042][t]
+	env.sky.sky_material.set_shader_parameter("again",pow(env.background_energy_multiplier,1./2.4-1.) if compat() and t==3 else 1.)
 	if not outside.is_empty():
 		env.sky.sky_material.set_shader_parameter("air",(haze/env.background_energy_multiplier)*2.)
 		env.sky.sky_material.set_shader_parameter("thick",[.8,.92,.4,.3][t])
@@ -599,10 +715,18 @@ func set_time(t):
 	env.ambient_light_energy=[.38,.402,.326,.288][t]
 	env.fog_light_color=Color(["d0dbea","ccdcee","f8c194","233453"][t])
 	sun.rotation_degrees=Vector3([-24,-42,-18,-39][t],[156,196,168,180][t],0)
+	var known=spec.get("sun",{})
+	if known.has("north_deg"):
+		# Where the sun stands over Vietnam, clockwise from north, on a plan whose top is -Z.
+		sun.rotation_degrees.y=180.-([105.,160.,255.,140.][t]+float(known.north_deg))
+	for s in outside: s.set_shader_parameter("sunward",sun.global_basis.z)
 	sun.light_color=Color(["fff7eb","fff5e0","ffad5c","7398d4"][t])
-	sun.light_energy=[1.19,1.45,1.78,.166][t]
+	# In hazy air the light is as strong but comes from everywhere, and the patches are faint. Under
+	# a closed sky there are none by day, and the moon stays as faint.
+	sun.light_energy=[1.19,1.45,1.78,.166][t]*{"hazy":.22,"overcast":.22 if t==3 else .0}.get(known.get("sky",""),1.)
 	sun.light_specular=.49 if t==2 else .71
 	glass_shader.set_shader_parameter("night",is_night)
+	for m in frosted: m.emission_energy_multiplier=frosted[m]*[.85,1.,.7,.02][t]
 	for l in lamps:l[0].light_energy=l[1]*([.89,1,.57,.023][t] if l[2] else float(lit))
 	if baked:
 		env.ambient_light_energy=0.
@@ -614,13 +738,19 @@ func set_time(t):
 			s.set_shader_parameter("sky_light",sky_v)
 			s.set_shader_parameter("lamp_light",lamp_v)
 		glass_shader.set_shader_parameter("sky_light",sky_v)
+		# So strong that a drape in the room's light shows about the colour that its finish states.
+		# On the side of the room daylight has met walls and floor first, and lost some of its blue.
+		var inside=Color(sky.r*1.06,sky.g,sky.b*.92)
 		for d in drape_fill:
-			d[0].light_color=sky*(.7 if lite else 1.) if d[2]<0 else sky*.24+lamp*.16 if lite else sky*.3+lamp*.03
+			d[0].light_color=sky*(.7 if lite else 1.) if d[2]<0 else inside*.44+lamp*.3 if lite else inside*.78+lamp*.08
 			d[0].light_energy=.55
 		if lite:
-			var soft=sky*.09+lamp*.07
+			var soft=inside*.14+lamp*.11
 			var soft_v=Vector3(soft.r,soft.g,soft.b)
 			for cloth in habitat.panels: cloth.set_shader_parameter("around",soft_v)
+		var behind=sky*.75+lamp*(.07 if lite else .02)
+		var behind_v=Vector3(behind.r,behind.g,behind.b)
+		for cloth in habitat.thin: cloth.set_shader_parameter("around",behind_v)
 	if fixtures: fixtures.emission_energy_multiplier=1.45 if lit else 0
 	for p in probes: p.position.y=spec.ceiling_height*.5+.001*t
 
@@ -796,6 +926,7 @@ func _process(dt):
 	if screen and habitat.playing:
 		screen.uv1_offset=Vector3(.075+.072*sin(Time.get_ticks_msec()*.00019),.072,0)
 	if capture: return
+	sharp.frame(dt)
 	if feel.step(dt): return
 	habitat.tick(dt,not splat.showing_splat)
 	var yaw_input = int(Input.is_physical_key_pressed(KEY_LEFT)) - int(Input.is_physical_key_pressed(KEY_RIGHT))
@@ -859,7 +990,7 @@ func _input(e):
 		match e.keycode:
 			KEY_F:
 				if not splat.showing_splat: habitat.use(habitat.selected)
-			KEY_E: lit=not lit; set_time(period)
+			KEY_E: waiting=false; lit=not lit; set_time(period)
 			KEY_L: set_time((period+1)%4)
 			KEY_C: habitat.closed=not habitat.closed
 			KEY_TAB:
