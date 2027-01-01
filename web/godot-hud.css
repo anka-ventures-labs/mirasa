@@ -72,6 +72,27 @@
   width:min(calc(100vw - 96px),380px,52vh);padding:8px;border-radius:var(--hud-r);pointer-events:none;
   animation:hud-in .22s ease-out;
 }
+#tour .hud-plan-head{display:flex;align-items:center;gap:12px;min-height:22px}
+#tour .hud-plan-head .hud-panel-tag{flex:1}
+#tour .hud-seg{display:flex;padding:3px;border-radius:11px;background:#ffffff12;pointer-events:auto}
+#tour .hud-seg button{position:relative;min-width:46px;min-height:32px;padding:0 12px;border-radius:8px;font-size:12.5px;font-weight:700;letter-spacing:.04em;color:var(--hud-dim);transition:background .18s,color .18s}
+/* A finger needs more than the eye does. */
+#tour .hud-seg button:after{content:"";position:absolute;inset:-7px -1px}
+#tour .hud-seg button:hover{color:var(--hud-ink)}
+#tour .hud-seg button[aria-pressed=true]{color:#1b1407;background:var(--hud-accent)}
+#tour .hud-plan-tip{margin:0;padding:6px 4px 2px;font-size:12px;line-height:1.45;color:var(--hud-dim)}
+/* Over the model of the home there is only the bar: the picture itself is the plan. */
+#tour #plan[data-mode="3d"]{width:min(calc(100vw - 96px),318px)}
+#tour #plan[data-mode="3d"] .hud-plan-frame{display:none}
+#tour #plan[data-mode="2d"]:has(#plan-mode:not([hidden])) .hud-plan-head{padding-bottom:6px}
+#tour:has(#plan[data-mode="3d"]:not([hidden])) .hud-pad{visibility:hidden;pointer-events:none}
+/* The model stands on pale paper by day, where white letters alone are hard to read. */
+#tour:has(#plan[data-mode="3d"]:not([hidden])) .hud-id{flex:0 1 auto;margin-right:auto;padding:6px 13px 7px;border-radius:var(--hud-r);background:var(--hud-glass);box-shadow:0 0 0 1px var(--hud-line);text-shadow:none}
+#tour .hud-plan-room{
+  position:fixed;z-index:1;left:0;top:0;padding:8px 15px;border-radius:999px;pointer-events:none;will-change:transform;
+  font-size:13.5px;font-weight:650;white-space:nowrap;color:var(--hud-ink);background:#0d1014e0;border:1px solid #ffb74780;box-shadow:0 6px 22px #0006;
+  animation:hud-fade .14s ease-out;
+}
 #tour .hud-panel-tag{display:block;padding:2px 4px 7px;font-size:10px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--hud-dim)}
 #tour .hud-plan-frame{position:relative}
 #tour #plan img{display:block;width:100%;border-radius:9px;border:0}

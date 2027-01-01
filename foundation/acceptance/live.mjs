@@ -253,6 +253,7 @@ try {
  const before=await capture('mobile-start')
  const send=await touchSession(page)
  await page.tap('#map')
+ if(await page.locator('#plan-2d').isVisible()) await page.tap('#plan-2d')
  await page.waitForFunction(()=>document.querySelector('#player').style.left)
  const marker=()=>page.locator('#player').getAttribute('style')
  const initial=await marker()

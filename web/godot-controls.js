@@ -1,8 +1,8 @@
 // The Godot player owns movement, collision, lighting and camera orientation.
 // Browser HUD around it: markup in godot-hud.html, styles in godot-hud.css, notes in docs/HUD.md.
 // Godot -> JS: attachTour(command, specJson), showAction(text), placePlayer(x, z, yaw), syncTour(period, lit, closed, viewIndex),
-//   attachFeel(capsJson), measureState(json), showNotice(text), soundTick/soundEvent/soundLoop, tourClips(kind, manifestJson, base64).
-// JS -> Godot: command('use'|'map'|'jump'|'move'|'look'|'period'|'curtains'|'lights'|'pause'|'tap'|'measure'|'tool'|'env'|'clips', ...).
+//   planState(mode), planRoom(roomId, x, y), attachFeel(capsJson), measureState(json), showNotice(text), soundTick/soundEvent/soundLoop, tourClips(kind, manifestJson, base64).
+// JS -> Godot: command('use'|'map'(on, in3d)|'jump'|'move'|'look'|'period'|'curtains'|'lights'|'pause'|'tap'|'measure'|'tool'|'env'|'clips', ...).
 // Framed host <-> tour protocol: mirasa.tour/1 (contracts/mirasa.tour-bridge-1.md).
 (() => {
   const PROTOCOL = 'mirasa.tour/1'
@@ -27,7 +27,10 @@
   const VI = {
     'Mirasa · Live tour':'Mirasa · Tour 3D', 'Tour tools':'Công cụ tham quan',
     Map:'Bản đồ', Photos:'Ảnh thật', Guide:'Hướng dẫn', 'Ask Mira':'Hỏi Mira',
-    'Floor plan':'Mặt bằng', 'Apartment floor plan':'Mặt bằng căn hộ',
+    'Floor plan':'Mặt bằng', 'Floor plan view':'Kiểu xem mặt bằng', '3D':'3D', '2D':'2D',
+    'Drag to turn · Scroll to zoom · Click a room to step inside':'Kéo để xoay · Cuộn để phóng to hoặc thu nhỏ · Nhấp vào phòng để bước vào',
+    'Drag to turn · Pinch to zoom · Tap a room to step inside':'Kéo để xoay · Chụm hai ngón để phóng to hoặc thu nhỏ · Chạm vào phòng để bước vào',
+    'Apartment floor plan':'Mặt bằng căn hộ',
     Walk:'Di chuyển', Look:'Xoay góc nhìn', Press:'Nhấn', 'for controls':'để xem hướng dẫn',
     Controls:'Điều khiển', 'Apartment controls':'Điều khiển căn hộ', Rooms:'Phòng',
     'Jump to room':'Đến phòng', Lights:'Đèn', Curtains:'Rèm', Time:'Ánh sáng',
@@ -334,9 +337,11 @@
     const PERIODS = ['Morning', 'Noon', 'Sunset', 'Night']
     const COPY = {
       kb: { hint: 'WASD to walk · Drag or arrows to look · F to interact', more: 'Press P for controls',
-        walk: 'Click the floor to walk there · Drag to look · F to interact' },
+        walk: 'Click the floor to walk there · Drag to look · F to interact',
+        plan: 'Drag to turn · Scroll to zoom · Click a room to step inside' },
       touch: { hint: 'Left stick to walk · Right stick or swipe to look · Tap to interact', more: 'Tap ? for controls',
-        walk: 'Tap the floor to walk there · Swipe to look · Tap things to use them' },
+        walk: 'Tap the floor to walk there · Swipe to look · Tap things to use them',
+        plan: 'Drag to turn · Pinch to zoom · Tap a room to step inside' },
     }
     const store = {
       get(k) { try { return localStorage.getItem('mirasa.hud.' + k) } catch { return null } },
@@ -348,7 +353,7 @@
       if (tour.dataset.input === mode) return
       if (mode === 'kb') release()
       tour.dataset.input = mode
-      renderHint()
+      renderHint(); renderPlan()
     }
     tour.dataset.input = coarse ? 'touch' : 'kb'
     addEventListener('pointerdown', e => {
@@ -380,6 +385,7 @@
       const Context = window.AudioContext || window.webkitAudioContext
       const FADE = 0.2, SHOTS = 8
       let ctx = null, master = null, clips = null, asked = '', muted = store.get('muted') === '1'
+      let pendingMix = null
       let lx = NaN, ly = NaN, lz = NaN, lyaw = NaN
       const buffers = new Map(), beds = new Map(), loops = new Map(), shots = new Set()
       // iOS treats Web-Audio-only pages as ambient (muted by silent switch). A looping silent
@@ -425,6 +431,7 @@
             master.gain.linearRampToValueAtTime(1, now + FADE)
             if (carrier?.paused) carrier.play().catch(() => {})
             load()
+            if (pendingMix && clips) window.soundTick(...pendingMix)
           } else {
             ctx.resume().catch(() => {})
           }
@@ -471,6 +478,7 @@
         clips = manifest.clips
         lx = ly = lz = lyaw = NaN
         for (const node of loops.keys()) flow(node)
+        if (pendingMix) window.soundTick(...pendingMix)
       }
       function source(name, out) {
         const s = ctx.createBufferSource(), loop = clips[name].loop?.[asked]
@@ -521,7 +529,9 @@
         l.source.start()
       }
       window.soundTick = (x, y, z, yaw, room, bath, breeze, open) => {
-        if (!clips || !audible()) return
+        // A still cutaway sends no heartbeat. Keep the last mix through decoding and resume.
+        if (!clips || !audible()) { pendingMix = [x, y, z, yaw, room, bath, breeze, open]; return }
+        pendingMix = null
         if (Math.abs(x - lx) > 1e-4 || Math.abs(y - ly) > 1e-4 || Math.abs(z - lz) > 1e-4 || Math.abs(yaw - lyaw) > 1e-4 || Number.isNaN(lx)) {
           lx = x; ly = y; lz = z; lyaw = yaw
           const l = ctx.listener, fx = -Math.sin(yaw), fz = -Math.cos(yaw)
@@ -823,19 +833,47 @@
     addEventListener('pageshow', () => setPause('hidden', document.hidden))
 
     // ---------- Map ----------
-    const plan = el('plan'), mapBtn = el('map'), dot = el('player')
+    // The sheet (2D) shows the visitor on a flat plan while they walk. In 3D the player lifts the camera out of an open model.
+    const plan = el('plan'), mapBtn = el('map'), dot = el('player'), roomPill = el('plan-room')
+    plan.dataset.mode = '2d'
     plan.querySelector('img').src = 'blueprint.png'
     mapBtn.hidden = false
-    const setMap = on => {
-      if (mapBtn.hidden) return
-      const wasOpen = !plan.hidden
-      if (on) { dismissHint(); setHidden(nudgeEl, true) }
+    function showMap(mode) {
+      const wasOpen = !plan.hidden, on = Boolean(mode)
+      if (mode === '3d' || (wasOpen && plan.dataset.mode === '3d')) release()
+      if (on) { dismissHint(); setHidden(nudgeEl, true); plan.dataset.mode = mode }
       setHidden(plan, !on)
       setAttr(mapBtn, 'aria-pressed', on)
-      command('map', on)
+      if (mode !== '3d') setHidden(roomPill, true)
+      renderPlan()
       if (wasOpen !== on) bridge.emitState(false)
     }
+    const setMap = (on, mode = feel?.cutaway ? '3d' : '2d') => {
+      if (mapBtn.hidden) return
+      if (on && measured.active) command('measure', false)
+      showMap(on ? mode : '')
+      if (on && mode === '3d') command('map', true, true)
+      else command('map', on)
+    }
+    function renderPlan() {
+      const solid = plan.dataset.mode === '3d'
+      setHidden(el('plan-mode'), !feel?.cutaway)
+      setAttr(el('plan-3d'), 'aria-pressed', solid)
+      setAttr(el('plan-2d'), 'aria-pressed', !solid)
+      setHidden(el('plan-tip'), !solid)
+      setText(el('plan-tip'), tr(COPY[kb() ? 'kb' : 'touch'].plan))
+    }
     mapBtn.onclick = () => setMap(plan.hidden)
+    el('plan-3d').onclick = () => { if (plan.dataset.mode !== '3d') setMap(true, '3d') }
+    el('plan-2d').onclick = () => { if (plan.dataset.mode !== '2d') setMap(true, '2d') }
+    window.planState = mode => showMap(mode)
+    let pillRoom = ''
+    window.planRoom = (id, x, y) => {
+      if (!id || plan.hidden || plan.dataset.mode !== '3d') { pillRoom = ''; setHidden(roomPill, true); return }
+      if (id !== pillRoom) { pillRoom = id; setText(roomPill, roomById.get(id)?.names?.[locale] || label(id)) }
+      roomPill.style.transform = 'translate(' + (x * innerWidth).toFixed(1) + 'px,' + (y * innerHeight).toFixed(1) + 'px) translate(-50%,-50%)'
+      setHidden(roomPill, false)
+    }
     const [bMinX, bMinZ] = unit.bounds.min, [bMaxX, bMaxZ] = unit.bounds.max, [inX, inZ] = unit.mapInset
     const mapSx = 100 * (1 - 2 * inX) / (bMaxX - bMinX), mapSz = 100 * (1 - 2 * inZ) / (bMaxZ - bMinZ)
     const mapOx = 100 * inX, mapOz = 100 * inZ
@@ -866,7 +904,10 @@
     }
     const setMeasure = on => {
       if (!feel?.measure || isPaused()) return
-      if (on) { dismissHint(); setHidden(nudgeEl, true) }
+      if (on) {
+        dismissHint(); setHidden(nudgeEl, true)
+        if (!plan.hidden) setMap(false)
+      }
       command('measure', on)
     }
     window.measureState = rawState => {
@@ -945,7 +986,7 @@
         }))
         for (const row of tour.querySelectorAll('[data-feel]')) setHidden(row, !feel[row.dataset.feel])
       }
-      sound.show(); renderHint(); renderRuler(); sendEnv()
+      sound.show(); renderHint(); renderPlan(); renderRuler(); sendEnv()
     }
 
     // ---------- Dialogs (guide, photos) ----------
@@ -1026,7 +1067,7 @@
       setHidden(nudgeEl, true)
       renderTitle(); renderNote(); renderRuler(); sound.show(); sendEnv()
       if (lastActionText) { lastActionSig = ''; window.showAction(lastActionText) }
-      renderHint(); render()
+      renderHint(); renderPlan(); render()
     }
     setHidden(el('more'), !photos.length)
     el('more').onclick = () => open('gallery', 'close')
