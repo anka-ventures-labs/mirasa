@@ -19,9 +19,25 @@ FAR = 1000  # metres. Beyond it the player's numbers are coarser than a hair.
 REACH = 15  # cells. More room than this does not make a better path.
 
 
+def local(floor, x, z):
+    turn = floor.get("rotation", 0)
+    if not turn: return x, z
+    a, b = ((low + high) / 2 for low, high in zip(floor["min"], floor["max"]))
+    c, s = math.cos(turn), math.sin(turn)
+    return a + c * (x - a) - s * (z - b), b + s * (x - a) + c * (z - b)
+
+
+def corners(floor):
+    back = dict(floor, rotation=-floor.get("rotation", 0))
+    for x in (floor["min"][0], floor["max"][0]):
+        for z in (floor["min"][1], floor["max"][1]):
+            yield local(back, x, z)
+
+
 def over(floor, x, z):
     """The points above a floor. Its edge belongs to it, however it was rounded."""
     (a, c), (b, d) = floor["min"], floor["max"]
+    x, z = local(floor, x, z)
     return (x >= a - HAIR) & (x <= b + HAIR) & (z >= c - HAIR) & (z <= d + HAIR)
 
 
@@ -51,6 +67,18 @@ def level(floors, along, other, axis, step):
     """Which neighbours along X (0) or Z (1) have floor all the way between them and no high edge.
 
     Looks once between every two edges, like the player, so no crack or kerb is too thin."""
+    if any(f.get("rotation") for f in floors):
+        # An oblique edge cuts each row in a different place. Only those steps need another look.
+        x, z = np.meshgrid(along, other, indexing="ij")
+        height = ground(floors, x, z) if axis == 0 else ground(floors, z, x)
+        fine = abs(np.diff(height, axis=0)) <= step + HAIR
+        for j, at in enumerate(other):
+            point = lambda s: (s, at) if axis == 0 else (at, s)
+            cuts = edges(floors, point(along[0]), point(along[-1]))
+            for i in set(np.searchsorted(along, along[0] + np.array(cuts) * (along[-1] - along[0])) - 1):
+                if 0 <= i < len(along) - 1:
+                    fine[i, j] = straight(floors, (), point(along[i]), point(along[i + 1]), 0, step)
+        return fine
     cuts = sorted({v for f in floors for v in (f["min"][axis] - HAIR, f["max"][axis] + HAIR)})
     spots, first = [], []
     for a, b in zip(along, along[1:]):
@@ -81,14 +109,22 @@ def crosses(b, x, z, dx, dz, radius):
     return low < high
 
 
+def edges(floors, a, b):
+    """Where the line from a to b meets each floor's edges, as fractions of the way."""
+    cuts = set()
+    for f in floors:
+        start, end = local(f, *a), local(f, *b)
+        for k in (0, 1):
+            d = end[k] - start[k]
+            ends = (f["min"][k] - HAIR, f["max"][k] + HAIR) if abs(d) > 1e-9 else ()
+            cuts |= {t for t in ((edge - start[k]) / d for edge in ends) if 0 < t < 1}
+    return sorted(cuts)
+
+
 def straight(floors, blocks, a, b, radius, step):
     """Whether a body can go straight from one point to another."""
-    (dx, dz), cuts = (b[0] - a[0], b[1] - a[1]), {0.0, 1.0}
-    for f in floors:
-        for k, d in enumerate((dx, dz)):
-            ends = (f["min"][k] - HAIR, f["max"][k] + HAIR) if abs(d) > 1e-9 else ()
-            cuts |= {t for t in ((end - a[k]) / d for end in ends) if 0 < t < 1}
-    cuts = sorted(cuts)
+    dx, dz = b[0] - a[0], b[1] - a[1]
+    cuts = [0.0, *edges(floors, a, b), 1.0]
     t = np.array([0, *((p + q) / 2 for p, q in zip(cuts, cuts[1:])), 1])
     height = ground(floors, a[0] + t * dx, a[1] + t * dz)
     if not (abs(np.diff(height)) <= step + HAIR).all():
@@ -147,10 +183,11 @@ def walk_grid(floors, blocks, start, moving=(), radius=0.184, step=0.2, cell=0.0
         raise ValueError(f"No such block: {', '.join(sorted(unknown))}")
     if not (cell > 0 and radius >= cell and step >= 0):
         raise ValueError("The cell must be positive and no larger than the body's radius")
-    if any(abs(v) > FAR for f in floors for v in (*f["min"], *f["max"])):
+    bounds = [p for f in floors for p in corners(f)]
+    if any(abs(v) > FAR for p in bounds for v in p):
         raise ValueError(f"Keep a storey within {FAR} m of the origin of its own node")
-    low = [math.floor(min(f["min"][i] for f in floors) / cell) - 1 for i in (0, 1)]
-    high = [math.ceil(max(f["max"][i] for f in floors) / cell) + 1 for i in (0, 1)]
+    low = [math.floor(min(p[i] for p in bounds) / cell) - 1 for i in (0, 1)]
+    high = [math.ceil(max(p[i] for p in bounds) / cell) + 1 for i in (0, 1)]
     across, along = (np.arange(low[i], high[i] + 1) * cell for i in (0, 1))
     x, z = np.meshgrid(across, along)
     still = [b for b in blocks if b["id"] not in set(moving)]

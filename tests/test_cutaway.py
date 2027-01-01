@@ -16,7 +16,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from foundation.compile import RUNTIME, draw, project_frame
+from foundation.compile import RUNTIME, draw, placed, project_frame
 
 ROOT = Path(__file__).resolve().parents[1]
 TOUR = (ROOT / "foundation/godot/tour.gd").read_text()
@@ -28,7 +28,8 @@ SCRIPT = (ROOT / "web/godot-controls.js").read_text()
 
 def stage(folder):
     for name in RUNTIME:
-        shutil.copyfile(ROOT / "foundation" / name, Path(folder) / Path(name).name)
+        (Path(folder) / placed(name)).parent.mkdir(exist_ok=True)
+        shutil.copyfile(ROOT / "foundation" / name, Path(folder) / placed(name))
     shutil.copyfile(ROOT / "tests/cutaway_sums.gd", Path(folder) / "cutaway_sums.gd")
 
 

@@ -1,7 +1,7 @@
 extends Node3D
 # Walking feel, tap-to-walk, sound and measuring, attached to tour.gd in a few lines.
 # tour.gd keeps the scene, the lighting and its input state. While no photo scan is shown, step() moves the camera.
-const Ground := preload("res://ground.gd")
+const Ground := preload("res://walking/ground.gd")
 const HEIGHT := 1.57
 const WALK := 1.25
 const HURRY := 1.78
@@ -11,7 +11,7 @@ const LAYER := 8
 signal notice(text: String)
 
 var tour = null
-var walker = preload("res://walker.gd").new()
+var walker = preload("res://walking/walker.gd").new()
 var nav = walker.way
 var audio = preload("res://audio.gd").new()
 var measure = preload("res://measure.gd").new()

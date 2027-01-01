@@ -74,13 +74,18 @@ shared path and Brotli files beside the large ones. Of three scene packs a visit
 
 ## Shared with other projects
 
-Rooms, openings, joinery, furniture, props and texture recipes live in Atum World under `tools/interior`, all 88 archetypes.
+Rooms, openings, joinery, furniture, props and texture recipes live in Atum World under `tools/interior`, all 123 archetypes, some of them for cafés and hotels.
 The drawn view out of a window is `tools/outlook`, and `addons/anka_world/outlook` lights it by the hour.
 Closed bars, boards, tubes and hollow vessels, and the check for S1 to S3, live in Atum World under `tools/solids`.
 Doors, panels, curtains, taps, seats and carried things live there under `addons/anka_world/handling`.
 The baker of room light is `tools/roomlight`, and `addons/anka_world/roomlight` reads its pages in a shader.
-Walking by keys or to a tapped point is `addons/anka_world/walking`, and `tools/walking` makes its grid.
+Walking by keys or to a tapped point is `addons/anka_world/walking` with `underfoot.gd` beside it, and `tools/walking` makes its grid. In the
+Godot project these scripts keep their folder, `res://walking/`, because they name each other by it. All others lie at the top.
 The tape and furniture that fits are `addons/anka_world/measuring`, and `tools/measuring` makes their surfaces.
+Which texture pack a browser loads is decided by `tools/play/web/pack-select.js`. `export_web.py` puts our file names before it in the page.
+`TAKES` in `atum/sync.py` names each file that is used, and only those are copied, staged and exported: what Atum World adds to a folder does not
+reach a visitor's download by itself. When a shared script begins to need another one, `foundation/mesh/test_shared.py` fails and says which.
+New finish roles of the shared kit go into `materials/default_palette.json` by hand, and `foundation/kit/test_kit.py` fails until they are there.
 `atum/revision.json` names the commit and the digest of each file. To mend or extend them: change Atum World, get it reviewed
 and merged there, then
 

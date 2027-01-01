@@ -155,7 +155,8 @@ def watched(step, build):
         found = [p for p in sorted((ROOT / "web").iterdir()) if p.is_file()]
     elif step.looks_at == "project":
         # Godot adds .import and .uid files of its own.
-        found = [p for p in sorted((build / PROJECT).glob("*")) if p.is_file() and p.suffix not in (".uid", ".import")]
+        found = [p for place in ("*", "walking/*") for p in sorted((build / PROJECT).glob(place))
+                 if p.is_file() and p.suffix not in (".uid", ".import")]  # fmt: skip
         found += sorted((build / PROJECT / "tex").glob("*.png"))
     else:
         folder = build / ("godot" if step.looks_at == "player" else "delivery/godot")

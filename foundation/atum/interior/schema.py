@@ -211,7 +211,8 @@ def opening(item):
         finishes=finishes(item),
         **item.params,
     )
-    if item.id in ("window", "slider"):
+    # An arch may open into a bay that a house's front draws: its curtains hang on the room's side all the same.
+    if item.id in ("window", "slider", "arch"):
         soft = ARCHETYPES["curtain"]
         fields["curtain"] = obj(style=styles(soft), params=params(soft), finishes=finishes(soft))
     if item.id == "door":
@@ -285,7 +286,7 @@ def room():
                         bottom=num(0, 6), top=num(0.1, 6), **{"from": num(), "to": num()}), 1, 24),
         cornice=dict(type="boolean"),
         baseboard=obj(height=num(0, 0.3), finish=ROLE),
-        finishes=obj(floor=ROLE, walls=ROLE, wall_tile=dict(anyOf=[ROLE, dict(type="null")])),
+        finishes=obj(floor=ROLE, walls=ROLE, ceiling=ROLE, wall_tile=dict(anyOf=[ROLE, dict(type="null")])),
         lighting=obj(downlights=dict(anyOf=[dict(enum=["auto", "none"]), arr(POINT, 0, 64)]), strips=arr(strip, 0, 16)),
     )  # fmt: skip
 

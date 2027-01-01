@@ -6,7 +6,7 @@
 README.md says what goes in and comes out, CATALOG.md what there is.
 """
 
-from . import bath, decor, furniture, joinery, kitchen, openings, props, shell  # noqa: E402, F401
+from . import bath, cafe, decor, furniture, guest, hotel, joinery, kitchen, openings, props, shell  # noqa: E402, F401
 from .build import bake, describe, draw, read, save, unreached  # noqa: E402
 from .place import validate  # noqa: E402
 from .registry import ARCHETYPES, archetype, get  # noqa: E402

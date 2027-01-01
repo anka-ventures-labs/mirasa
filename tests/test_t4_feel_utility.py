@@ -263,13 +263,13 @@ class WiringTest(unittest.TestCase):
     def test_every_file_the_player_reads_is_staged_and_exported(self):
         read = set()
         for path in (ROOT / "foundation/godot").glob("*.gd"):
-            read |= set(re.findall(r'res://([\w.]+\.(?:gd|bin|json|gdshader))"', path.read_text()))
+            read |= set(re.findall(r'res://((?:walking/)?[\w.]+\.(?:gd|bin|json|gdshader))"', path.read_text()))
         staged = (ROOT / "foundation/compile.py").read_text() + (ROOT / "foundation/audio/synth.py").read_text()
         exported = (ROOT / "foundation/export_web.py").read_text()
         for name in read - {"check.gd", "consumer_check.gd"}:
             if name.endswith(".gd") or name in ("surfaces.bin", "audio.json"):
                 self.assertIn(name, exported)
-                self.assertIn(name.split(".")[0], staged)
+                self.assertIn(Path(name).stem, staged)
 
     def test_engine_code_names_no_listing(self):
         self.assertEqual([], list(gates.lint()))

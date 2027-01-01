@@ -82,8 +82,10 @@ RUNTIME = [
     "atum/roomlight_view/roomlight.gdshaderinc",
     "atum/roomlight_view/boxes.gdshaderinc",
     "atum/handling/handling.gd",
+    "atum/underfoot.gd",
     "atum/walking/stride.gd",
     "atum/walking/ground.gd",
+    "atum/walking/surface.gd",
     "atum/walking/wayfinder.gd",
     "atum/walking/walker.gd",
     "atum/measuring/surfaces.gd",
@@ -97,6 +99,12 @@ RUNTIME = [
     "habitat/check.gd",
 ]
 DRAFT_RAYS = 16
+
+
+def placed(name):
+    """Where a file of RUNTIME lies in the project. Atum World's walking finds ../underfoot.gd from its own folder."""
+    path = Path(name)
+    return Path("walking", path.name) if path.parent.name == "walking" else Path(path.name)
 
 
 # ---------- frame ----------
@@ -381,9 +389,12 @@ def stage(root, skies, frame):
         # Godot writes .uid and .import files beside sources. They follow their source.
         if old.is_file() and old.name not in keep:
             old.unlink()
+    if (project / "walking").exists():
+        shutil.rmtree(project / "walking")
     project.mkdir(parents=True, exist_ok=True)
     for name in RUNTIME:
-        shutil.copyfile(HERE / name, project / Path(name).name)
+        (project / placed(name)).parent.mkdir(exist_ok=True)
+        shutil.copyfile(HERE / name, project / placed(name))
     shutil.copyfile(root / "web" / SCENE, project / "unit.bin")
     shutil.copyfile(root / "web/unit_frame.json", project / "unit_frame.json")
     shutil.copyfile(root / "web" / surfaces.FILE, project / surfaces.FILE)

@@ -75,6 +75,60 @@
    "base_rgb": [255, 255, 255],
    "map": "art"
   },
+  "accent.soil": {
+   "class": "ground",
+   "base_rgb": [58, 46, 38]
+  },
+  "accent.concrete": {
+   "class": "emulsion",
+   "base_rgb": [168, 166, 160]
+  },
+  "accent.grout": {
+   "class": "emulsion",
+   "base_rgb": [196, 196, 190]
+  },
+  "accent.bake": {
+   "class": "emulsion",
+   "base_rgb": [196, 142, 76]
+  },
+  "accent.crust": {
+   "class": "emulsion",
+   "base_rgb": [132, 84, 44]
+  },
+  "accent.board": {
+   "class": "emulsion",
+   "base_rgb": [52, 84, 66]
+  },
+  "accent.shade": {
+   "class": "ceramic",
+   "base_rgb": [38, 96, 70]
+  },
+  "accent.tag": {
+   "class": "lacquer",
+   "base_rgb": [150, 44, 40]
+  },
+  "accent.marble": {
+   "class": "polished_stone",
+   "base_rgb": [150, 96, 80]
+  },
+  "accent.soot": {
+   "class": "emulsion",
+   "base_rgb": [24, 22, 21]
+  },
+  "accent.log": {
+   "class": "timber",
+   "base_rgb": [86, 62, 44]
+  },
+  "accent.fire": {
+   "class": "light",
+   "base_rgb": [255, 150, 60],
+   "emission": 1
+  },
+  "accent.wicker": {
+   "class": "lacquer",
+   "base_rgb": [236, 232, 222],
+   "roughness": 0.6
+  },
   "ceramic.white": {
    "class": "ceramic",
    "base_rgb": [251, 249, 245]

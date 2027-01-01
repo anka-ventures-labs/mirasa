@@ -236,7 +236,7 @@ def flatten(place, shell):
                     indoors=room.get("indoors", True),
                     floor=chosen.get("floor", "floor.main"),
                     walls=chosen.get("walls", "wall.paint"),
-                    ceiling=shell.get("ceiling_finish", "wall.paint"),
+                    ceiling=chosen.get("ceiling", shell.get("ceiling_finish", "wall.paint")),
                     wall_tile=chosen.get("wall_tile"),
                     downlights=light.get("downlights", "auto"),
                     soffits=room.get("soffits", []),

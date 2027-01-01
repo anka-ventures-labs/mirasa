@@ -112,7 +112,7 @@ finish name before anything else reads a material. `export_web.py` builds one cl
 | `unit.mobile.pck` | ETC2 and EAC, 512 or 1024 pixels | Phones, and desktops without S3TC |
 | `unit.desktop.pck` | S3TC and RGTC, 1024 pixels | Desktops |
 
-`web/pack-select.js` runs before the engine. It uploads one block of every format to a throwaway WebGL2 context, reads
+Atum World's `pack-select.js` (`foundation/atum/web`, with our names for the packs in `window.atumWeb`) runs before the engine. It uploads one block of every format to a throwaway WebGL2 context, reads
 the colour back and picks a pack. If the chosen pack fails to start, the page reloads once with `index.pck`. Add
 `#pack=portable`, `#pack=mobile` or `#pack=desktop` to the address to choose by hand. A pack the browser cannot sample
 is still refused.

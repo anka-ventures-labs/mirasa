@@ -58,11 +58,19 @@ def mips(width, height):
     return max(width, height).bit_length()
 
 
+def page_packs():
+    """What tells Atum World's pack-select.js the names of our packs. It has to stand in the page before it."""
+    return f"window.atumWeb = {json.dumps({'packs': {tier: name for name, tier in PACKS.items()}})};"
+
+
 def tested_formats(shell):
-    """The formats that the page itself uploads and samples before it picks a pack."""
-    at = {f"unit.{n}.pck": n for n in ("desktop", "mobile")}
+    """The formats that the page itself uploads and samples before it picks a pack, by the name of that pack."""
+    told = re.search(r"window\.atumWeb = (\{.*\});", shell)
+    at = json.loads(told[1])["packs"] if told else {}
     found = {}
-    for file, name in at.items():
+    for name, file in at.items():
+        if not FAMILIES.get(name):
+            continue
         block = re.search(rf"\n    {name}: \{{(.*?)\n    \}},", shell, re.S)
         found[file] = set(re.findall(r"^        (\w+): \[0x", block[1], re.M)) if block else set()
     return found

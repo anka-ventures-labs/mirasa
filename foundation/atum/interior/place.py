@@ -155,7 +155,10 @@ def references(place, roles):
     for fx in fixtures:
         item = get(fx["type"], "fixture", "part")
         room(fx["room"], fx["id"])
-        places[fx["id"]] = item.places(item.fill(fx.get("style"), fx.get("params")))
+        p = item.fill(fx.get("style"), fx.get("params"))
+        if item.id == "slab_vanity" and p["width"] - p["drawer_width"] <= 0.12:
+            raise Invalid(f"{fx['id']}: no room for the basin, reduce drawer_width or increase width")
+        places[fx["id"]] = item.places(p)
         for name in finish(item, fx.get("finishes")).values():
             role(name, fx["id"])
     for item in props:

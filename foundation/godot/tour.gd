@@ -29,7 +29,7 @@ var gaze := -1
 var anchor := Vector2.ZERO
 var spec: Dictionary
 var unit = preload("res://unit_frame.gd").new()
-var stride = preload("res://stride.gd").new()
+var stride = preload("res://walking/stride.gd").new()
 var camera := Camera3D.new()
 var env := Environment.new()
 var world := WorldEnvironment.new()

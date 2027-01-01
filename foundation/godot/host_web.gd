@@ -34,11 +34,11 @@ func plan(mode: String):
 func plan_room(id: String, x: float, y: float):
 	window.planRoom(id,x,y)
 
-# True when the page is replacing this pack with the portable one (web/pack-select.js).
+# True when the page is replacing this pack with the portable one (Atum World's pack-select.js).
 func refused(lost: Array) -> bool:
 	if lost.is_empty(): return false
 	push_warning("Textures that did not load: "+", ".join(lost))
-	var pack=JavaScriptBridge.get_interface("tourPack")
+	var pack=JavaScriptBridge.get_interface("atumPack")
 	return pack!=null and pack.failed()
 
 # Measurements for the browser checks, on request.

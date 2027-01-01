@@ -148,7 +148,7 @@ try {
   const ratio = seen.night.light / Math.max(off.light, 1e-6)
   if (ratio < 20) problems.push(`the lamps make the middle of the view "${name}" only ${ratio.toFixed(1)} times lighter at night, floor 20. `
     + `Compare light-shots/${name}-night.png with ${name}-night-off.png: look for a room without downlights, or a view that faces a window`)
-  const file = await page.evaluate(() => window.tourPack.file)
+  const file = await page.evaluate(() => window.atumPack.file)
   result = {
     schema: 'mirasa.light-check/1', file, pack: createHash('sha256').update(await readFile(join(root, file))).digest('hex'),
     view: name, region, night_on: seen.night.light, night_off: off.light,
