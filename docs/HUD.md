@@ -24,7 +24,7 @@ Godot to JS (unchanged plus `syncTour`):
 
 JS to Godot via `command(...)`:
 
-- `use`, `map(on)`, `jump(i)`, `move(x, y)`, `period(i)`, `curtains`, `lights`: unchanged.
+- `use`, `map(on)`, `map(true, true)` for the plan from above, `jump(i)`, `move(x, y)`, `period(i)`, `curtains`, `lights`: otherwise unchanged.
 - `look(dx, dy)` sends per-frame relative yaw and pitch in radians when the engine passes `true` as the third argument to `attachTour`. Positive X turns right and positive Y looks down. Two-argument exports silently ignore unknown commands, so they receive a relative canvas drag instead. The fallback scales pointer motion to the canvas backing resolution and separates mouse press and release to avoid object taps.
 - `pause(on)` is `true` while any pause reason is active. Godot should ignore movement, look and key input while paused and clear held keys or motion. When a dialog has focus, key-up events never reach the canvas.
 
@@ -60,6 +60,36 @@ JS to Godot via `command(...)`:
 `N` mutes and `T` measures. The choice of mute is kept in `localStorage`. The `mirasa.tour/1` protocol did not change:
 sound and measuring stay between the page and the player.
 
+### The plan from above
+
+`#map` and `M` lift the camera out of the room, in one movement, until the home lies there as an open model. The code is the
+class `Cutaway` at the end of `foundation/godot/tour.gd`, for the Web and the Mac alike. It adds no file to a build.
+
+- **Who may.** `attachFeel` says `cutaway: true`. Without it the HUD shows the flat sheet, as it always did.
+- **JS to Godot.** `command('map', true, true)` goes up. `command('map', true)` is the sheet with the visitor's dot, and
+  `command('map', false)` is neither. Both go down when the model is up.
+- **Godot to JS.** `planState(mode)`: the player itself has left the model, to `''` (a tap on a room, a jump) or to `'2d'` (somebody
+  walks). `planRoom(roomId, x, y)`: the room under the pointer and where its name goes, as fractions, or `''`. Both come only on a
+  change. While nobody touches the model there is no call at all, and no `placePlayer`.
+- **In the model.** One finger or a held button turns it, from 42° to 86°. Two fingers, the wheel or a trackpad zoom, from the
+  whole home to one room. A tap or click goes down to that spot, or to the room's own view where something stands in the way.
+  Time, lights and curtains work as below. `W A S D`, arrows and sticks belong to somebody in a room: the camera comes down at once
+  and the sheet shows them walking.
+- **The cut** is 3 cm under the lowest door head, so that soffits and lintels go with the ceiling. What is cut shows its inside flat,
+  walls in ink and furniture in its own colour. Lamps on a cord and the landing go too. Sunlight still meets the whole home, so
+  the light on the floors is the baked and the real one.
+- **The visitor stays where they stand.** Each frame `stand()` gives the camera back to their eyes, `tour.gd` does what it always does,
+  and `frame()` then puts the camera on its way. So measuring, sitting and holding need no special case, but each ends before the lift.
+- **Shaders** are made from those of the rooms at the first lift, with no sampler more. Below, the rooms have their own again.
+- **Sharpness.** A cut has no smoothed rim. On an ordinary screen `sharp.gd` therefore draws the model finer than the canvas, within the
+  budget that a Retina screen uses anyway.
+- **`prefers-reduced-motion`**: there and back without the way.
+- **The protocol is the same.** `tour.state.map_open` is `true` for the model and for the sheet. `cmd.close_overlays` and `cmd.jump`
+  go down.
+
+Pictures: `--capture DIR cutaway cutaway_top cutaway_night cutaway_top_night`, also `_morning` and `_sunset`, and `cutaway_at35` for a
+share of the way. They are made only when named.
+
 ### Photos
 
 `unit.photos` is an array of `{src, label, label_vi, view}`. `src` is a relative URL to a
@@ -69,6 +99,8 @@ sound and measuring stay between the page and the player.
 rendered `shots/*.png` was removed on purpose.
 
 ## Element IDs
+
+Plan: `#plan` has `data-mode` `3d` or `2d`. New are `#plan-mode` with `#plan-3d` and `#plan-2d`, `#plan-tip`, and `#plan-room`, the name over a room.
 
 Feel and measuring: `#sound`, `#measure`, `#view-note` (caption of an illustrated view), `#ruler` with `#ruler-tape`, `#ruler-fit`, `#ruler-value`, `#ruler-tip`, `#ruler-presets`, `#ruler-snap`, `#ruler-rotate`, `#ruler-clear`, `#ruler-hide`, `#ruler-fold`, `#ruler-close` and the two certainty badges `#ruler-plan` and `#ruler-furniture`.
 
@@ -91,7 +123,7 @@ Changed or new:
 - **Two thumbs.** The 112 px walk stick (`#pad`) and 88 px eye-marked look stick (`#look-pad`, `#look-stick`) capture separate pointers. Hold the right stick to keep turning at up to 1.85 rad/s horizontally and 1.25 rad/s vertically. Release, cancellation, lost capture, blur, keyboard mode or pause stops it. The open canvas still receives swipe input.
 - **First-run hint.** About 1.4 s after load, if `localStorage['mirasa.hud.hinted']` is unset: `WASD to walk · Drag or arrows to look · F to interact` plus `Press P for controls`, or on touch `Left stick to walk · Swipe right to look · Tap to interact` plus `Tap ? for controls`. It fades out 1.8 s after the visitor starts moving, after 9 s, or when a dialog opens. Storage access is wrapped in try/catch.
 - **Contextual nudges.** At most one at a time, each once per session, auto-hiding after 4.2 s. The first is **Night with lights off**: `E Toggle lights` (touch: `Tap Lights to switch them on`). The second is **entering a room that has original photos**: `Original Photos of <Room>`, which opens the gallery at that photo when clicked. The third is the **first action prompt on touch**.
-- **Keys handled by the HUD.** `P` or `?` toggles the guide. `P` is stopped before Godot sees it. `M` toggles the map. `Esc` closes, in order, the lightbox, then the dialog, then the controls panel, then the map. Lightbox `←`/`→` page through photos. `Tab` is trapped inside open dialogs. The native picker owns typing and arrow keys. Escape closes the panel when delivered to the HUD. Closing a dialog returns focus to the canvas unless host focus (`chat-input` or `host`) is active.
+- **Keys handled by the HUD.** `P` or `?` toggles the guide. `P` is stopped before Godot sees it. `M` toggles the plan. `Esc` closes, in order, the lightbox, then the dialog, then the controls panel, then the map. Lightbox `←`/`→` page through photos. `Tab` is trapped inside open dialogs. The native picker owns typing and arrow keys. Escape closes the panel when delivered to the HUD. Closing a dialog returns focus to the canvas unless host focus (`chat-input` or `host`) is active.
 - **Pause-reason set.** Movement and look input in Godot pause whenever any reason is active (`modal`, `chat-input`, `host`, `hidden`, `blur`). `command('pause', on)` fires only on `0 ↔ 1` transitions; entering pause immediately clears both sticks and releases pointer capture. Closing a modal removes only `modal`, so an active host chat pause remains paused until the parent clears it.
 
 ## Framed `mirasa.tour/1` bridge
@@ -124,6 +156,17 @@ fixture props and a signed-out account.
 - Desktop (1280×800) checks keyboard mode, layered Escape, P and M, the right-hand toggle, chat focus, pause reasons and canvas focus after closing.
 - Set `MIRASA_HUD_EXPORT` to a `BUILD/godot` folder to replay T8 with that export. Set `MIRASA_HUD_SHOTS` to a folder for its pictures.
 - Physical iOS Safari and Android Chrome remain a manual check.
+
+The plan from above has its own three:
+
+```sh
+python -m unittest tests.test_cutaway       # framing, way, shaders in both renderers, names. No build needed
+godot --path "$BUILD/MirasaAAA" --fixed-fps 60 --disable-vsync --script "$PWD/tests/cutaway_check.gd"  # every room, before and after
+node tests/cutaway_web.mjs "$BUILD"         # desktop, phone, framed and reduced motion. Pictures in BUILD/cutaway-shots
+```
+
+Add `--rendering-method gl_compatibility` for the renderer of the Web, and `-- --reduced-motion` for that case. Name a part
+(`desktop`, `mobile`, `framed`, `calm`) after the build to run only that.
 
 ## What the bridge suite covers
 

@@ -6,6 +6,9 @@ extends Node
 # fill, and smoothed up to the canvas. A picture that runs slowly gives pixels back, but never goes
 # below one for each that the page counts. On an ordinary screen this does nothing.
 #
+# The plan from above is all thin edges, and what the cut leaves out has no smoothed rim of its own. So while it is
+# up an ordinary screen draws it finer than the canvas, from the same budget that a Retina screen uses up anyway.
+#
 # The Mac app lights every pixel in full, which costs an M2 about 21 ms for a million of them. It draws no more
 # than before, and MetalFX makes the picture as sharp as the window at no measurable cost.
 const MOST := {"native":1.e6,"web":2.6e6,"touch":1.6e6}
@@ -17,6 +20,7 @@ var spent := 0.
 var seen := -60 # The first frames still load
 var before := 0. # Seconds a frame took before the last step down
 var settled := false
+var finest := 1. # More than one is finer than the canvas
 
 func _ready():
 	most=MOST["native" if not OS.has_feature("web") else "touch" if DisplayServer.is_touchscreen_available() else "web"]
@@ -27,12 +31,20 @@ func _ready():
 
 func fit():
 	var size=Vector2(get_window().size)
-	get_viewport().scaling_3d_scale=share(size.x*size.y,DisplayServer.screen_get_scale(),most)
+	get_viewport().scaling_3d_scale=share(size.x*size.y,DisplayServer.screen_get_scale(),most,finest)
 
-static func share(pixels: float, density: float, limit: float) -> float:
+func refine(to: float):
+	if finest==to:return
+	finest=to
+	seen=-SETTLE
+	spent=0.
+	before=0.
+	fit()
+
+static func share(pixels: float, density: float, limit: float, top := 1.) -> float:
 	"""The scale of the 3D picture along one side of the canvas."""
 	if pixels<=0.:return 1.
-	return clampf(sqrt(limit/pixels),1./maxf(density,1.),1.)
+	return clampf(sqrt(limit/pixels),1./maxf(density,1.),top)
 
 func frame(dt: float):
 	# A long gap is a hidden tab or a dialog, not a slow picture.

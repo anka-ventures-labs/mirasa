@@ -64,7 +64,7 @@ func setup(player):
 	if tour.host and tour.host.window.attachFeel!=null:
 		hud=true
 		tour.host.window.attachFeel(JSON.stringify({"walk":nav.ready,"audio":audio.ready_to_play(),
-			"measure":measure.available(),"hide":measure.can_hide(),
+			"measure":measure.available(),"hide":measure.can_hide(),"cutaway":true,
 			"presets":measure.presets.map(func(p): return {"id":p.id,"name":p.name})}))
 
 static func closed(a) -> bool:
@@ -81,6 +81,7 @@ func command(args) -> bool:
 		"tap":tap(Vector2(args[1],args[2])*get_viewport().get_visible_rect().size)
 		"measure":
 			if args[1]:
+				tour.plan.lower()
 				stop_walking(); measure.start(); tell()
 			else:measure.stop()
 		"tool":use_tool(str(args[1]),str(args[2]))
@@ -132,7 +133,7 @@ func input(e) -> bool:
 	match e.keycode:
 		KEY_T:
 			if measure.active:measure.stop()
-			else:stop_walking(); measure.start()
+			else:tour.plan.lower(); stop_walking(); measure.start()
 		KEY_N:audio.set_muted(not audio.muted)
 		KEY_ESCAPE:
 			if not measure.active:return false
@@ -157,6 +158,9 @@ func pointer(e) -> bool:
 	return true
 
 func tap(pixel: Vector2):
+	if tour.plan.up:
+		if not tour.hud_paused:tour.plan.tap(pixel)
+		return
 	var h=tour.habitat
 	if tour.hud_paused or h.easing!=null or h.seated!=null or h.held!=null or tour.splat.showing_splat:return
 	if measure.active:

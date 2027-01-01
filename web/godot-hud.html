@@ -43,9 +43,18 @@
 </button>
 
 <div id="plan" class="hud-panel" hidden>
-  <span class="hud-panel-tag">Floor plan</span>
+  <div class="hud-plan-head">
+    <span class="hud-panel-tag">Floor plan</span>
+    <div id="plan-mode" class="hud-seg" role="group" aria-label="Floor plan view" hidden>
+      <button id="plan-3d" type="button" aria-pressed="true">3D</button>
+      <button id="plan-2d" type="button" aria-pressed="false">2D</button>
+    </div>
+  </div>
+  <p id="plan-tip" class="hud-plan-tip" hidden></p>
   <div class="hud-plan-frame"><img alt="Apartment floor plan"><span id="player"></span></div>
 </div>
+
+<div id="plan-room" class="hud-plan-room" role="status" aria-live="polite" hidden></div>
 
 <div id="hint" class="hud-hint" role="status" aria-live="polite" hidden>
   <p class="hud-hint-main"></p>

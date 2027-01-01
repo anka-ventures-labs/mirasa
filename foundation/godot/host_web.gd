@@ -26,6 +26,14 @@ func place(x: float, z: float, yaw: float):
 	place_dirty=false
 	window.placePlayer(x,z,yaw)
 
+# The player itself has closed the map ("") or changed what it shows ("2d").
+func plan(mode: String):
+	window.planState(mode)
+
+# The room that somebody points at from above, and where its name goes, as shares of the picture.
+func plan_room(id: String, x: float, y: float):
+	window.planRoom(id,x,y)
+
 # True when the page is replacing this pack with the portable one (web/pack-select.js).
 func refused(lost: Array) -> bool:
 	if lost.is_empty(): return false
