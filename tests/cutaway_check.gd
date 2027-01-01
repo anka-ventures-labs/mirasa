@@ -21,6 +21,7 @@ func settle():
 	for i in 600:
 		await process_frame
 		if plan.share==(1. if plan.rising else 0.): break
+	check(plan.share==(1. if plan.rising else 0.),"transition timed out")
 	await frames(30)
 
 func picture() -> Image:
@@ -53,7 +54,7 @@ func click(pixel: Vector2):
 func seen(f):
 	var found=null
 	for k in 81:
-		var p=Vector3(lerpf(f.min_x,f.max_x,.1+.1*(k%9)),0,lerpf(f.min_z,f.max_z,.1+.1*(k/9)))
+		var p=Vector3(lerpf(f.min_x,f.max_x,.1+.1*(k%9)),f.y,lerpf(f.min_z,f.max_z,.1+.1*(k/9)))
 		var m=plan.meant(tour.camera.unproject_position(p))
 		if m!=null and m.distance_to(p)<.02 and (found==null or tour.unit.blocked(found,.184)): found=p
 	return found
@@ -64,8 +65,9 @@ func run():
 	await frames(40)
 	plan=tour.plan
 	var calm="--reduced-motion" in OS.get_cmdline_user_args()
+	check(tour.lost.is_empty() and (not tour.spec.has("lightmap") or not tour.pages.is_empty()),"textures missing, run Godot --import first")
 	var ceiling: float=tour.spec.ceiling_height
-	check(plan.cut>=1.9 and plan.cut<=ceiling-.18,"cut at %f under %f" % [plan.cut,ceiling])
+	check(plan.cut>=1.87 and plan.cut<minf(ceiling,tour.spec.get("plan",{}).get("lowest_soffit",INF)),"cut at %f under %f" % [plan.cut,ceiling])
 	check(tour.surfaces.size()>0 and tour.surfaces.all(func(s): return s.shader==tour.SURFACE_SHADER),"shaders at the start")
 	var walls: Array=tour.wall_aabbs
 	# ---------- the way from every view, without waiting for it ----------
@@ -102,6 +104,7 @@ func run():
 			steps+=1
 		check(steps<=2 if calm else steps>10,"%d steps" % steps)
 		check(plan.up and tour.habitat.quiet and not tour.show_map,"state above")
+		var originals=plan.opened.duplicate()
 		if i==0:
 			await settle()
 			# All of the home is in the picture, and nothing more than a third of it is left empty.
@@ -138,6 +141,9 @@ func run():
 		check(tour.camera.transform.is_equal_approx(from) and is_equal_approx(tour.camera.fov,fov) and tour.look.is_equal_approx(look),
 			"not back where it was: %s %s" % [tour.camera.transform,from])
 		check(tour.surfaces.all(func(s): return s.shader==tour.SURFACE_SHADER) and is_equal_approx(tour.camera.near,.035),"shaders after")
+		check(tour.glass_shader.shader==tour.GLAZING_SHADER and tour.panels.all(func(m): return m.mat.shader==tour.MIRROR_SHADER),"glazing and mirrors restored")
+		check(plan.opened.is_empty() and originals.all(func(o): return o[0].get_surface_override_material(o[1])==o[2]),"surface overrides restored")
+		check(tour.curtains.all(func(c): return is_equal_approx(c[0].scale.y,1.)),"curtain length restored")
 		if i==0:
 			await frames(200)
 			var d=apart(first,await picture())
@@ -179,11 +185,24 @@ func run():
 		var at=tour.camera.position
 		went[id]=tour.unit.room_id_at(at)
 		check(went[id]==id,"came down in %s, not in %s" % [went[id],id])
-		check(not tour.unit.blocked(at,.17),"came down inside something in "+id)
+		check(not tour.unit.blocked(at,.184),"came down inside something in "+id)
+		check(tour.here==id and (not tour.room_views.has(id) or tour.unit.room_id_at(tour.unit.viewpoints[tour.view_index].pos)==id),"room state disagrees with landing in "+id)
 		if not tour.unit.blocked(found,.184): check(Vector2(at.x-found.x,at.z-found.z).length()<.2,"not where the click was in "+id)
 		check(absf(at.y-tour.unit.floor_height_at(at)-1.57)<.06,"eye height %f" % at.y)
 		check(tour.feel.body.distance_to(at)<.1,"the body stayed behind")
 	print("CUTAWAY rooms ",went)
+	# A door may now cover the view that was clear when the home was compiled.
+	var view=tour.unit.viewpoints[0].pos
+	var home=tour.unit.room_id_at(view)
+	plan.lift()
+	plan.to_tilt=plan.HIGH
+	await settle()
+	var pixel=tour.camera.unproject_position(Vector3(view.x,tour.unit.floor_height_at(view),view.z))
+	tour.unit.blocks["test_obstacle"]={"kind":"door","at":view,"size":Vector3(.1,2.,.1)}
+	plan.tap(pixel)
+	await settle()
+	check(not plan.up and tour.here==home and not tour.unit.blocked(tour.camera.position,.184),"blocked fallback view")
+	tour.unit.blocks.erase("test_obstacle")
 	# ---------- beside everything else ----------
 	tour.jump(0)
 	await frames(2)
@@ -193,7 +212,7 @@ func run():
 		check(not tour.feel.measure.active and plan.rising,"measuring goes on over the plan")
 		await settle()
 		tour.feel.command(["measure",true])
-		check(tour.feel.measure.active and not plan.rising,"the plan stays over the tape")
+		check(tour.feel.measure.active and not plan.up,"the plan stays over the tape")
 		await settle()
 		check(tour.habitat.quiet,"things can be used while measuring")
 		tour.feel.measure.stop()
@@ -230,6 +249,42 @@ func run():
 		var half_way=plan.share
 		plan.toggle()
 		check(plan.share==half_way and not plan.rising,"turning round leaps")
+		plan.toggle()
+		check(plan.share==half_way and plan.rising,"lifting again leaps")
+		tour.jump(0)
 		await settle()
+	var props=tour.habitat.items.filter(func(a): return a.kind=="move")
+	if props.size():
+		var item=props[0]
+		var pose=item.mesh.transform
+		tour.habitat.use(item)
+		check(tour.habitat.held==item,"nothing in hand")
+		plan.lift()
+		check(tour.habitat.held==null and item.mesh.transform.is_equal_approx(pose),"lift left a prop in hand")
+		plan.cut_short()
+	var cached=plan.sliced.size()
+	var textures=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)
+	for i in 4:
+		plan.lift()
+		for finger in 2:
+			var touch=InputEventScreenTouch.new()
+			touch.index=finger
+			touch.pressed=true
+			touch.position=Vector2(100+finger*20,100)
+			plan.input(touch)
+		check(plan.fingers.size()==2,"pinch did not start")
+		if i%2==0: tour.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+		else:
+			tour.web_action(["pause",true])
+			tour.web_action(["pause",false])
+		check(plan.fingers.is_empty(),"stale contacts after focus loss")
+		plan.cut_short()
+		check(plan.opened.is_empty() and plan.sliced.size()==cached,"materials accumulated")
+	await frames(12)
+	print("CUTAWAY texture bytes before and after four reversals ",textures," ",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED))
+	tour.splat.showing_splat=true
+	plan.lift()
+	check(not plan.up,"plan opened over splat")
+	tour.splat.showing_splat=false
 	print("CUTAWAY_PASS" if wrong==0 else "CUTAWAY_FAIL %d" % wrong)
 	quit(1 if wrong else 0)

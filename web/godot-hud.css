@@ -85,7 +85,7 @@
 #tour #plan[data-mode="3d"]{width:min(calc(100vw - 96px),318px)}
 #tour #plan[data-mode="3d"] .hud-plan-frame{display:none}
 #tour #plan[data-mode="2d"]:has(#plan-mode:not([hidden])) .hud-plan-head{padding-bottom:6px}
-#tour:has(#plan[data-mode="3d"]:not([hidden])) .hud-pad{opacity:.55}
+#tour:has(#plan[data-mode="3d"]:not([hidden])) .hud-pad{visibility:hidden;pointer-events:none}
 /* The model stands on pale paper by day, where white letters alone are hard to read. */
 #tour:has(#plan[data-mode="3d"]:not([hidden])) .hud-id{flex:0 1 auto;margin-right:auto;padding:6px 13px 7px;border-radius:var(--hud-r);background:var(--hud-glass);box-shadow:0 0 0 1px var(--hud-line);text-shadow:none}
 #tour .hud-plan-room{

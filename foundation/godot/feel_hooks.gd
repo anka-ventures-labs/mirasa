@@ -81,7 +81,7 @@ func command(args) -> bool:
 		"tap":tap(Vector2(args[1],args[2])*get_viewport().get_visible_rect().size)
 		"measure":
 			if args[1]:
-				tour.plan.lower()
+				tour.plan.cut_short()
 				stop_walking(); measure.start(); tell()
 			else:measure.stop()
 		"tool":use_tool(str(args[1]),str(args[2]))
@@ -133,7 +133,7 @@ func input(e) -> bool:
 	match e.keycode:
 		KEY_T:
 			if measure.active:measure.stop()
-			else:tour.plan.lower(); stop_walking(); measure.start()
+			else:tour.plan.cut_short(); stop_walking(); measure.start()
 		KEY_N:audio.set_muted(not audio.muted)
 		KEY_ESCAPE:
 			if not measure.active:return false
@@ -252,7 +252,7 @@ func step(dt: float) -> bool:
 	camera.position=walker.eye(tour.look.x)+tour.rail_lean()
 	camera.rotation=Vector3(tour.look.y,tour.look.x,0)
 	drawn=camera.position
-	audio.tick(dt,b)
+	audio.tick(dt,b,not tour.plan.up)
 	if ring.visible and ring_life<INF:
 		ring_life-=dt
 		if ring_life<=0.:ring.visible=false

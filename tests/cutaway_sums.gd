@@ -14,6 +14,8 @@ func run():
 	# The cut is under every door head and soffit that people have, over their heads, and never in the ceiling.
 	check(is_equal_approx(Cut.cut_height(2.73,[2.15,2.3]),2.12),"under the doors")
 	check(is_equal_approx(Cut.cut_height(3.05,[]),2.45),"without a door")
+	check(is_equal_approx(Cut.cut_height(3.05,[],1.95),1.92),"below a low soffit")
+	check(is_equal_approx(Cut.cut_height(2.73,[2.2],1.9),1.87),"lowest allowed soffit")
 	check(is_equal_approx(Cut.cut_height(2.7,[1.2]),1.9),"a hatch is no door")
 	check(Cut.cut_height(2.,[])>=1.9,"a low ceiling")
 	check(Cut.eased(0.)==0. and Cut.eased(1.)==1. and is_equal_approx(Cut.eased(.5),.5),"ease")

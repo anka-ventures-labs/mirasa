@@ -53,3 +53,27 @@ On `units/zr3-1615` (the build `aaa-v24-combined`, with these player files) and 
 - A cut edge is as sharp as the pixels, because a `discard` has no smoothed rim. On the Mac the budget in `sharp.gd` leaves no room for more.
 - A home with a room above another is cut at one height only. No unit has that yet.
 - The physical iPhone and Android checks are still to do.
+
+## Cross-family gate on 468ac18
+
+- The two sticks still accepted touches in the model. The HUD now releases both and leaves their space to the canvas until
+  2D or first person returns. Walking acceptance checks choose the sheet explicitly. Focus loss and pause clear the model's
+  touch contacts. A paused transition holds still, host jumps and closes still work, and Measure gets the camera immediately.
+- The previous idle count omitted the 400 ms audio heartbeat. The model now sends only audio changes. The page retains the
+  latest mix during decoding and resume. The test counts sound as well as HUD updates and reads rotation, zoom and scale
+  through the existing on-demand stats command. No change to the framed protocol.
+- Floor picking uses each rectangle's elevation. A moved door can obstruct even the room viewpoint, so check it before
+  jumping and search that room if needed. The compiler supplies the lowest soffit height when present. Existing frames
+  still use ceiling and door heights. This remains a single-storey model.
+- Delay carried-prop probe tracking until the room shaders are back. Preserve the first-person adaptive resolution state
+  through the lift. Capture and walk-only runs no longer allocate an unattached sharpness node.
+- Local checks before assembly included desktop, touch, framed and reduced-motion Chrome runs, native Compatibility
+  on both units, and Metal capture comparison with 975dac1. The kitchen matched byte for byte and the mirror differed by
+  one channel value of one pixel. Metal also reported seven texture RIDs on shutdown on the unmodified base.
+- Verification with the assembled player passed 271 Python tests, 73 contracts, 15 ops tests, and all four Chrome
+  cutaway scenarios. Native Metal and Compatibility checks reached every room of both units. Reported texture memory
+  stayed identical across four reversals in each case. The 1.5 second idle sample counted four sound updates in the
+  room and zero callbacks in the model.
+- The T8 timeout above was a slow-connection confirmation. The React bridge fixture now specifies an unmetered 4G
+  connection, matches the title-cased Kitchen option in a real export, and serves the mobile and desktop packs.
+  T1 through T9 passed, including mobile and desktop T8 with both the mock and the exported engine.

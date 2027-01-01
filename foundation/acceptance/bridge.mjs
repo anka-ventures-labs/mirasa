@@ -134,8 +134,9 @@ async function testStage(page, frame, mobile, shots) {
   await hit('#lights'); await frame.locator('#lights[aria-pressed=true]').waitFor()
   await hit('#drape'); await frame.locator('#drape[aria-pressed=true]').waitFor()
   await hit('#time'); await frame.locator('#time[data-period="2"]').waitFor()
-  await frame.locator('#room').selectOption({ label: 'kitchen' })
-  assert.equal(await frame.locator('#current-room').textContent(), 'kitchen')
+  const kitchen = await frame.locator('#room option').filter({ hasText: /^kitchen$/i }).textContent()
+  await frame.locator('#room').selectOption({ label: kitchen })
+  assert.equal(await frame.locator('#current-room').textContent(), kitchen)
   await hit('#dock-toggle'); await frame.locator('#dock-panel').waitFor()
   const outside = await frame.locator('#canvas').boundingBox()
   const y = outside.y + outside.height / 2
@@ -148,6 +149,7 @@ async function testStage(page, frame, mobile, shots) {
     const box = await frame.locator('#look-pad').boundingBox()
     const point = { x: box.x + 44, y: box.y + 44, id: 31 }
     await hit('#map')
+    if (await frame.locator('#plan-2d').isVisible()) await hit('#plan-2d')
     await frame.waitForFunction(() => document.querySelector('#player').style.transform)
     const mock = await frame.evaluate(() => !!window.__mockGodot)
     const turns = () => frame.evaluate(() => window.__mockGodot?.turns.length ?? document.querySelector('#player').style.transform)
@@ -297,7 +299,7 @@ const delay=${Number(delayAttachMs) || 0};delay>0?setTimeout(boot,delay):boot();
     if (exported && u.pathname.startsWith('/game/')) {
       const file = u.pathname.slice(6)
       const types = { html: 'text/html; charset=utf-8', js: 'text/javascript', wasm: 'application/wasm', pck: 'application/octet-stream', png: 'image/png', jpg: 'image/jpeg' }
-      if (!/^(?:index(?:\.[a-z0-9-]+)+|blueprint\.png|photos\/[a-f0-9]{64}\.jpg)$/.test(file)) return res.writeHead(404).end()
+      if (!/^(?:index(?:\.[a-z0-9-]+)+|unit\.(?:mobile|desktop)\.pck|blueprint\.png|photos\/[a-f0-9]{64}\.jpg)$/.test(file)) return res.writeHead(404).end()
       try {
         let body = await readFile(join(exported, file))
         if (file === 'index.html' && !body.includes('id="enfilade"')) {
@@ -659,6 +661,9 @@ addEventListener('message',e=>received.push({origin:e.origin,data:e.data}));</sc
     // T8: Real React drawer, stage, and host
     if (!existsSync(join(root, 'app/node_modules'))) throw new Error('T8 needs the packages of app/: run npm ci in app/')
     const initState = () => {
+      // This fixture enters the tour directly. Chrome can classify even loopback as 3G
+      // and insert a download confirmation before the iframe exists.
+      if (window === window.top) Object.defineProperty(navigator, 'connection', { value: { effectiveType: '4g' } })
       localStorage.setItem('mirasa.hud.hinted', '1')
       window.addEventListener('message', e => { if (e.data?.t === 'tour.state') window.lastState = e.data })
     }

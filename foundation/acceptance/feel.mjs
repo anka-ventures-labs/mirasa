@@ -335,6 +335,7 @@ async function walking(tour) {
 async function sticks(tour) {
   await tour.jump(0)
   await tour.press('#map')
+  if (await tour.view.locator('#plan-2d').isVisible()) await tour.press('#plan-2d')
   const marker = () => tour.view.locator('#player').evaluate(n => [n.style.left, n.style.top, n.style.transform].join())
   await tour.page.waitForTimeout(150)
   const before = await marker(), from = await tour.read('at'), picture = await tour.page.screenshot()

@@ -51,4 +51,6 @@ func stats(tour):
 		triangles=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
 	}
 	found.merge(tour.reflections())
+	found.plan={ "share":tour.plan.share, "turn":tour.plan.turn, "zoom":tour.plan.zoom,
+		"scale":tour.get_viewport().scaling_3d_scale, "finest":tour.sharp.finest }
 	window.tourStats=JSON.stringify(found)

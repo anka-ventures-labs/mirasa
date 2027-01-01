@@ -73,16 +73,20 @@ class `Cutaway` at the end of `foundation/godot/tour.gd`, for the Web and the Ma
   change. While nobody touches the model there is no call at all, and no `placePlayer`.
 - **In the model.** One finger or a held button turns it, from 42° to 86°. Two fingers, the wheel or a trackpad zoom, from the
   whole home to one room. A tap or click goes down to that spot, or to the room's own view where something stands in the way.
-  Time, lights and curtains work as below. `W A S D`, arrows and sticks belong to somebody in a room: the camera comes down at once
-  and the sheet shows them walking.
-- **The cut** is 3 cm under the lowest door head, so that soffits and lintels go with the ceiling. What is cut shows its inside flat,
+  Time, lights and curtains work as below. `W A S D` and arrows bring the camera down and show the walk on the sheet.
+  Both touch sticks release capture and disappear in 3D. Their areas accept gestures on the model. The sticks return in 2D
+  and in the room. Pausing clears gestures and freezes the lift. A host jump or close can still finish it while paused.
+- **The cut** starts 60 cm below the ceiling and moves down to clear door heads and the lowest soffit by 3 cm.
+  New builds with soffits include `plan.lowest_soffit` in metres. Older frames keep the ceiling and door calculation.
+  A tap uses the floor's elevation. If the tapped spot and the room's view are both blocked, the player looks for a clear spot
+  in that room and stays above if none exists. What is cut shows its inside flat,
   walls in ink and furniture in its own colour. Lamps on a cord and the landing go too. Sunlight still meets the whole home, so
   the light on the floors is the baked and the real one.
 - **The visitor stays where they stand.** Each frame `stand()` gives the camera back to their eyes, `tour.gd` does what it always does,
   and `frame()` then puts the camera on its way. So measuring, sitting and holding need no special case, but each ends before the lift.
 - **Shaders** are made from those of the rooms at the first lift, with no sampler more. Below, the rooms have their own again.
 - **Sharpness.** A cut has no smoothed rim. On an ordinary screen `sharp.gd` therefore draws the model finer than the canvas, within the
-  budget that a Retina screen uses anyway.
+  budget that a Retina screen uses anyway. The player's previous resolution budget returns on exit.
 - **`prefers-reduced-motion`**: there and back without the way.
 - **The protocol is the same.** `tour.state.map_open` is `true` for the model and for the sheet. `cmd.close_overlays` and `cmd.jump`
   go down.

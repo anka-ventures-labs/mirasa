@@ -52,7 +52,7 @@ var lit := true
 var waiting := false # Lamps that are off by day until somebody touches the switch
 var habitat = preload("res://habitat.gd").new()
 var feel = preload("res://feel_hooks.gd").new()
-var sharp = preload("res://sharp.gd").new()
+var sharp = null
 var press_at := Vector2.ZERO
 var pointer := -2
 var capture := false
@@ -130,6 +130,7 @@ func _ready():
 			# The window's size is in the screen's own pixels now.
 			get_window().size=Vector2i(get_window().size*dense)
 			get_window().move_to_center()
+		sharp=preload("res://sharp.gd").new()
 		add_child(sharp)
 	add_child(plan)
 	plan.setup(self)
@@ -162,6 +163,7 @@ func web_action(args):
 		"pause":
 			hud_paused=args[1]
 			if hud_paused:
+				plan.cancel_gesture()
 				for key in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN]:
 					if Input.is_key_pressed(key) or Input.is_physical_key_pressed(key):
 						var release=InputEventKey.new()
@@ -590,9 +592,9 @@ func lighting():
 	env.ssao_enabled=not web and not compat()
 	env.ssao_radius=.61
 	env.ssao_intensity=2.92
-	env.ssil_enabled=not web
+	env.ssil_enabled=not web and not compat()
 	env.ssil_intensity=.89
-	env.ssr_enabled=not web
+	env.ssr_enabled=not web and not compat()
 	env.glow_enabled=true
 	env.glow_intensity=.099
 	env.fog_enabled=true
@@ -952,10 +954,13 @@ func _process(dt):
 			last_period=period; last_lit=lit; last_closed=habitat.closed; last_view=view_index
 			host.sync(period,lit,habitat.closed,view_index)
 		if hud_paused:
-			plan.frame(dt)
+			plan.frame(0.)
 			return
-	if not plan.up: reflect_view()
-	track_carried()
+	if not plan.up:
+		reflect_view()
+		# A prop put back on lift may need its old room's reflection again. Only
+		# record its new position when the original shaders can be reassigned.
+		track_carried()
 	if screen and habitat.playing:
 		screen.uv1_offset=Vector3(.075+.072*sin(Time.get_ticks_msec()*.00019),.072,0)
 	if capture: return
@@ -989,6 +994,7 @@ func _process(dt):
 func _notification(what):
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		motion=Vector2.ZERO; aim=Vector2.ZERO; gaze=-1; stick=-1
+		if is_instance_valid(plan): plan.cancel_gesture()
 
 func _unhandled_input(e):
 	if hud_paused or capture or not building or splat.showing_splat or feel.pointer(e): return
@@ -1235,13 +1241,13 @@ void fragment(){
 		var doors=[]
 		for a in tour.habitat.items:
 			if a.kind=="door" and a.mesh: doors.append(a.mesh.get_aabb().end.y)
-		cut=cut_height(tour.spec.ceiling_height,doors)
+		cut=cut_height(tour.spec.ceiling_height,doors,tour.spec.get("plan",{}).get("lowest_soffit",INF))
 
 	# Just under the heads of the doors. So each doorway is a gap in its wall, and no lowered ceiling stays.
-	static func cut_height(ceiling: float, doors: Array) -> float:
+	static func cut_height(ceiling: float, doors: Array, soffit := INF) -> float:
 		var h:=ceiling-.6
 		for top in doors: h=minf(h,top-.03)
-		return clampf(h,1.9,maxf(1.9,ceiling-.18))
+		return minf(maxf(h,1.9),soffit-.03)
 
 	static func eased(t: float) -> float:
 		t=clampf(t,0.,1.)
@@ -1350,6 +1356,11 @@ void fragment(){
 		if rising: lower()
 		else: lift()
 
+	func cancel_gesture():
+		fingers.clear()
+		if tour!=null and is_instance_valid(tour.feel): tour.feel.touches.clear()
+		point_at(null)
+
 	func lift():
 		if rising or tour.splat.showing_splat: return
 		tour.feel.measure.stop()
@@ -1363,8 +1374,7 @@ void fragment(){
 		tour.gaze=-1
 		tour.feel.stop_walking()
 		tour.habitat.quiet=true
-		fingers.clear()
-		pointed=null
+		cancel_gesture()
 		rising=true
 		pace=UP
 		if not up:
@@ -1384,15 +1394,15 @@ void fragment(){
 		if not rising: return
 		rising=false
 		pace=seconds
-		point_at(null)
-		fingers.clear()
-		if tour.feel.reduced: cut_short()
+		cancel_gesture()
+		if tour.feel.reduced or tour.hud_paused: cut_short()
 
 	# Down at once, without the way.
 	func cut_short():
+		if not up: return
+		cancel_gesture()
 		rising=false
-		share=0.
-		if up: shut()
+		shut()
 
 	# The visitor chose to go down by something in the picture or on the keyboard, so the page does not know yet.
 	func tell(mode: String):
@@ -1412,6 +1422,7 @@ void fragment(){
 		if rising:
 			lower()
 			tell("")
+		elif tour.hud_paused: cut_short()
 		if up: apply()
 
 	func frame(dt: float):
@@ -1423,6 +1434,7 @@ void fragment(){
 			tour.show_map=true
 			lower(QUICK)
 			tell("2d")
+			if not up: return
 		share=move_toward(share,1. if rising else 0.,minf(dt,.05)/pace)
 		if share<=0. and not rising:
 			shut()
@@ -1517,7 +1529,7 @@ void fragment(){
 		table.visible=true
 		floor_mark.visible=true
 		# Not on the Mac, whose budget is the window itself.
-		if tour.web: tour.sharp.refine(1.6)
+		if tour.web and tour.sharp: tour.sharp.refine(1.6)
 		relight()
 
 	func stand_in(m: BaseMaterial3D) -> ShaderMaterial:
@@ -1548,7 +1560,7 @@ void fragment(){
 		floor_mark.visible=false
 		room=""
 		label()
-		tour.sharp.refine(1.)
+		if tour.web and tour.sharp: tour.sharp.refine(1.)
 		tour.env.fog_density=before.fog
 		tour.sun.directional_shadow_max_distance=before.far
 		tour.sun.directional_shadow_split_1=before.split
@@ -1652,13 +1664,21 @@ void fragment(){
 		var q=ground(pixel)
 		var top=ground(pixel,cut)
 		if q==null or top==null: return null
+		# Test the floor at its own elevation, including recessed baths and balconies.
+		var floor_hit=null
+		for r in tour.unit.floors:
+			var p=q if r.y==0. else q+(top-q)*(r.y/cut)
+			if p.x<r.min_x or p.x>r.max_x or p.z<r.min_z or p.z>r.max_z: continue
+			if floor_hit==null or p.y>floor_hit.y: floor_hit=p
+		if floor_hit!=null: q=floor_hit
 		var hit=null
 		for box in tour.wall_aabbs:
 			var low: AABB=box
+			if low.position.y>=cut: continue
 			low.size.y=minf(low.size.y,cut-low.position.y)
 			var p=low.intersects_segment(top,q)
 			if p!=null and (hit==null or p.distance_squared_to(top)<hit.distance_squared_to(top)): hit=p
-		if hit==null: return q
+		if hit==null: return floor_hit
 		var back=(tour.camera.position-hit).slide(Vector3.UP).normalized()
 		return Vector3(hit.x,0,hit.z)+back*.3
 
@@ -1707,7 +1727,8 @@ void fragment(){
 		var id=tour.unit.room_id_at(q)
 		if id=="": return
 		if tour.unit.blocked(q,BODY):
-			if tour.room_views.has(id):
+			# Doors and sliders can have moved since the views were compiled.
+			if tour.room_views.has(id) and not tour.unit.blocked(tour.unit.viewpoints[tour.room_views[id]].pos,BODY):
 				tour.jump(tour.room_views[id])
 				return
 			q=free_spot(id,q)
@@ -1729,7 +1750,7 @@ void fragment(){
 			for x in range(1,20):
 				for z in range(1,20):
 					var p=Vector3(lerpf(r.min_x,r.max_x,x*.05),0,lerpf(r.min_z,r.max_z,z*.05))
-					if (best==null or p.distance_squared_to(near_to)<best.distance_squared_to(near_to)) and not tour.unit.blocked(p,BODY): best=p
+					if (best==null or p.distance_squared_to(near_to)<best.distance_squared_to(near_to)) and tour.unit.room_id_at(p)==id and not tour.unit.blocked(p,BODY): best=p
 		return best
 
 	# Which way to face there: into the length of the room, and of two such ways the one that the picture looked.

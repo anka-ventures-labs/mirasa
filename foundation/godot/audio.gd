@@ -101,7 +101,7 @@ func jumped():
 	settle=2
 	age=PERIOD
 
-func tick(dt: float, body: Vector3):
+func tick(dt: float, body: Vector3, heartbeat := true):
 	if manifest==null or paused:return
 	for a in door_items:
 		var was=last[a.node]
@@ -133,7 +133,7 @@ func tick(dt: float, body: Vector3):
 		settle-=1
 		age=0.
 		level(body)
-	elif page and age>=IDLE_PERIOD:
+	elif page and heartbeat and age>=IDLE_PERIOD:
 		age=0.
 		page.soundTick(cp.x,cp.y,cp.z,cr.x,mix.room,mix.bath,mix.breeze,mix.open)
 

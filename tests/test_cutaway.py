@@ -6,6 +6,7 @@ Two more checks need a finished build and are run by hand (docs/HUD.md, "The pla
 tests/cutaway_check.gd in the native player and tests/cutaway_web.mjs in a browser.
 """
 
+import json
 import re
 import shutil
 import subprocess
@@ -15,7 +16,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from foundation.compile import RUNTIME
+from foundation.compile import RUNTIME, draw, project_frame
 
 ROOT = Path(__file__).resolve().parents[1]
 TOUR = (ROOT / "foundation/godot/tour.gd").read_text()
@@ -61,6 +62,14 @@ class PlayerTest(unittest.TestCase):
 
 
 class ShaderTest(unittest.TestCase):
+    def test_lowest_soffit_reaches_the_player(self):
+        unit = json.loads((ROOT / "units/_smoke/blueprint.json").read_text())
+        room = unit["rooms"][0]
+        room["soffits"] = [dict(rect, height=h) for rect, h in zip(room["rects"], [2.3, 1.95])]
+        scene, rects, _ = draw(unit, None)
+        project_frame(scene, unit, rects)
+        self.assertEqual(1.95, scene.spec["plan"]["lowest_soffit"])
+
     def test_the_rooms_gain_no_sampler(self):
         # A phone has sixteen texture units, and Godot takes some of them for itself.
         code = (ROOT / "foundation/godot/surface.gdshader").read_text()

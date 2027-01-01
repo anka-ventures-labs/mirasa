@@ -21,6 +21,7 @@ var seen := -60 # The first frames still load
 var before := 0. # Seconds a frame took before the last step down
 var settled := false
 var finest := 1. # More than one is finer than the canvas
+var walking := {} # The open model can be much more expensive than one room.
 
 func _ready():
 	most=MOST["native" if not OS.has_feature("web") else "touch" if DisplayServer.is_touchscreen_available() else "web"]
@@ -36,9 +37,19 @@ func fit():
 func refine(to: float):
 	if finest==to:return
 	finest=to
-	seen=-SETTLE
-	spent=0.
-	before=0.
+	if to>1.:
+		walking={ "most":most, "settled":settled, "before":before, "spent":spent, "seen":seen }
+		settled=false
+		seen=-SETTLE
+		spent=0.
+		before=0.
+	else:
+		most=walking.most
+		settled=walking.settled
+		before=walking.before
+		spent=walking.spent
+		seen=walking.seen
+		walking.clear()
 	fit()
 
 static func share(pixels: float, density: float, limit: float, top := 1.) -> float:

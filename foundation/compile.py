@@ -244,6 +244,10 @@ def project_frame(s, unit, rects):
             for item in unit.get("props", [])
         ],
     )
+    # A low soffit can cover a whole room even after the door heads have been cut away.
+    soffits = [q["height"] for room in unit["rooms"] for q in room.get("soffits", [])]
+    if soffits:
+        spec["plan"]["lowest_soffit"] = min(soffits)
 
 
 # ---------- plans ----------

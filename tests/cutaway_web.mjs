@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { mkdir, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { launch, serve, settleFrames, touchSession, waitReady, watchErrors } from '../foundation/acceptance/chrome.mjs'
+import { keepCommand, launch, serve as serveBuild, settleFrames, touchSession, waitReady, watchErrors } from '../foundation/acceptance/chrome.mjs'
 
 const build = resolve(process.argv[2])
 const wanted = process.argv.slice(3)
@@ -18,6 +18,12 @@ const nameOf = (id, locale) => frame.rooms.find(r => r.id === id).names[locale]
 await mkdir(shots, { recursive: true })
 
 const errors = []
+const servers = []
+async function serve(...args) {
+  const server = await serveBuild(...args)
+  servers.push(server)
+  return server
+}
 const browser = await launch()
 const pass = (part, text) => console.log('PASS', part, text)
 
@@ -25,7 +31,7 @@ const pass = (part, text) => console.log('PASS', part, text)
 const spy = target => target.evaluate(() => {
   window.calls = {}
   window.pointed = ''
-  for (const name of ['placePlayer', 'syncTour', 'planRoom', 'planState', 'showAction']) {
+  for (const name of ['placePlayer', 'syncTour', 'planRoom', 'planState', 'showAction', 'soundTick', 'soundEvent', 'soundLoop', 'measureState', 'showNotice']) {
     const real = window[name]
     window[name] = (...a) => {
       calls[name] = (calls[name] || 0) + 1
@@ -40,6 +46,18 @@ const counted = async (page, target, ms = 1500) => {
   return target.evaluate(() => calls)
 }
 const wait = (target, fn, arg, timeout = 15000) => target.waitForFunction(fn, arg, { timeout })
+const camera = target => target.evaluate(() => { tourCommand('stats'); return JSON.parse(tourStats).plan })
+const atHeight = (target, share) => wait(target, share => {
+  tourCommand('stats')
+  return JSON.parse(tourStats).plan.share === share
+}, share)
+async function watchRenderer(page) {
+  page.on('console', m => {
+    if (/SHADER ERROR|SCRIPT ERROR|shader.*(failed|warning)|WebGL.*CONTEXT_LOST/i.test(m.text())) errors.push(m.text())
+  })
+  await page.addInitScript(keepCommand)
+  await page.addInitScript(() => addEventListener('webglcontextlost', () => console.error('WebGL context lost'), true))
+}
 
 // Moves the pointer over the picture until the player names a room, and answers where each one was found.
 async function findRooms(page, target, area, step = 44) {
@@ -80,6 +98,8 @@ async function open(part, options, path = '/') {
   const context = await browser.newContext({ deviceScaleFactor: 1, locale: 'en-US', ...options })
   const site = await serve(join(build, 'godot'))
   const page = await context.newPage()
+  await watchRenderer(page)
+  page.on('request', r => { if (new URL(r.url()).pathname === '/hosts.json') errors.push('standalone requested hosts') })
   watchErrors(page, errors, part + ': ')
   const ready = waitReady(page)
   await page.goto(site.origin + path)
@@ -102,6 +122,9 @@ const parts = {
   async desktop() {
     const view = { width: 1280, height: 800 }
     const { page, close } = await open('desktop', { viewport: view })
+    const walking = await counted(page, page)
+    assert((walking.soundTick ?? 0) <= 4 && Object.keys(walking).every(k => k === 'soundTick'), JSON.stringify(walking))
+    pass('D0', `1.5 s idle in the room: ${JSON.stringify(walking)}`)
     await page.screenshot({ path: join(shots, 'desktop-before.png') })
     const pressed = id => page.locator(id).getAttribute('aria-pressed')
     await page.click('#map')
@@ -117,7 +140,7 @@ const parts = {
     pass('D1', `Map lifts the camera, over the home after ${took} ms`)
 
     const idle = await counted(page, page)
-    assert(Object.values(idle).reduce((a, b) => a + b, 0) <= 1, `calls while nothing happens: ${JSON.stringify(idle)}`)
+    assert.deepEqual(idle, {})
     pass('D2', `1.5 s above without a hand on it: ${JSON.stringify(idle)}`)
 
     const found = await findRooms(page, page, { x: 200, y: 60, width: 880, height: 680 })
@@ -133,15 +156,16 @@ const parts = {
     pass('D3', `names under the pointer: ${Object.keys(found).join(', ')}`)
 
     // Turning is no click, and the pill goes away with the turn.
-    const before = await page.screenshot()
+    const before = await camera(page)
     await page.mouse.down()
     for (let i = 1; i <= 8; i++) await page.mouse.move(at[0] + i * 22, at[1] + i * 24)
     await page.mouse.up()
     await page.waitForTimeout(700)
-    assert(!before.equals(await page.screenshot()), 'a drag does not turn the home')
+    assert(Math.abs((await camera(page)).turn - before.turn) > .1, 'a drag does not turn the home')
     assert.equal(await pressed('#plan-3d'), 'true', 'a drag went down into a room')
     for (let i = 0; i < 14; i++) await page.mouse.wheel(0, -120)
     await page.waitForTimeout(700)
+    assert((await camera(page)).zoom < .9, 'wheel did not zoom')
     await page.screenshot({ path: join(shots, 'desktop-3d-close.png') })
     for (let i = 0; i < 20; i++) await page.mouse.wheel(0, 120)
     for (let k = 0; k < 2; k++) await page.keyboard.press('l')
@@ -156,7 +180,7 @@ const parts = {
     await page.click('#plan-2d')
     assert(await page.locator('#plan img').isVisible() && await pressed('#map') === 'true')
     await wait(page, () => document.querySelector('#player').style.left || document.querySelector('#player').style.transform)
-    await page.waitForTimeout(2600)
+    await atHeight(page, 0)
     await page.screenshot({ path: join(shots, 'desktop-2d.png') })
     const dot = () => page.locator('#player').getAttribute('style')
     const stood = await dot()
@@ -166,33 +190,33 @@ const parts = {
     await arrive(page, page, [view.width / 2, view.height / 2])
     pass('D5', '3D to 2D with the living dot, and back')
 
-    const again = await findRooms(page, page, { x: 200, y: 60, width: 880, height: 680 })
-    const spot = middle(again[target])
-    await page.mouse.click(...spot)
+    await atHeight(page, 1)
+    await page.mouse.move(...at)
+    await wait(page, id => pointed === id, target)
+    await page.mouse.click(...at)
     await wait(page, () => document.querySelector('#plan').hidden)
     assert.equal(await pressed('#map'), 'false')
-    await page.waitForTimeout(2200)
+    await atHeight(page, 0)
     assert.equal(roomOfView(await hereIs(page)), target, 'the click ended in another room')
     await page.mouse.move(4, 400)
     await page.screenshot({ path: join(shots, 'desktop-after-click.png') })
     pass('D6', `a click on ${target} goes down into it`)
 
-    if (await page.locator('#measure').isVisible()) {
+    if (await page.locator('#measure').evaluate(e => !e.hidden)) {
       await page.keyboard.press('m'); await page.waitForTimeout(400)
       await page.keyboard.press('t'); await page.waitForTimeout(300)
       assert(!await page.locator('#plan').isVisible() && await page.locator('#ruler').isVisible(), 'Measure closes Map')
       await page.keyboard.press('m'); await page.waitForTimeout(300)
       assert(await page.locator('#plan').isVisible() && !await page.locator('#ruler').isVisible(), 'Map closes Measure')
     } else await page.keyboard.press('m')
-    await page.waitForTimeout(1900)
-    await page.keyboard.press('Escape'); await page.waitForTimeout(150)
-    if (await page.locator('#plan').isVisible()) await page.keyboard.press('m')
+    await atHeight(page, 1)
+    await page.keyboard.press('Escape')
     assert(!await page.locator('#plan').isVisible())
     pass('D7', 'Map and Measure leave room for each other')
 
     // Walking belongs to somebody in the room: down at once, and the sheet shows the walk.
-    await page.waitForTimeout(1700)
-    await page.keyboard.press('m'); await page.waitForTimeout(1900)
+    await atHeight(page, 0)
+    await page.keyboard.press('m'); await atHeight(page, 1)
     await page.keyboard.down('w'); await page.waitForTimeout(250); await page.keyboard.up('w')
     await wait(page, () => document.querySelector('#plan').dataset.mode === '2d' && !document.querySelector('#plan').hidden)
     await page.keyboard.press('m')
@@ -207,6 +231,17 @@ const parts = {
   async mobile() {
     const { page, close } = await open('mobile', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }, '/?lang=vi')
     const send = await touchSession(page)
+    const pads = ['#pad', '#look-pad']
+    const centres = await Promise.all(pads.map(async id => {
+      const b = await page.locator(id).boundingBox()
+      return [b.x + b.width / 2, b.y + b.height / 2]
+    }))
+    async function checkPads(visible) {
+      for (const [i, id] of pads.entries()) {
+        assert.equal(await page.locator(id).isVisible(), visible, id)
+        assert.equal(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).id, centres[i]), visible ? id.slice(1) : 'canvas')
+      }
+    }
     const finger = (x, y, id = 0) => ({ x, y, id })
     const tap = async (x, y) => { await send('touchStart', [finger(x, y)]); await page.waitForTimeout(60); await send('touchEnd') }
     const dragTo = async (from, to, n = 8) => {
@@ -218,7 +253,10 @@ const parts = {
       await send('touchEnd')
     }
     await page.tap('#map')
-    await page.waitForTimeout(2600)
+    await atHeight(page, 1)
+    await checkPads(false)
+    const model = await camera(page)
+    assert(390 * 844 * 4 * model.scale ** 2 <= 1600001, 'phone pixel budget exceeded')
     await isPicture(page)
     const vi = await page.evaluate(() => document.documentElement.lang)
     assert.equal(vi, 'vi')
@@ -233,25 +271,34 @@ const parts = {
     assert.deepEqual(small, { wide: false, apart: true, inside: true })
     pass('M1', 'the home stands up on a phone, in Vietnamese')
 
-    const still = await page.screenshot()
+    // Lose the release events in Godot, then resume with just one finger.
+    await send('touchStart', [finger(170, 400), finger(220, 440, 1)])
+    await settleFrames(page, 2)
+    await page.evaluate(() => dispatchEvent(new Event('blur')))
+    await send('touchEnd')
+    await settleFrames(page, 2)
+    await page.evaluate(() => dispatchEvent(new Event('focus')))
     await dragTo([finger(180, 420)], [finger(290, 500)])
     await page.waitForTimeout(600)
-    assert(!still.equals(await page.screenshot()), 'one finger does not turn the home')
-    const turned = await page.screenshot()
+    const turned = await camera(page)
+    assert(Math.abs(model.turn - turned.turn) > .1, 'one finger does not turn the home')
     await dragTo([finger(170, 400, 0), finger(220, 440, 1)], [finger(60, 290, 0), finger(330, 560, 1)], 12)
     await page.waitForTimeout(700)
-    assert(!turned.equals(await page.screenshot({ path: join(shots, 'mobile-3d-close.png') })), 'two fingers do not zoom')
+    assert((await camera(page)).zoom < turned.zoom * .9, 'two fingers do not zoom')
+    await page.screenshot({ path: join(shots, 'mobile-3d-close.png') })
     await dragTo([finger(60, 290, 0), finger(330, 560, 1)], [finger(175, 405, 0), finger(215, 435, 1)], 12)
     await page.waitForTimeout(700)
     assert(!await page.evaluate(() => document.querySelector('#plan').hidden), 'a gesture went down into a room')
     pass('M2', 'one finger turns, two zoom')
 
     await page.tap('#plan-2d')
-    await page.waitForTimeout(1900)
+    await atHeight(page, 0)
+    await checkPads(true)
     assert(await page.locator('#plan img').isVisible())
     await page.screenshot({ path: join(shots, 'mobile-2d.png') })
     await page.tap('#plan-3d')
-    await page.waitForTimeout(2400)
+    await atHeight(page, 1)
+    await checkPads(false)
     for (let i = 0; i < 2; i++) await page.evaluate(() => document.querySelector('#time').click())
     await page.waitForTimeout(700)
     await page.screenshot({ path: join(shots, 'mobile-3d-night.png') })
@@ -264,10 +311,10 @@ const parts = {
       if (down = await page.evaluate(() => document.querySelector('#plan').hidden)) break
     }
     assert(down, 'a tap does not go down')
-    await page.waitForTimeout(2200)
+    await atHeight(page, 0)
     await page.screenshot({ path: join(shots, 'mobile-after-tap.png') })
-    const pads = await page.evaluate(() => getComputedStyle(document.querySelector('#pad')).opacity)
-    assert.equal(pads, '1')
+    await checkPads(true)
+    assert.equal((await camera(page)).finest, 1)
     pass('M3', 'sheet, night, and a tap down into ' + roomOfView(await hereIs(page)))
     await close()
   },
@@ -293,6 +340,7 @@ if(e.data.t==='tour.hello')f.contentWindow.postMessage({p:'mirasa.tour/1',t:'hos
     origins = [host.origin]
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
     const page = await context.newPage()
+    await watchRenderer(page)
     page.on('pageerror', e => errors.push('framed: ' + e.message))
     page.on('console', m => { if (m.type() === 'error') errors.push('framed: ' + m.text()) })
     const ready = waitReady(page)
@@ -346,6 +394,27 @@ if(e.data.t==='tour.hello')f.contentWindow.postMessage({p:'mirasa.tour/1',t:'hos
     await inner.click('#map')
     await mapIs(false)
     pass('F3', 'pause, resume and time of day leave it open')
+    await atHeight(inner, 0)
+    await inner.click('#map')
+    await mapIs(true)
+    await wait(inner, () => { tourCommand('stats'); return JSON.parse(tourStats).plan.share > 0 })
+    await say('cmd.pause', { reason: 'host', on: true })
+    const paused = await camera(inner)
+    assert(paused.share > 0 && paused.share < 1)
+    await settleFrames(inner, 8)
+    assert.equal((await camera(inner)).share, paused.share)
+    await say('cmd.jump', { view_id: frame.views[0][0] })
+    await mapIs(false)
+    await atHeight(inner, 0)
+    await say('cmd.pause', { reason: 'host', on: false })
+    await inner.click('#map')
+    await mapIs(true)
+    await say('cmd.close_overlays')
+    await say('cmd.jump', { view_id: frame.views[other][0] })
+    await mapIs(false)
+    await atHeight(inner, 0)
+    await wait(page, id => got.filter(m => m.t === 'tour.state').at(-1)?.view_id === id, frame.views[other][0])
+    pass('F4', 'pause and jump during lift, close and jump while descending')
     await context.close(); tour.close(); host.close()
   },
 
@@ -353,11 +422,12 @@ if(e.data.t==='tour.hello')f.contentWindow.postMessage({p:'mirasa.tour/1',t:'hos
     const { page, close } = await open('calm', { viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })
     await page.mouse.move(600, 400)
     await page.keyboard.press('m')
+    assert.equal((await camera(page)).share, 1, 'reduced motion still animates the lift')
     const took = await arrive(page, page, [640, 420])
-    assert(took < 700, `${took} ms for somebody who asked for no motion`)
     const first = await page.screenshot({ path: join(shots, 'calm-3d.png') })
     await isPicture(page)
     await page.keyboard.press('m')
+    assert.equal((await camera(page)).share, 0, 'reduced motion still animates the return')
     await settleFrames(page, 20)
     await page.mouse.move(4, 400)
     await page.waitForTimeout(200)
@@ -374,4 +444,5 @@ try {
   console.log('Cutaway in the browser PASSED', (wanted.length ? wanted : Object.keys(parts)).join(' '))
 } finally {
   await browser.close()
+  for (const server of servers) server.close()
 }

@@ -385,6 +385,7 @@
       const Context = window.AudioContext || window.webkitAudioContext
       const FADE = 0.2, SHOTS = 8
       let ctx = null, master = null, clips = null, asked = '', muted = store.get('muted') === '1'
+      let pendingMix = null
       let lx = NaN, ly = NaN, lz = NaN, lyaw = NaN
       const buffers = new Map(), beds = new Map(), loops = new Map(), shots = new Set()
       // iOS treats Web-Audio-only pages as ambient (muted by silent switch). A looping silent
@@ -430,6 +431,7 @@
             master.gain.linearRampToValueAtTime(1, now + FADE)
             if (carrier?.paused) carrier.play().catch(() => {})
             load()
+            if (pendingMix && clips) window.soundTick(...pendingMix)
           } else {
             ctx.resume().catch(() => {})
           }
@@ -476,6 +478,7 @@
         clips = manifest.clips
         lx = ly = lz = lyaw = NaN
         for (const node of loops.keys()) flow(node)
+        if (pendingMix) window.soundTick(...pendingMix)
       }
       function source(name, out) {
         const s = ctx.createBufferSource(), loop = clips[name].loop?.[asked]
@@ -526,7 +529,9 @@
         l.source.start()
       }
       window.soundTick = (x, y, z, yaw, room, bath, breeze, open) => {
-        if (!clips || !audible()) return
+        // A still cutaway sends no heartbeat. Keep the last mix through decoding and resume.
+        if (!clips || !audible()) { pendingMix = [x, y, z, yaw, room, bath, breeze, open]; return }
+        pendingMix = null
         if (Math.abs(x - lx) > 1e-4 || Math.abs(y - ly) > 1e-4 || Math.abs(z - lz) > 1e-4 || Math.abs(yaw - lyaw) > 1e-4 || Number.isNaN(lx)) {
           lx = x; ly = y; lz = z; lyaw = yaw
           const l = ctx.listener, fx = -Math.sin(yaw), fz = -Math.cos(yaw)
@@ -835,6 +840,7 @@
     mapBtn.hidden = false
     function showMap(mode) {
       const wasOpen = !plan.hidden, on = Boolean(mode)
+      if (mode === '3d' || (wasOpen && plan.dataset.mode === '3d')) release()
       if (on) { dismissHint(); setHidden(nudgeEl, true); plan.dataset.mode = mode }
       setHidden(plan, !on)
       setAttr(mapBtn, 'aria-pressed', on)
