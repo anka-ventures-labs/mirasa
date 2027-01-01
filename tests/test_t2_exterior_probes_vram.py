@@ -504,12 +504,17 @@ class SelectionTests(unittest.TestCase):
             ("unit.mobile.pck", dict(extensions=both, broken=[0x8DBD])),
             ("index.pck", dict(extensions=both, broken=[0x8DBD, 0x9278])),
             ("index.pck", dict(extensions=both, hash="#pack=portable")),
+            ("unit.mobile.pck", dict(extensions=both, hash="#pack=mobile")),
+            ("unit.desktop.pck", dict(extensions=both, touch=True, hash="#lang=vi&pack=desktop")),
+            # A forced pack still has to decode, even if the other family would work.
+            ("index.pck", dict(extensions=both, hash="#pack=mobile", broken=[0x9272])),
+            ("index.pck", dict(extensions=both, hash="#pack=desktop", broken=[0x83F3])),
         )
         for (want, setup), got in zip(cases, self.pick_all([s for _, s in cases]), strict=True):
             self.assertEqual(got["first"], want, setup)
 
     def test_context_is_released_and_restart_happens_once(self):
-        got = self.pick(extensions=self.S3TC, hash="#lang=vi")
+        got = self.pick(extensions=self.S3TC, hash="#pack=desktop&lang=vi")
         self.assertEqual((got["lost"], got["reloads"], got["answers"]), (1, 1, [True, True]))
         self.assertEqual(got["hash"], "#lang=vi&pack=portable")
         again = self.pick(extensions=self.S3TC, hash=got["hash"])

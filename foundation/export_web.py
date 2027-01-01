@@ -275,8 +275,8 @@ textures/vram_compression/import_s3tc_bptc={flag(s3tc)}
 textures/vram_compression/import_etc2_astc={flag(etc2)}
 """
     )
-    # 1 is binary tokens as they are. With 2 Godot compresses them itself and Brotli can add nothing:
-    # the same scripts then travel 57 KB heavier in every pack.
+    # Keep binary tokens uncompressed so Brotli can compress across scripts.
+    # The January 2027 comparison saved 56–70 KB per delivered pack vs mode 2, at 464 KB more decoded.
     (dest / "export_presets.cfg").write_text(f'''[preset.0]
 name="Web"
 platform="Web"
