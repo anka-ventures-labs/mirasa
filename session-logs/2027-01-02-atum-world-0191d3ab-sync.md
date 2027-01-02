@@ -154,6 +154,13 @@ Item 7 is advice only. None of those upstream changes went into the vendored tre
 - The isolated ops run skips two app-dependent cases. All 15 ran in the existing checkout with dependencies after
   confirming identical clean app and ops trees. No packages were installed in those directories.
 
+## Round 8 pin bump (`b35a4242`, 2 January 2027)
+
+- Advanced `foundation/atum/revision.json` from `34d9923d4fd6683813b33c97c72ba6a2bf8c4a84` to
+  `b35a4242ea70a4c7ea116dd98a8a2b9bc4cb3e9f` (Atum World PR #158).
+- All 80 vendored files in `TAKES` are byte-identical (`FILES OK: 80 file(s) self-contained`,
+  `SYNC_OK b35a4242ea70a4c7ea116dd98a8a2b9bc4cb3e9f`); no rebuild or republish needed.
+
 ## Round 5: Atum World 34d9923d
 
 Pinned to `34d9923d4fd6683813b33c97c72ba6a2bf8c4a84` (Atum World PR #153), which has the repairs for faults 1 to 6 above.
