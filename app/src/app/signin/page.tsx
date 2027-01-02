@@ -3,6 +3,8 @@ import { cookies, headers } from "next/headers";
 import Link from "next/link";
 import { AccountShell } from "@/components/account/AccountShell";
 import { SignInCard } from "@/components/account/SignInCard";
+import { atumIdAvailability } from "@/lib/atum/config";
+import { COOKIES } from "@/lib/atum/http";
 import { isPilotOwnerOnlyMode } from "@/lib/auth/email-canonical";
 import { isGoogleOAuthEnabled } from "@/lib/auth/better-auth";
 import { getListingPageConfig } from "@/lib/listings/config";
@@ -45,7 +47,8 @@ export async function generateMetadata({ searchParams }: { searchParams: SearchP
 
 /**
  * `/signin` (B2). `?next=` is a same-origin path (default `/account`), `?ref=` a
- * referral code to capture as first touch, `?complete=1` the Google return.
+ * referral code to capture as first touch, `?complete=1` the Google return, and
+ * `?atum_connect=1` someone who came from Atum and already has a Mirasa account.
  * A visitor who already holds a verified session goes straight to completion.
  */
 export default async function SignInPage({ searchParams }: { searchParams: SearchParams }) {
@@ -54,7 +57,9 @@ export default async function SignInPage({ searchParams }: { searchParams: Searc
   const copy = getCopy(locale);
   const next = safeNextPath(first(sp.next)) ?? "/account";
   const user = await resolveAuthUserFromHeaders(await headers());
-  const firstTouch = readFirstTouch(await cookies());
+  const jar = await cookies();
+  const firstTouch = readFirstTouch(jar);
+  const atum = atumIdAvailability(jar.get(COOKIES.founder)?.value);
   const config = getListingPageConfig();
   const googleEnabled = isGoogleOAuthEnabled();
   const subtitle = signinSubtitle(next, googleEnabled, copy.auth_account.signin);
@@ -95,6 +100,11 @@ export default async function SignInPage({ searchParams }: { searchParams: Searc
         subtitle={subtitle}
         inviteOnly={isPilotOwnerOnlyMode()}
         legal={{ privacy: localizedPath("/privacy", locale), terms: localizedPath("/terms", locale) }}
+        atum={{
+          ...atum,
+          connect: atum.enabled && first(sp.atum_connect) === "1" && jar.has(COOKIES.link),
+          copy: copy.auth_account.atum,
+        }}
         turnstileSiteKey={config.turnstileSiteKey}
         turnstileAction={process.env.TURNSTILE_EXPECTED_ACTION?.trim() || "email_otp_send"}
         alreadySignedIn={Boolean(user?.emailVerified)}

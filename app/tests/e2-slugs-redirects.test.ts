@@ -309,7 +309,7 @@ describe.skipIf(!PG_AVAILABLE)("E2 slugs and redirects on real PG17", () => {
     await seed.query(`INSERT INTO public.app_config (key, value) VALUES ('pilot_listing_slug', '"zr3-1615"') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
     await putObjects(`public/tours/${PILOT}/${v1.sha}/`, v1);
     await putObjects(`public/tours/${BROKER_ID}/${vb.sha}/`, vb);
-    expect(await migrate("mirasa", upTo("migrations-before", (v) => v < E2 || v >= "021"))).toMatchObject({ newlyApplied: 4 });
+    expect(await migrate("mirasa", upTo("migrations-before", (v) => v < E2 || v.startsWith("021")))).toMatchObject({ newlyApplied: 4 });
     dossiersBefore = await storedDossiers(seed);
     viewBefore = await viewShape(seed);
     await seed.end();

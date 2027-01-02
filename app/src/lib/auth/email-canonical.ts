@@ -83,7 +83,7 @@ export function resolveIdentityPepper(): string {
 }
 
 export function computeIdentityClaimHash(
-  kind: "email" | "zalo_uid" | "phone",
+  kind: "email" | "zalo_uid" | "phone" | "atum",
   canonicalValue: string,
   pepper = resolveIdentityPepper(),
 ): Buffer {

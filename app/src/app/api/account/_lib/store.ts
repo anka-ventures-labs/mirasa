@@ -22,7 +22,8 @@ export interface AccountRow {
 
 export interface BootstrapPendingAccountInput {
   readonly authUserId: string;
-  readonly email: string;
+  /** Null for an account without one (created with Atum). */
+  readonly email: string | null;
   readonly displayName: string | null;
   readonly locale: Locale;
   /** First-touch snapshot; frozen by SQL on first insert only. */
@@ -48,6 +49,8 @@ export interface AccountStore {
   bootstrapPendingAccount(input: BootstrapPendingAccountInput): Promise<string>;
   /** `google` when the verified user has a Google provider row, else `email_otp`. */
   resolveVerifiedVia(authUserId: string): Promise<"google" | "email_otp">;
+  /** The linked Atum identity behind a user that Atum created, or null. */
+  findAtumSubject(authUserId: string): Promise<string | null>;
   completeSignup(input: CompleteAccountSignupInput): Promise<CompleteAccountSignupResult>;
   /** Idempotent on `changeId`; a repeat is a no-op (never revives a withdrawal). */
   recordSignupConsent(receipt: SignupConsentReceipt): Promise<void>;
@@ -165,6 +168,14 @@ export function createPgAccountStore(pools: PgAccountStorePools = {}): AccountSt
         [authUserId],
       );
       return res.rows.length > 0 ? "google" : "email_otp";
+    },
+
+    async findAtumSubject(authUserId) {
+      const res = await auth().query<{ subject: string | null }>(
+        `SELECT public.atum_id_signup_subject($1) AS subject`,
+        [authUserId],
+      );
+      return res.rows[0]?.subject ?? null;
     },
 
     completeSignup(input) {

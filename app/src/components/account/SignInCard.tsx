@@ -15,6 +15,7 @@ import { completeAccountSignup } from "@/lib/listings/client-api";
 import type { CopyDictionary } from "@/lib/listings/copy";
 import { interpolate } from "@/lib/listings/interpolate";
 import type { Locale } from "@/lib/listings/schema";
+import { openAtum } from "./atum-client";
 
 type SigninCopy = CopyDictionary["auth_account"]["signin"];
 type CommonCopy = CopyDictionary["common"];
@@ -24,6 +25,8 @@ export type SignInCardProps = {
   /** Safe same-origin path to return to. */
   next: string;
   googleEnabled: boolean;
+  /** "Continue with Atum". `connect`: this sign-in finishes connecting an Atum account. */
+  atum: { enabled: boolean; recoveryOnly: boolean; connect: boolean; copy: CopyDictionary["auth_account"]["atum"] };
   turnstileSiteKey: string;
   turnstileAction: string;
   /** A verified session already exists (e.g. back from Google): just complete. */
@@ -47,7 +50,7 @@ export type SignInCardProps = {
   };
 };
 
-type Phase = "email" | "sending" | "otp" | "verifying" | "completing";
+type Phase = "email" | "sending" | "otp" | "verifying" | "completing" | "atum";
 
 const IN_APP_BROWSER = /FBAN|FBAV|FB_IAB|Instagram|Zalo|TikTok|musical_ly|Line\/|KAKAOTALK|; wv\)/i;
 
@@ -78,6 +81,7 @@ export function SignInCard({
   locale,
   next,
   googleEnabled,
+  atum,
   turnstileSiteKey,
   turnstileAction,
   alreadySignedIn,
@@ -133,7 +137,7 @@ export function SignInCard({
     setCompleteFailed(false);
     const outcome = await completeAccountSignup(locale);
     if (outcome.kind === "completed") {
-      window.location.replace(next);
+      window.location.replace(atum.connect ? `/signin/atum${locale === "en" ? "?lang=en" : ""}` : next);
       return;
     }
     if (outcome.kind === "unauthenticated") {
@@ -142,7 +146,7 @@ export function SignInCard({
     }
     setError(outcome.kind === "rate_limited" ? copy.common.rate_limited : copy.common.unknown_error);
     setCompleteFailed(true);
-  }, [locale, next, copy.common.rate_limited, copy.common.unknown_error]);
+  }, [locale, next, atum.connect, copy.common.rate_limited, copy.common.unknown_error]);
 
   useEffect(() => {
     if (alreadySignedIn) void finish();
@@ -216,9 +220,11 @@ export function SignInCard({
   const google = async () => {
     setError(null);
     const params = new URLSearchParams({ complete: "1", next });
-    if (locale === "en") params.set("lang", "en");
     const failure = new URLSearchParams({ error: "provider", next });
-    if (locale === "en") failure.set("lang", "en");
+    for (const query of [params, failure]) {
+      if (atum.connect) query.set("atum_connect", "1");
+      if (locale === "en") query.set("lang", "en");
+    }
     try {
       const res = await authPost("/sign-in/social", {
         provider: "google",
@@ -236,7 +242,15 @@ export function SignInCard({
     }
   };
 
-  const busy = phase === "sending" || phase === "verifying" || phase === "completing";
+  const continueWithAtum = async () => {
+    setError(null);
+    setPhase("atum");
+    const step = await openAtum("login", next, locale);
+    setError(atum.copy.messages[step.state === "message" ? step.code : "unavailable"].title);
+    setPhase("email");
+  };
+
+  const busy = phase === "sending" || phase === "verifying" || phase === "completing" || phase === "atum";
   const googleFirst = googleEnabled && !inApp;
 
   return (
@@ -289,6 +303,15 @@ export function SignInCard({
               </svg>
               {S.google_cta}
             </button>
+          ) : null}
+
+          {atum.enabled && !atum.connect && !inApp ? (
+            <button type="button" onClick={() => void continueWithAtum()} disabled={busy} className={`btn btn-secondary min-h-12 w-full ${googleFirst ? "mt-3" : "mt-7"}`} data-testid="signin-atum">
+              {phase === "atum" ? atum.copy.opening : atum.copy.cta}
+            </button>
+          ) : null}
+          {atum.recoveryOnly ? (
+            <a href={`/signin/atum?recover=1${locale === "en" ? "&lang=en" : ""}`} className="text-link mt-4" data-testid="signin-atum-recovery">{atum.copy.recovery_cta}</a>
           ) : null}
 
           {phase === "otp" || phase === "verifying" ? (

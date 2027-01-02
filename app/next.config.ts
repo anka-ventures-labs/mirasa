@@ -22,6 +22,8 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  // Server only (its browser build throws). Left to Node with its two OpenID dependencies.
+  serverExternalPackages: ["@anka-ventures/expert-atum-id"],
   transpilePackages: [
     "@anka-ventures/expert-runtime",
     "@anka-ventures/expert-react",

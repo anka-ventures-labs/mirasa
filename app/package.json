@@ -13,7 +13,8 @@
     "db:migrate": "node scripts/migrate.mjs"
   },
   "dependencies": {
-    "@anka-ventures/expert-atum": "file:./vendor/sdk/anka-ventures-expert-atum-0.1.0.tgz",
+    "@anka-ventures/expert-atum": "file:./vendor/sdk/anka-ventures-expert-atum-0.5.0.tgz",
+    "@anka-ventures/expert-atum-id": "file:./vendor/sdk/anka-ventures-expert-atum-id-0.1.0.tgz",
     "@anka-ventures/expert-commerce": "file:./vendor/sdk/anka-ventures-expert-commerce-0.1.2.tgz",
     "@anka-ventures/expert-consent": "file:./vendor/sdk/anka-ventures-expert-consent-0.1.0.tgz",
     "@anka-ventures/expert-console": "file:./vendor/sdk/anka-ventures-expert-console-0.1.1.tgz",

@@ -23,6 +23,8 @@ export const RATE_LIMIT_RULES = {
   mira_turn: { bucket: "mira_turn", limit: 6, windowSeconds: 60 },
   lead: { bucket: "lead", limit: 5, windowSeconds: 60 * 60 },
   question: { bucket: "question", limit: 5, windowSeconds: 24 * 60 * 60 },
+  atum_start: { bucket: "atum_start", limit: 20, windowSeconds: 15 * 60 },
+  atum_recovery: { bucket: "atum_recovery", limit: 10, windowSeconds: 15 * 60 },
   upload_init: { bucket: "upload_init", limit: 100, windowSeconds: 60 * 60 },
   // Slows down guessing at `/p/<slug>`; far above what a person opens in a minute.
   listing_command: { bucket: "listing_command", limit: 120, windowSeconds: 60 },

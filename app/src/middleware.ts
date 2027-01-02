@@ -105,7 +105,7 @@ export function middleware(request: NextRequest): Response | Promise<Response> {
   response.headers.set("X-Frame-Options", "DENY");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
 
-  const personal = isUnder(rawPathname, "/account") || isUnder(rawPathname, "/reply");
+  const personal = ["/account", "/reply", "/auth", "/signin/atum"].some((root) => isUnder(rawPathname, root));
   if (personal || isUnder(rawPathname, "/api")) {
     for (const [name, value] of Object.entries(PRIVATE_HEADERS)) response.headers.set(name, value);
   } else if (rawPathname === "/" || rawPathname === "/sitemap.xml") {

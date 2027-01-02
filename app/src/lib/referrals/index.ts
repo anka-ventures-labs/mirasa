@@ -40,9 +40,9 @@ export type SignupGrantStatus = "granted" | "duplicate_identity";
 
 export interface CompleteAccountSignupInput {
   readonly accountId: string;
-  /** The verified email of the bound Better Auth user. */
+  /** The verified email of the bound Better Auth user, or its Atum subject for `atum`. */
   readonly verifiedEmail: string;
-  readonly verifiedVia: "email_otp" | "google";
+  readonly verifiedVia: "email_otp" | "google" | "atum";
   /** Override the referral-code salt (tests). */
   readonly referralCodeSalt?: string;
   /** Override the identity pepper (tests). Defaults to `IDENTITY_PEPPER`. */
@@ -104,13 +104,15 @@ export async function completeAccountSignup(
   input: CompleteAccountSignupInput,
   options: LedgerCallOptions = {},
 ): Promise<CompleteAccountSignupResult> {
-  const canonical = canonicalizeEmailForReward(input.verifiedEmail);
+  const atum = input.verifiedVia === "atum";
+  const kind = atum ? "atum" : "email";
+  const canonical = atum ? input.verifiedEmail : canonicalizeEmailForReward(input.verifiedEmail);
   if (!canonical) {
     return { kind: "refused", reason: "invalid_email" };
   }
   const identityHash = input.identityPepper
-    ? computeIdentityClaimHash("email", canonical, input.identityPepper)
-    : computeIdentityClaimHash("email", canonical);
+    ? computeIdentityClaimHash(kind, canonical, input.identityPepper)
+    : computeIdentityClaimHash(kind, canonical);
   const baseSalt = input.referralCodeSalt ?? REFERRAL_CODE_SALT;
 
   for (let attempt = 0; attempt < MAX_CODE_ATTEMPTS; attempt += 1) {
@@ -126,8 +128,10 @@ export async function completeAccountSignup(
         "auth",
         `SELECT outcome, replayed, grant_status, tour_credits, chat_messages,
                 referral_status, referral_code
-           FROM public.account_complete_signup($1::uuid, $2::bytea, $3::text, $4::text)`,
-        [input.accountId, identityHash, input.verifiedVia, ownCode],
+           FROM ${atum
+             ? "public.atum_id_complete_signup($1::uuid, $2::bytea, $3::text)"
+             : "public.account_complete_signup($1::uuid, $2::bytea, $3::text, $4::text)"}`,
+        atum ? [input.accountId, identityHash, ownCode] : [input.accountId, identityHash, input.verifiedVia, ownCode],
         options,
       ),
       "account_complete_signup",

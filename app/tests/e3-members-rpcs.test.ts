@@ -80,7 +80,7 @@ function freePort(): Promise<number> {
 const SRC = path.resolve(__dirname, "../src");
 const MIGRATIONS = path.resolve(__dirname, "../database/migrations");
 /** E3 and what was built on it, applied together to a database from before E3. */
-const E3 = ["017_members_orgs.sql", "018_session_rpcs.sql", "020_visibility_catalog.sql"];
+const E3 = ["017_members_orgs.sql", "018_session_rpcs.sql", "020_visibility_catalog.sql", "022_atum_id_and_lifecycle.sql"];
 const silent = { log: () => undefined };
 const ORIGIN = "http://127.0.0.1:3110";
 const PEPPER = "e3-test-identity-pepper-0123456789";
