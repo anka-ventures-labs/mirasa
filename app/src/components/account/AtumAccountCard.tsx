@@ -7,6 +7,7 @@ import type { CopyDictionary } from "@/lib/listings/copy";
 import { interpolate } from "@/lib/listings/interpolate";
 import type { Locale } from "@/lib/listings/schema";
 import { atumPost, openAtum, signinPath } from "./atum-client";
+import { AtumMark } from "./AtumMark";
 
 export type AtumAccountCardProps = {
   locale: Locale;
@@ -38,6 +39,7 @@ export function AtumAccountCard({ locale, status, copy }: AtumAccountCardProps) 
           <p className="font-semibold text-accent" data-testid="account-atum-linked">{copy.linked_label}</p>
         ) : (
           <button type="button" onClick={() => void connect()} disabled={busy} className="btn btn-primary min-h-12" data-testid="account-atum-connect">
+            <AtumMark tone="light" />
             {busy ? copy.opening : copy.connect_cta}
           </button>
         )}

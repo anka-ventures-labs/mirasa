@@ -16,6 +16,7 @@ import type { CopyDictionary } from "@/lib/listings/copy";
 import { interpolate } from "@/lib/listings/interpolate";
 import type { Locale } from "@/lib/listings/schema";
 import { openAtum } from "./atum-client";
+import { AtumMark } from "./AtumMark";
 
 type SigninCopy = CopyDictionary["auth_account"]["signin"];
 type CommonCopy = CopyDictionary["common"];
@@ -311,6 +312,7 @@ export function SignInCard({
 
           {atum.enabled && !atum.connect && !inApp ? (
             <button type="button" onClick={() => void continueWithAtum()} disabled={busy} className={`btn btn-secondary min-h-12 w-full ${googleFirst ? "mt-3" : "mt-7"}`} data-testid="signin-atum">
+              <AtumMark tone="dark" />
               {phase === "atum" ? atum.copy.opening : atum.copy.cta}
             </button>
           ) : null}
