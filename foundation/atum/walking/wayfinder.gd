@@ -8,6 +8,7 @@ signal finished(result: String)
 
 enum { IDLE, SEARCH, WALK, ASK, WAIT }
 const Ground := preload("ground.gd")
+const Underfoot := preload("../underfoot.gd")
 # Paths keep this much more than the body's radius where there is room for it.
 const MARGIN := 0.05
 # Cells of room beyond which more is no better.
@@ -80,6 +81,7 @@ func setup(on, grid: Dictionary, moving := {}) -> void:
 	gone = []
 	ready = false
 	if grid.is_empty(): return
+	Underfoot.check(on, Underfoot.WAY)
 	width = int(grid.dims[0])
 	height = int(grid.dims[1])
 	cell = grid.cell
@@ -166,6 +168,13 @@ func refresh() -> bool:
 func outline(f: Dictionary) -> void:
 	# Mark the cells from which a step may cross the edge of a floor.
 	var far := cell * 1.5
+	if f.get("rotation", 0.0) != 0.0:
+		var half := Vector3(f.max_x - f.min_x, 0, f.max_z - f.min_z) * 0.5
+		var middle := Vector3(f.min_x, 0, f.min_z) + half
+		for way in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
+			draw({"at": middle + (way * half).rotated(Vector3.UP, f.rotation), "size": Vector3(half.x * 2.0 * absf(way.z), 0, half.z * 2.0 * absf(way.x)),
+				"rotation": f.rotation}, fixed_care, far - radius, 1)
+		return
 	for z in range(maxi(0, ceili((f.min_z - far - origin.y) / cell)), mini(height - 1, floori((f.max_z + far - origin.y) / cell)) + 1):
 		var at := origin.y + z * cell
 		var whole: bool = at - f.min_z < far or f.max_z - at < far

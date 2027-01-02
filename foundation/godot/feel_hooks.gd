@@ -1,7 +1,7 @@
 extends Node3D
 # Walking feel, tap-to-walk, sound and measuring, attached to tour.gd in a few lines.
 # tour.gd keeps the scene, the lighting and its input state. While no photo scan is shown, step() moves the camera.
-const Ground := preload("res://ground.gd")
+const Ground := preload("res://walking/ground.gd")
 const HEIGHT := 1.57
 const WALK := 1.25
 const HURRY := 1.78
@@ -11,7 +11,7 @@ const LAYER := 8
 signal notice(text: String)
 
 var tour = null
-var walker = preload("res://walker.gd").new()
+var walker = preload("res://walking/walker.gd").new()
 var nav = walker.way
 var audio = preload("res://audio.gd").new()
 var measure = preload("res://measure.gd").new()
@@ -73,6 +73,7 @@ static func closed(a) -> bool:
 func set_reduced(on: bool):
 	reduced=on
 	walker.reduced_motion=on
+	tour.plan.reduced_motion=on
 	tour.habitat.pose_time=0. if on else tour.habitat.POSE_TIME
 
 func command(args) -> bool:
@@ -161,6 +162,8 @@ func tap(pixel: Vector2):
 	if tour.plan.up:
 		if not tour.hud_paused:tour.plan.tap(pixel)
 		return
+	# The page and the plan both hear a tap. The second one is not for the room that it ended in.
+	if Time.get_ticks_msec()-tour.chosen<300:return
 	var h=tour.habitat
 	if tour.hud_paused or h.easing!=null or h.seated!=null or h.held!=null or tour.splat.showing_splat:return
 	if measure.active:

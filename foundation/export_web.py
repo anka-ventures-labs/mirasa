@@ -1,7 +1,7 @@
 """Export the same Godot scene with the single-thread WebGL2 template.
 
 Each export holds three scene packs that differ only in their textures (see TIERS in
-foundation/materials/surface.py), and web/pack-select.js loads exactly one of them:
+foundation/materials/surface.py), and Atum World's pack-select.js loads exactly one of them:
 
     index.pck          ordinary lossless images, for any WebGL2 browser
     unit.mobile.pck    ETC2 and EAC blocks
@@ -40,7 +40,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from foundation.habitat import pack as light  # noqa: E402
 from foundation.kit import pack, privacy  # noqa: E402
-from foundation.kit.budgets import MB, MEMORY, TRANSFER  # noqa: E402
+from foundation.kit.budgets import MB, MEMORY, TRANSFER, page_packs  # noqa: E402
 from foundation.materials import surface  # noqa: E402
 
 ENGINE = {
@@ -56,10 +56,12 @@ SCRIPTS = [
     "handling.gd",
     "habitat.gd",
     "outlook.gd",
-    "stride.gd",
-    "ground.gd",
-    "wayfinder.gd",
-    "walker.gd",
+    "underfoot.gd",
+    "walking/stride.gd",
+    "walking/ground.gd",
+    "walking/surface.gd",
+    "walking/wayfinder.gd",
+    "walking/walker.gd",
     "surfaces.gd",
     "tape.gd",
     "fit.gd",
@@ -68,7 +70,9 @@ SCRIPTS = [
     "splat.gd",
     "feel_hooks.gd",
     "measure.gd",
-    "sharp.gd",
+    "cutaway.gd",
+    "ladder.gd",
+    "panel.gd",
     "audio.gd",
 ]
 SHADERS = [
@@ -236,6 +240,7 @@ def project(tier, softer=()):
     clear(dest, staged)
     dest.mkdir()
     for name in SOURCES:
+        (dest / name).parent.mkdir(exist_ok=True)
         shutil.copy(src / name, dest / name)
     (dest / "main.tscn").write_text(scene)
     for name in SKIES:
@@ -255,9 +260,7 @@ def project(tier, softer=()):
     if "lightmap" in frame:
         shutil.copy(root / "light/web/unit.glb", dest / "unit.bin")
     (dest / "project.godot").write_text(
-        config.replace("[application]", "[application]\nboot_splash/show_image=false").replace(
-            "[display]", '[display]\nwindow/stretch/aspect="expand"'
-        )
+        config.replace("[display]", '[display]\nwindow/stretch/aspect="expand"')
         + f"""
 
 [input_devices]
@@ -272,6 +275,8 @@ textures/vram_compression/import_s3tc_bptc={flag(s3tc)}
 textures/vram_compression/import_etc2_astc={flag(etc2)}
 """
     )
+    # Keep binary tokens uncompressed so Brotli can compress across scripts.
+    # The January 2027 comparison saved 56–70 KB per delivered pack vs mode 2, at 464 KB more decoded.
     (dest / "export_presets.cfg").write_text(f'''[preset.0]
 name="Web"
 platform="Web"
@@ -279,7 +284,7 @@ runnable=true
 export_filter="all_resources"
 include_filter="*.bin,*.json"
 exclude_filter=""
-script_export_mode=2
+script_export_mode=1
 
 [preset.0.options]
 custom_template/release="{template}"
@@ -434,6 +439,7 @@ clear(dest, staged)
 
 # The Godot player owns its HUD independently of the legacy Three.js viewer.
 web = Path(__file__).resolve().parents[1] / "web"
+select = Path(__file__).resolve().parent / "atum/web/pack-select.js"
 css = (web / "godot-hud.css").read_text()
 controls = (web / "godot-hud.html").read_text()
 path = stage / "index.html"
@@ -481,7 +487,8 @@ shell = shell.replace(
     engine_script,
     f"""<div id="tour" hidden>{controls}</div>
 <script>{(web / "godot-controls.js").read_text()}</script>
-<script>{(web / "pack-select.js").read_text()}</script>{engine_script}""",
+<script>{page_packs()}</script>
+<script>{select.read_text()}</script>{engine_script}""",
 )
 found = re.findall(r"^const GODOT_CONFIG = (\{.*\});$", shell, re.M)
 start = "const engine = new Engine(GODOT_CONFIG);"
@@ -494,8 +501,8 @@ if settings["fileSizes"] != {n: sizes[n] for n in ("index.pck", "index.wasm")}:
     raise ValueError("Unexpected Godot loader settings")
 settings |= {"mainPack": "index.pck", "fileSizes": sizes}
 shell = shell.replace(found[0], canonical(settings))
-shell = shell.replace(start, "GODOT_CONFIG.mainPack = tourPack.pick();\n" + start)
-shell = shell.replace(failure, failure + "\n\t\tif (tourPack.failed()) return;")
+shell = shell.replace(start, "GODOT_CONFIG.mainPack = atumPack.pick();\n" + start)
+shell = shell.replace(failure, failure + "\n\t\tif (atumPack.failed()) return;")
 path.write_text(shell)
 shutil.copy(root / "web/blueprint.png", stage)
 for photo in photos:

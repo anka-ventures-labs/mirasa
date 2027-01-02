@@ -2,18 +2,25 @@ extends RefCounted
 # A body on foot: keys, sticks and taps become steps that respect walls, doors and floors.
 
 const Ground := preload("ground.gd")
+const Underfoot := preload("../underfoot.gd")
 const Stride := preload("stride.gd")
 const Wayfinder := preload("wayfinder.gd")
 # Longest frame that is walked in one go.
 const FRAME := 0.066
 const RADIUS := 0.184
 const STEP := 0.2
+# How soon the body faces where it goes, in 1/s.
+const TURNS := 11.0
 # Sway and rise of the eye in metres.
 const BOB := Vector2(0.004, 0.010)
 
 var stride := Stride.new()
 var way := Wayfinder.new()
-var ground
+# ground.gd, or whatever answers to FEET in underfoot.gd.
+var ground:
+	set(on):
+		ground = on
+		Underfoot.check(on, Underfoot.FEET)
 # Where the feet are, in the space of the ground.
 var body := Vector3.ZERO
 # A grid brings its own. Without one, set them after setup().
@@ -23,6 +30,8 @@ var eye_height := 1.57
 # One footstep in metres. `phase` runs from 0 to 2 over a left and a right one.
 var step_length := 0.62
 var phase := 0.0
+# Which way the body faces, as `yaw`: it turns to where it goes, for a figure that is seen.
+var facing := 0.0
 # What the eye still has to rise, or to sink if negative, after an edge.
 var rise := 0.0
 var reduced_motion := false
@@ -109,6 +118,7 @@ func step(dt: float, wish: Vector2, yaw: float, pace: float) -> float:
 	stride.moved(Vector3(body.x - was.x, 0, body.z - was.z), dt)
 	way.walked(body, change.length(), did, dt)
 	if not stride.air: phase = fmod(phase + did / step_length, 2.0)
+	if did > 0.0005: facing = lerp_angle(facing, atan2(was.x - body.x, was.z - body.z), 1.0 - exp(-TURNS * dt))
 	return did
 
 
@@ -124,9 +134,8 @@ func advance(from: Vector3, change: Vector3) -> Vector3:
 	# One axis at a time stops dead on a block that stands at an angle. Slide along it then.
 	if change.length() < 1e-5 or at.distance_to(from) > change.length() * 0.7: return at
 	# Ground with walls that are not boxes knows its own way along them.
-	if ground.has_method("slide"):
-		var beside: Vector3 = ground.slide(from, change, radius, step_height + lift)
-		if beside.distance_to(from) > at.distance_to(from) + 1e-6: at = beside
+	var beside: Vector3 = Underfoot.slide(ground, from, change, radius, step_height + lift)
+	if beside.distance_to(from) > at.distance_to(from) + 1e-6: at = beside
 	for b in ground.blocks.values():
 		if not b.has("rotation") or not Ground.crosses(b, from, from + change, radius): continue
 		for axis in [Vector3.RIGHT, Vector3.BACK]:

@@ -66,7 +66,7 @@ Mirrored fixtures are the mistake this format exists to prevent, so nothing is i
 | S1–S5 | Vessels are closed, have thickness, are all accounted for and are dark inside |
 | L1–L7 | Every lit face has texels of its own, dense enough, padded, without dark wedges or steps at seams. The switch and four periods work in Chrome, and both renderers show what was baked |
 | G1–G4 | Texture memory per pack, transfers per pack and photo size, triangles and draw calls, bake time and memory |
-| P1–P6 | Clean photos under their digests, a poster cut from a real picture, a reviewed view outside, no maker's mark, no engine splash |
+| P1–P6 | Clean photos under their digests, a poster cut from a real picture, a reviewed view outside, no maker's mark, no engine splash in a pack, a page or the Mac project |
 | W1–W10 | The player at work: every pack, sticks, tap to walk, measuring, sound, held props, reflections, the page's bridge, both languages, contact sheets |
 | C1 | Publishing accepts the delivery export, and the app accepts its manifest |
 
@@ -112,7 +112,7 @@ finish name before anything else reads a material. `export_web.py` builds one cl
 | `unit.mobile.pck` | ETC2 and EAC, 512 or 1024 pixels | Phones, and desktops without S3TC |
 | `unit.desktop.pck` | S3TC and RGTC, 1024 pixels | Desktops |
 
-`web/pack-select.js` runs before the engine. It uploads one block of every format to a throwaway WebGL2 context, reads
+Atum World's `pack-select.js` (`foundation/atum/web`, with our names for the packs in `window.atumWeb`) runs before the engine. It uploads one block of every format to a throwaway WebGL2 context, reads
 the colour back and picks a pack. If the chosen pack fails to start, the page reloads once with `index.pck`. Add
 `#pack=portable`, `#pack=mobile` or `#pack=desktop` to the address to choose by hand. A pack the browser cannot sample
 is still refused.

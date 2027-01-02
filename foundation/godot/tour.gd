@@ -8,6 +8,14 @@ const SKY_SHADER := preload("res://sky.gdshader")
 const MIRROR_SHADER := preload("res://mirror.gdshader")
 const GLAZING_SHADER := preload("res://glazing.gdshader")
 const Outlook := preload("res://outlook.gd")
+const Cutaway := preload("res://cutaway.gd")
+const Display := preload("res://panel.gd")
+const Ladder := preload("res://ladder.gd")
+# The plan from above. Paper and ink by time of day, and what furniture shows where it is cut: its own colour.
+const PAPER := ["dfe3e6","e6e2da","e8d3bf","161b26"]
+const FAR_PAPER := ["c6ccd2","cfcac0","cfb19a","0b0e15"]
+const INKS := ["33363b","35332f","3a2e28","59616f"]
+const CUT_FURNITURE := "if (anka_cut_wall<.5) anka_flat_ink = mix(anka_cut_ink.rgb,(OUTPUT_IS_SRGB ? to_linear(base) : base)*(sky_light*.2+lamp_light*.09),.8);"
 const LAMP := 3.
 const DAYLIGHT := 2.8
 # Fitted so that Compatibility shows a room as Forward+ does. L7 compares them. It was .16 while the
@@ -29,7 +37,7 @@ var gaze := -1
 var anchor := Vector2.ZERO
 var spec: Dictionary
 var unit = preload("res://unit_frame.gd").new()
-var stride = preload("res://stride.gd").new()
+var stride = preload("res://walking/stride.gd").new()
 var camera := Camera3D.new()
 var env := Environment.new()
 var world := WorldEnvironment.new()
@@ -52,7 +60,7 @@ var lit := true
 var waiting := false # Lamps that are off by day until somebody touches the switch
 var habitat = preload("res://habitat.gd").new()
 var feel = preload("res://feel_hooks.gd").new()
-var sharp = null
+var ladder = null
 var press_at := Vector2.ZERO
 var pointer := -2
 var capture := false
@@ -82,6 +90,8 @@ var frosted := {} # Obscured window glass, and how bright it is by day
 var pages := []
 var made := {}
 var plan := Cutaway.new()
+var chosen := -1000 # When somebody last went down into a room from above
+var pill: Label
 var lamp_color := Color("fff0dc") # Warm white, unless the unit names its own
 
 func vec(a) -> Vector3:
@@ -125,17 +135,19 @@ func _ready():
 		host.attach(spec,web_action)
 		habitat.prompt_changed.connect(host.prompt)
 	if not capture:
-		var dense=DisplayServer.screen_get_scale()
-		if not web and dense>1. and get_window().mode==Window.MODE_WINDOWED:
-			# The window's size is in the screen's own pixels now.
-			get_window().size=Vector2i(get_window().size*dense)
-			get_window().move_to_center()
-		sharp=preload("res://sharp.gd").new()
-		add_child(sharp)
+		# The one owner of how many pixels the rooms get, and of the window's size on a dense screen.
+		ladder=Ladder.new()
+		ladder.pixel_budget=Display.budget_for(web,DisplayServer.is_touchscreen_available())
+		ladder.ladder=Ladder.pixel_rungs()
+		ladder.least_scale=.25 # As far as one pixel for each that the page counts, which a phone with three reaches at .33
+		ladder.is_paused=func(): return hud_paused
+		ladder.enabled=true
+		add_child(ladder)
+		ladder.bind_viewport(get_window(),get_window().size)
 	add_child(plan)
-	plan.setup(self)
 	add_child(feel)
 	feel.setup(self)
+	plan_setup()
 	if "--interactions" in args:
 		habitat.closed=false
 		if not habitat.playing: habitat.act({"kind":"tv"})
@@ -181,10 +193,10 @@ func web_action(args):
 			show_map=args[1] and not solid
 			if host: host.reset_place()
 			if solid:
-				plan.lift()
+				lift_plan()
 				# Once, so the sheet's dot is right the moment somebody asks for the sheet.
 				if host: host.place(feel.body.x,feel.body.z,look.x)
-			else: plan.lower()
+			else: lower_plan()
 		"jump": jump(int(args[1]))
 		"move": motion=Vector2(args[1],args[2]).limit_length()
 		"look":
@@ -765,8 +777,8 @@ func set_time(t):
 		for cloth in habitat.thin: cloth.set_shader_parameter("around",behind_v)
 	if fixtures: fixtures.emission_energy_multiplier=1.45 if lit else 0
 	# A live probe looks again when it has moved, and into an open home it would see the paper.
-	if plan.up: plan.relight()
-	else: aim_probes()
+	plan_colours()
+	if not plan.up: aim_probes()
 
 func aim_probes():
 	for p in probes: p.position.y=spec.ceiling_height*.5+.001*period
@@ -899,7 +911,7 @@ func jump(i):
 	look=Vector2(camera.rotation.y,camera.rotation.x)
 	if capture: camera.position+=rail_lean()
 	stride.reset()
-	plan.land()
+	land_plan()
 
 func shoot(path,only):
 	DirAccess.make_dir_recursive_absolute(path)
@@ -918,6 +930,7 @@ func shoot(path,only):
 		if words[0]!="cutaway": continue
 		jump(0); set_time(maxi(0,["morning","","sunset","night"].find(words[-1])) if words[-1] in ["morning","sunset","night"] else 1)
 		var part=words[1] if words.size()>1 else ""
+		lift_plan()
 		plan.show_still(int(part.trim_prefix("at"))*.01 if part.begins_with("at") else 1.,part=="top")
 		for j in 26: await RenderingServer.frame_post_draw
 		var img=get_viewport().get_texture().get_image()
@@ -954,7 +967,7 @@ func _process(dt):
 			last_period=period; last_lit=lit; last_closed=habitat.closed; last_view=view_index
 			host.sync(period,lit,habitat.closed,view_index)
 		if hud_paused:
-			plan.frame(0.)
+			follow_plan(0.)
 			return
 	if not plan.up:
 		reflect_view()
@@ -964,9 +977,8 @@ func _process(dt):
 	if screen and habitat.playing:
 		screen.uv1_offset=Vector3(.075+.072*sin(Time.get_ticks_msec()*.00019),.072,0)
 	if capture: return
-	sharp.frame(dt)
 	if feel.step(dt):
-		plan.frame(dt)
+		follow_plan(dt)
 		return
 	habitat.tick(dt,not splat.showing_splat)
 	var yaw_input = int(Input.is_physical_key_pressed(KEY_LEFT)) - int(Input.is_physical_key_pressed(KEY_RIGHT))
@@ -994,7 +1006,8 @@ func _process(dt):
 func _notification(what):
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		motion=Vector2.ZERO; aim=Vector2.ZERO; gaze=-1; stick=-1
-		if is_instance_valid(plan): plan.cancel_gesture()
+		if is_instance_valid(feel): feel.touches.clear()
+		plan.cancel_gesture()
 
 func _unhandled_input(e):
 	if hud_paused or capture or not building or splat.showing_splat or feel.pointer(e): return
@@ -1009,7 +1022,7 @@ func _unhandled_input(e):
 				if target!=null and habitat.seated==null and habitat.held==null: habitat.use(target)
 
 func _input(e):
-	if hud_paused or capture or not building or feel.input(e) or plan.input(e): return
+	if hud_paused or capture or not building or feel.input(e) or plan_input(e): return
 	if e is InputEventScreenTouch:
 		if e.pressed:
 			if e.position.x < get_viewport().get_visible_rect().size.x * .42 and stick == -1:
@@ -1036,7 +1049,7 @@ func _input(e):
 			KEY_C: habitat.closed=not habitat.closed
 			KEY_M:
 				# On the web the page has this key, because it shows the sheet as well.
-				if not web: plan.toggle()
+				if not web: toggle_plan()
 			KEY_TAB:
 				if not web: toggle_splat()
 			_:
@@ -1113,677 +1126,129 @@ func test_walk():
 	for n in [viewport,mirror,camera,world,sun,splat,habitat,feel.audio,feel.measure,feel,plan]: n.free()
 	get_tree().quit(0 if errors.is_empty() else 1)
 
-class Cutaway extends Node3D:
-	# The map as a model of the home: the camera leaves the visitor's eyes, the home opens above its doors, and
-	# a tap on a room goes back down into it. The visitor stays where they stand. Every frame tour.gd moves them as
-	# ever, and only then this puts the camera between their eyes and its own place. So nothing else knows of it.
-	#
-	# While it is down it costs nothing and changes nothing. Its shaders are the ones of the rooms with a few lines
-	# more, made when it first goes up, and the rooms get their own back when it has come down.
-	const FOV := 26.
-	const LOW := .733 # 42 degrees, a model on a table
-	const HIGH := 1.5 # 86 degrees, a plan
-	const REST := .96
-	const TURN := .42 # How far the model is turned away from the sheet
-	const UP := 1.8
-	const DOWN := 1.5
-	const QUICK := .55 # Down, for somebody who already walks
-	const NARROWEST := 3.4 # Metres of a room from the top of the picture to its bottom
-	const ROOM := Vector2(.9,.84) # The share of the picture that the home may fill
-	const BODY := .184
-	const HEAD := """
-global uniform vec4 plan_cut;
-global uniform vec4 plan_ink;
-uniform float plan_wall = 0.;
-bool plan_gone(vec3 p){
-	if (p.y>plan_cut.w && distance(p.xz,plan_cut.xy)<plan_cut.z) return true;
-	%s
-	return false;
-}
-"""
-	const GONE := "\n\tif (!IN_SHADOW_PASS && plan_gone((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz)) discard;"
-	# What is cut shows its inside, flat as on an architect's section: walls in one ink, furniture in its own colour.
-	const INK := """
-	if (!FRONT_FACING) {
-		vec3 flat_ink = plan_ink.rgb;
-		%s
-		ALBEDO = vec3(0.); METALLIC = 0.; ROUGHNESS = 1.; SPECULAR = 0.; AO = 1.;
-		EMISSION = OUTPUT_IS_SRGB ? to_emission(flat_ink) : flat_ink;
-	}
-"""
-	const OWN := "if (plan_wall<.5) flat_ink = mix(plan_ink.rgb,(OUTPUT_IS_SRGB ? to_linear(base) : base)*(sky_light*.2+lamp_light*.09),.8);"
-	# Lamps, panes and frosted glass have no shader of ours, only an imported material.
-	const PLAIN := """shader_type spatial;
-#include "roomlight.gdshaderinc"
-uniform vec4 tint;
-uniform vec3 glow;
-uniform float rough = 1.;
-uniform float metal = 0.;
-void fragment(){
-	ALBEDO=tint.rgb; ROUGHNESS=rough; METALLIC=metal; EMISSION=glow;
-}
-"""
-	# The table that the model stands on, without a horizon: paper, and the soft shade of the home.
-	const TABLE := """shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
-uniform vec3 paper;
-uniform vec3 far_paper;
-uniform float shade;
-uniform float share;
-uniform int count;
-uniform vec4 rooms[32];
-varying vec3 at;
-void vertex(){ at=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz; }
-void fragment(){
-	vec3 ray=normalize(at-CAMERA_POSITION_WORLD);
-	vec3 c=paper;
-	if (ray.y<-.02) {
-		vec2 p=CAMERA_POSITION_WORLD.xz+ray.xz*(CAMERA_POSITION_WORLD.y+.3)/-ray.y;
-		float away=1e3;
-		for (int i=0;i<count;i++) away=min(away,length(max(max(rooms[i].xy-p,p-rooms[i].zw),vec2(0.))));
-		c=mix(paper,far_paper,smoothstep(2.,16.,away));
-		c*=1.-shade*(.62*exp(-away*2.6)+.38*exp(-away*.62));
-	}
-	// Half a step of noise, or eight bits draw rings on the paper.
-	c*=1.+(fract(52.9829189*fract(dot(FRAGCOORD.xy,vec2(.06711056,.00583715))))-.5)*.014;
-	ALBEDO=OUTPUT_IS_SRGB ? pow(c,vec3(1./2.2)) : c;
-	ALPHA=share;
-}
-"""
-	const PAPER := ["dfe3e6","e6e2da","e8d3bf","161b26"]
-	const FAR_PAPER := ["c6ccd2","cfcac0","cfb19a","0b0e15"]
-	const INKS := ["33363b","35332f","3a2e28","59616f"]
+# ---------- the plan from above ----------
+# Atum World's cutaway.gd has the camera, the cut and the hands on the model. Here is what it knows of this home,
+# and what a visitor's place, the page and the lamps have to do with it.
 
-	var tour
-	var up := false # It has the camera, or still has it
-	var rising := false
-	var share := 0. # Of the way, 0 at the visitor's eyes and 1 over the home
-	var pace := UP
-	var cut := 2.1
-	var middle := Vector2.ZERO
-	var half := Vector2.ONE
-	var eye := Transform3D.IDENTITY
-	var lens := 69.
-	var near := .035
-	# Where the camera is over the home, and where it is on its way to.
-	var turn := TURN
-	var tilt := REST
-	var zoom := 1.
-	var pan := Vector2.ZERO
-	var to_turn := TURN
-	var to_tilt := REST
-	var to_zoom := 1.
-	var to_pan := Vector2.ZERO
-	var fingers := {}
-	var pointed = null
-	var room := ""
-	var told := Vector3.INF # The room's label as the page knows it
-	var opened: Array = [] # What gets its own look back: [node, surface, its override]
-	var plain := [] # [material, the imported one it stands for]
-	var sliced := {}
-	var ready_made := false
-	var table: MeshInstance3D
-	var floor_mark: MeshInstance3D
-	var pill: PanelContainer
-	var pill_text: Label
-	var before := {}
-
-	func setup(player):
-		tour=player
-		name="Cutaway"
-		var low=Vector2(INF,INF)
-		var high=-low
-		for r in tour.unit.floors:
-			low=low.min(Vector2(r.min_x,r.min_z))
-			high=high.max(Vector2(r.max_x,r.max_z))
-		middle=(low+high)*.5
-		half=(high-low)*.5
-		var doors=[]
-		for a in tour.habitat.items:
-			if a.kind=="door" and a.mesh: doors.append(a.mesh.get_aabb().end.y)
-		cut=cut_height(tour.spec.ceiling_height,doors,tour.spec.get("plan",{}).get("lowest_soffit",INF))
-
-	# Just under the heads of the doors. So each doorway is a gap in its wall, and no lowered ceiling stays.
-	static func cut_height(ceiling: float, doors: Array, soffit := INF) -> float:
-		var h:=ceiling-.6
-		for top in doors: h=minf(h,top-.03)
-		return minf(maxf(h,1.9),soffit-.03)
-
-	static func eased(t: float) -> float:
-		t=clampf(t,0.,1.)
-		return t*t*t*(t*(t*6.-15.)+10.)
-
-	# How far away the camera sees all of a box that stands round `focus`, from any side.
-	static func fit(box: Vector2, height: float, focus_y: float, yaw: float, pitch: float, fov: float, aspect: float) -> float:
-		var b:=Basis.from_euler(Vector3(-pitch,yaw,0))
-		var ty:=tan(deg_to_rad(fov)*.5)
-		var d:=0.
-		for i in 8:
-			var p:=Vector3(box.x if i&1 else -box.x,(height if i&2 else 0.)-focus_y,box.y if i&4 else -box.y)
-			var q:=b.transposed()*p
-			d=maxf(d,q.z+maxf(absf(q.x)/(ty*aspect*ROOM.x),absf(q.y)/(ty*ROOM.y)))
-		return d
-
-	# The one continuous way between the visitor's eyes and the place over the home. It turns round a point that
-	# starts in the eye itself, rises before it draws back, and never looks away from the home.
-	static func way(t: float, from: Vector3, look: Vector2, fov: float, focus: Vector3,
-			yaw: float, pitch: float, distance: float) -> Dictionary:
-		var e:=eased(t)
-		var rotation:=Vector3(lerpf(look.y,-pitch,smoothstep(0.,.62,e)),lerp_angle(look.x,yaw,e),0)
-		var at:=from.lerp(focus,smoothstep(.02,1.,e))+Vector3.UP*1.9*sin(PI*pow(e,.42))*(1.-e)
-		var lens_now:=lerpf(tan(deg_to_rad(fov)*.5),tan(deg_to_rad(FOV)*.5),e)
-		return {"position":at+Basis.from_euler(rotation).z*distance*pow(e,2.2),"rotation":rotation,"fov":rad_to_deg(atan(lens_now))*2.}
-
-	# A shader of the rooms that also leaves out what lies above the cut.
-	static func sliced_code(code: String, gone := "", ink := true, own := "", clear := false) -> String:
-		code=code.replace('#include "','#include "res://')
-		code=code.replace("shader_type spatial;","shader_type spatial;"+("\nrender_mode cull_disabled;" if ink else "")+HEAD % gone)
-		code=code.replace("void fragment(){","void fragment(){"+GONE)
-		var tail:=(INK % own if ink else "")+("\n\tALPHA=tint.a;\n" if clear else "")
-		var end:=code.rfind("}")
-		return code.substr(0,end)+tail+code.substr(end)
-
-	func slice(shader: Shader, ink := true) -> Shader:
-		if not sliced.has(shader):
-			sliced[shader]=Shader.new()
-			sliced[shader].code=sliced_code(shader.code,hanging(),ink,OWN if shader==SURFACE_SHADER else "")
-		return sliced[shader]
-
-	# A lamp on a cord would float over its table. Everything that hangs from a ceiling goes as a whole.
-	func hanging() -> String:
-		var lines:=""
-		for v in tour.spec.get("measure",{}).get("volumes",[]):
-			if v.kind!="fixture" or v.max[1]<tour.spec.ceiling_height-.12 or v.min[1]<1. or v.min[1]>cut: continue
-			# Drawn up into the ceiling in the first moments, before the camera comes by. The ceiling itself stays.
-			var low=v.min[1]-.02
-			lines+="if (p.y<mix(%f,%f,min(plan_cut.z/1.5,1.)) && p.y>%f" % [low,tour.spec.ceiling_height-.004,low]
-			lines+=" && p.x>%f && p.x<%f && p.z>%f && p.z<%f) return true;\n\t" % [v.min[0]-.02,v.max[0]+.02,v.min[2]-.02,v.max[2]+.02]
-		return lines
-
-	func make():
-		ready_made=true
-		for name in ["plan_cut","plan_ink"]: RenderingServer.global_shader_parameter_add(name,RenderingServer.GLOBAL_VAR_TYPE_VEC4,Vector4.ZERO)
-		table=MeshInstance3D.new()
-		table.mesh=QuadMesh.new()
-		table.mesh.size=Vector2.ONE
-		table.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		table.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
-		table.ignore_occlusion_culling=true
-		table.extra_cull_margin=1000.
-		var paper=ShaderMaterial.new()
-		paper.shader=Shader.new()
-		paper.shader.code=TABLE
-		# Over the view outside, which is drawn at -101 to -99, and under every pane.
-		paper.render_priority=-90
-		var rooms=PackedVector4Array()
-		for r in tour.unit.floors.slice(0,32): rooms.append(Vector4(r.min_x-.06,r.min_z-.06,r.max_x+.06,r.max_z+.06))
-		paper.set_shader_parameter("count",rooms.size())
-		paper.set_shader_parameter("rooms",rooms)
-		table.material_override=paper
-		add_child(table)
-		floor_mark=MeshInstance3D.new()
-		floor_mark.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		floor_mark.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
-		var wash=StandardMaterial3D.new()
-		wash.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-		wash.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-		wash.disable_fog=true
-		wash.albedo_color=Color(1.,.72,.28,0.)
-		floor_mark.material_override=wash
-		add_child(floor_mark)
-		if tour.host: return
-		# The Mac app has no page around it.
-		var layer=CanvasLayer.new()
-		pill=PanelContainer.new()
-		pill.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		var skin=StyleBoxFlat.new()
-		skin.bg_color=Color("0d1014d9")
-		skin.set_corner_radius_all(18)
-		skin.content_margin_left=16
-		skin.content_margin_right=16
-		skin.content_margin_top=7
-		skin.content_margin_bottom=7
-		pill.add_theme_stylebox_override("panel",skin)
-		pill_text=Label.new()
-		pill_text.add_theme_font_size_override("font_size",16)
-		pill_text.add_theme_color_override("font_color",Color("f3efe7"))
-		pill.add_child(pill_text)
-		pill.visible=false
-		layer.add_child(pill)
-		add_child(layer)
-
-	func toggle():
-		if rising: lower()
-		else: lift()
-
-	func cancel_gesture():
-		fingers.clear()
-		if tour!=null and is_instance_valid(tour.feel): tour.feel.touches.clear()
-		point_at(null)
-
-	func lift():
-		if rising or tour.splat.showing_splat: return
-		tour.feel.measure.stop()
-		stand()
-		tour.habitat.leave()
-		# Whoever sat down is standing now.
-		if not up: eye=tour.camera.transform
-		tour.motion=Vector2.ZERO
-		tour.aim=Vector2.ZERO
-		tour.stick=-1
-		tour.gaze=-1
-		tour.feel.stop_walking()
-		tour.habitat.quiet=true
-		cancel_gesture()
-		rising=true
-		pace=UP
-		if not up:
-			to_turn=TURN
-			# On an upright phone the long side of the home stands up too.
-			var view=tour.get_viewport().get_visible_rect().size
-			if view.y>view.x and half.x>half.y*1.25: to_turn-=PI*.5
-			to_tilt=REST
-			to_zoom=1.
-			to_pan=Vector2.ZERO
-			turn=to_turn; tilt=to_tilt; zoom=to_zoom; pan=to_pan
-			open()
-		if tour.feel.reduced: share=1.
-		apply()
-
-	func lower(seconds := DOWN):
-		if not rising: return
-		rising=false
-		pace=seconds
-		cancel_gesture()
-		if tour.feel.reduced or tour.hud_paused: cut_short()
-
-	# Down at once, without the way.
-	func cut_short():
-		if not up: return
-		cancel_gesture()
-		rising=false
-		shut()
-
-	# The visitor chose to go down by something in the picture or on the keyboard, so the page does not know yet.
-	func tell(mode: String):
-		if tour.host: tour.host.plan(mode)
-
-	# Gives the camera back to the visitor for as long as tour.gd works with it.
-	func stand():
-		if not up: return
-		tour.camera.transform=eye
-		tour.camera.fov=lens
-
-	# tour.gd has put the visitor somewhere else. They are seen going down there.
-	func land():
-		if not up: return
-		eye=tour.camera.transform
-		lens=tour.camera.fov
-		if rising:
-			lower()
-			tell("")
-		elif tour.hud_paused: cut_short()
-		if up: apply()
-
-	func frame(dt: float):
-		if not up: return
-		eye=tour.camera.transform
-		lens=tour.camera.fov
-		if rising and not tour.hud_paused and walks():
-			# The keys and sticks belong to somebody in a room. The sheet stays, and shows them walking.
-			tour.show_map=true
-			lower(QUICK)
-			tell("2d")
-			if not up: return
-		share=move_toward(share,1. if rising else 0.,minf(dt,.05)/pace)
-		if share<=0. and not rising:
-			shut()
-			return
-		var near_by=1. if tour.feel.reduced else 1.-exp(-minf(dt,.05)*11.)
-		turn=lerpf(turn,to_turn,near_by)
-		tilt=lerpf(tilt,to_tilt,near_by)
-		zoom=lerpf(zoom,to_zoom,near_by)
-		pan=pan.lerp(to_pan,near_by)
-		apply()
-		if rising and pointed!=null: point_at(pointed)
-		var wash=floor_mark.material_override
-		var goal=.0 if room=="" or not rising else .2
-		if wash.albedo_color.a!=goal: wash.albedo_color.a=move_toward(wash.albedo_color.a,goal,dt*1.6)
-		label()
-
-	func walks() -> bool:
-		if tour.feel.wanted()!=Vector2.ZERO or tour.aim!=Vector2.ZERO: return true
-		return [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN].any(func(key): return Input.is_physical_key_pressed(key))
-
-	func aspect() -> float:
-		var view=tour.get_viewport().get_visible_rect().size
-		return view.x/maxf(view.y,1.)
-
-	func farthest(yaw := turn, pitch := tilt) -> float:
-		return fit(half,cut,cut*.35,yaw,pitch,FOV,aspect())
-
-	func apply():
-		var camera=tour.camera
-		var distance=farthest()*zoom
-		var focus=Vector3(middle.x+pan.x,cut*.35,middle.y+pan.y)
-		var angles=eye.basis.get_euler()
-		var look=Vector2(angles.y,angles.x) if tour.capture else tour.look
-		var now=way(share,eye.origin,look,lens,focus,turn,tilt,distance)
-		camera.position=now.position
-		camera.rotation=now.rotation
-		camera.fov=now.fov
-		var e=eased(share)
-		# From far away a near plane in front of the eye leaves no depth to tell a rug from its floor.
-		camera.near=lerpf(near,maxf(near,distance*.25),smoothstep(.45,1.,e))
-		var reach=(half.length()*2.+4.)*smoothstep(.02,.5,share)
-		RenderingServer.global_shader_parameter_set("plan_cut",Vector4(eye.origin.x,eye.origin.z,reach,cut))
-		for c in tour.curtains:
-			# The cloth is the shared one, and its rail is near the ceiling: it hangs from the cut instead.
-			c[0].scale.y=lerpf(1.,minf(1.,cut/float(c[1].height)),smoothstep(.08,.3,share))
-		var covered=smoothstep(.08,.4,share)
-		table.material_override.set_shader_parameter("share",covered)
-		var away=700.
-		var high=2.2*away*tan(deg_to_rad(camera.fov)*.5)
-		table.transform=camera.transform*Transform3D(Basis.from_scale(Vector3(high*maxf(aspect(),1.),high,1.)),Vector3(0,0,-away))
-		for n in before.outside: n.visible=covered<1.
-		var env=tour.env
-		env.fog_density=before.fog*(1.-e)
-		# The sun's shadow has to reach the home from up here.
-		var span=half.length()*2.+4.
-		var deep=camera.position.distance_to(focus)
-		tour.sun.directional_shadow_max_distance=lerpf(before.far,deep+span*.5,smoothstep(0.,.3,e))
-		tour.sun.directional_shadow_split_1=lerpf(before.split,clampf((deep-span*.5)/(deep+span*.5),.1,.8),smoothstep(0.,.3,e))
-
-	# The rooms change to shaders that leave out what is above the cut.
-	func open():
-		if not ready_made: make()
-		up=true
-		share=0.
-		lens=tour.camera.fov
-		near=tour.camera.near
-		before={"fog":tour.env.fog_density,"outside":[],"far":tour.sun.directional_shadow_max_distance,
-			"split":tour.sun.directional_shadow_split_1}
-		for s in tour.surfaces:
-			s.shader=slice(SURFACE_SHADER)
-			var wall: bool=s.resource_name.get_slice(".",0) in ["wall","tile"] or s.resource_name=="accent.ceiling"
-			s.set_shader_parameter("plan_wall",1. if wall else 0.)
-		tour.glass_shader.shader=slice(GLAZING_SHADER,false)
-		if tour.active_mirror>=0: tour.panels[tour.active_mirror].mat.set_shader_parameter("live",0.)
-		tour.active_mirror=-1
-		tour.last_mirror_pos=Vector3.INF
-		if not tour.panels.is_empty(): tour.viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
-		for m in tour.panels: m.mat.shader=slice(MIRROR_SHADER,false)
-		for n in tour.building.find_children("*","MeshInstance3D",true,false):
-			if String(n.name).begins_with("Exterior") or tour.role(n)=="landing":
-				if n.visible and n.cast_shadow!=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: before.outside.append(n)
-				continue
-			if n.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY or n.material_override!=null or n.get_aabb().end.y<cut: continue
-			for i in n.mesh.get_surface_count():
-				var m=n.get_active_material(i)
-				if not m is BaseMaterial3D: continue
-				var key=[n.mesh,i]
-				if not sliced.has(key): sliced[key]=RenderingServer.mesh_get_surface(n.mesh.get_rid(),i).aabb.end.y
-				if sliced[key]<cut: continue
-				opened.append([n,i,n.get_surface_override_material(i)])
-				n.set_surface_override_material(i,stand_in(m))
-		table.visible=true
-		floor_mark.visible=true
+func plan_setup():
+	var away=[]
+	for n in building.find_children("*","MeshInstance3D",true,false):
+		if (String(n.name).begins_with("Exterior") or role(n)=="landing") and n.cast_shadow!=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: away.append(n)
+	var names={}
+	for r in spec.rooms: names[r.id]=r.get("names",{}).get("vi" if OS.get_locale_language()=="vi" else "en",r.name)
+	plan.room_hovered.connect(plan_label)
+	plan.room_selected.connect(go_down)
+	plan.closed.connect(func():
+		if not building: return
+		habitat.quiet=feel.measure.active
+		aim_probes())
+	plan.setup({"camera":camera,"building":building,"environment":env,"sun":sun,"baked":baked,
+		"floors":unit.floors.map(func(f): return f.merged({"name":names.get(f.id,f.name)},true)),
+		"walls":wall_aabbs,"ceiling_height":spec.ceiling_height,
+		"lowest_soffit":spec.get("plan",{}).get("lowest_soffit",INF),
+		"doors":habitat.items.filter(func(a): return a.kind=="door" and a.mesh).map(func(a): return a.mesh.get_aabb().end.y),
+		"hanging":spec.get("measure",{}).get("volumes",[]).filter(func(v): return v.kind=="fixture" and v.min[1]>=1.),
+		"auto_hanging":false,"reduced_motion":feel.reduced,"curtains":curtains,"outside":away,"custom_shader_own":{SURFACE_SHADER:CUT_FURNITURE},
+		"wall_predicate":func(_n,_i,m): return m.resource_name.get_slice(".",0) in ["wall","tile"] or m.resource_name=="accent.ceiling",
+		# Curtains are seen from both sides, so their backs are no section.
+		"transparent_predicate":func(n,_i,m): return role(n)=="curtain" or (m.transparency==BaseMaterial3D.TRANSPARENCY_ALPHA if m is BaseMaterial3D else m.shader in [GLAZING_SHADER,MIRROR_SHADER]),
+		"is_blocked":unit.blocked,"room_at":unit.room_id_at,"floor_y_at":unit.floor_height_at,
+		"room_view":func(id): return unit.viewpoints[room_views[id]].pos if room_views.has(id) else null,
 		# Not on the Mac, whose budget is the window itself.
-		if tour.web and tour.sharp: tour.sharp.refine(1.6)
-		relight()
+		"on_refine":ladder.refine if web else Callable()})
+	if host or capture: return
+	# The Mac app has no page around it.
+	var layer=CanvasLayer.new()
+	var skin=StyleBoxFlat.new()
+	skin.bg_color=Color("0d1014d9")
+	skin.set_corner_radius_all(18)
+	skin.set_content_margin_all(7)
+	skin.content_margin_left=16
+	skin.content_margin_right=16
+	pill=Label.new()
+	pill.add_theme_stylebox_override("normal",skin)
+	pill.add_theme_font_size_override("font_size",16)
+	pill.add_theme_color_override("font_color",Color("f3efe7"))
+	pill.visible=false
+	layer.add_child(pill)
+	plan.add_child(layer)
 
-	func stand_in(m: BaseMaterial3D) -> ShaderMaterial:
-		for pair in plain:
-			if pair[1]==m: return pair[0]
-		var clear=m.transparency==BaseMaterial3D.TRANSPARENCY_ALPHA
-		if not sliced.has(clear):
-			sliced[clear]=Shader.new()
-			sliced[clear].code=sliced_code(PLAIN,hanging(),not clear,"",clear)
-		var s=ShaderMaterial.new()
-		s.shader=sliced[clear]
-		s.render_priority=m.render_priority
-		plain.append([s,m])
-		return s
+func plan_colours():
+	var light=func(names): return Color(names[period]).srgb_to_linear()*1.12
+	plan.set_palette(light.call(PAPER),light.call(FAR_PAPER),light.call(INKS),.55 if period==3 else .42)
 
-	func shut():
-		up=false
-		share=0.
-		stand_back()
-		for s in tour.surfaces: s.shader=SURFACE_SHADER
-		tour.glass_shader.shader=GLAZING_SHADER
-		for m in tour.panels: m.mat.shader=MIRROR_SHADER
-		for o in opened: o[0].set_surface_override_material(o[1],o[2])
-		opened.clear()
-		for c in tour.curtains: c[0].scale.y=1.
-		for n in before.outside: n.visible=true
-		table.visible=false
-		floor_mark.visible=false
-		room=""
-		label()
-		if tour.web and tour.sharp: tour.sharp.refine(1.)
-		tour.env.fog_density=before.fog
-		tour.sun.directional_shadow_max_distance=before.far
-		tour.sun.directional_shadow_split_1=before.split
-		tour.habitat.quiet=tour.feel.measure.active
-		tour.aim_probes()
+func plan_label(id: String, at: Vector2, text: String):
+	if host: host.plan_room(id,at.x,at.y)
+	if not pill: return
+	pill.visible=id!=""
+	pill.text=text
+	pill.reset_size()
+	pill.position=at*get_viewport().get_visible_rect().size-pill.size*.5
 
-	func stand_back():
-		tour.camera.transform=eye
-		tour.camera.fov=lens
-		tour.camera.near=near
+func toggle_plan():
+	if plan.rising: lower_plan()
+	else: lift_plan()
 
-	# The time of day or the lamps have changed, or the home has just opened.
-	func relight():
-		for pair in plain:
-			var m=pair[1]
-			pair[0].set_shader_parameter("tint",m.albedo_color)
-			pair[0].set_shader_parameter("rough",m.roughness)
-			pair[0].set_shader_parameter("metal",m.metallic)
-			var light=(m.emission*m.emission_energy_multiplier if m.emission_enabled else Color.BLACK)
-			pair[0].set_shader_parameter("glow",Vector3(light.r,light.g,light.b))
-		var open_up=1.12/tour.env.tonemap_exposure
-		var paper=Color(PAPER[tour.period]).srgb_to_linear()*open_up
-		var rim=Color(FAR_PAPER[tour.period]).srgb_to_linear()*open_up
-		var ink=Color(INKS[tour.period]).srgb_to_linear()*open_up
-		var m=table.material_override
-		m.set_shader_parameter("paper",Vector3(paper.r,paper.g,paper.b))
-		m.set_shader_parameter("far_paper",Vector3(rim.r,rim.g,rim.b))
-		m.set_shader_parameter("shade",.55 if tour.period==3 else .42)
-		RenderingServer.global_shader_parameter_set("plan_ink",Vector4(ink.r,ink.g,ink.b,1.))
+func lift_plan():
+	if plan.rising or splat.showing_splat: return
+	feel.measure.stop()
+	plan.stand()
+	# Whoever sat down is standing now.
+	habitat.leave()
+	motion=Vector2.ZERO; aim=Vector2.ZERO; stick=-1; gaze=-1
+	feel.stop_walking()
+	feel.touches.clear()
+	habitat.quiet=true
+	if active_mirror>=0: panels[active_mirror].mat.set_shader_parameter("live",0.)
+	active_mirror=-1
+	last_mirror_pos=Vector3.INF
+	if not panels.is_empty(): viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	plan.lift()
 
-	# ---------- hands ----------
+func lower_plan(seconds := Cutaway.DOWN):
+	plan.lower(seconds)
+	if hud_paused: plan.cut_short()
 
-	func input(e) -> bool:
-		if not rising: return false
-		var size=tour.get_viewport().get_visible_rect().size
-		if e is InputEventKey:
-			if e.pressed and e.keycode==KEY_ESCAPE and not tour.web:
-				lower()
-				return true
-			return false
-		if e is InputEventMouseButton and e.pressed:
-			if e.button_index==MOUSE_BUTTON_WHEEL_UP: zoom_by(pow(.9,maxf(e.factor,.2)),e.position)
-			elif e.button_index==MOUSE_BUTTON_WHEEL_DOWN: zoom_by(pow(1./.9,maxf(e.factor,.2)),e.position)
-		elif e is InputEventMagnifyGesture: zoom_by(1./maxf(e.factor,.2),e.position)
-		elif e is InputEventPanGesture: zoom_by(exp(e.delta.y*.04),e.position)
-		elif e is InputEventMouseMotion and fingers.is_empty():
-			if e.button_mask&(MOUSE_BUTTON_MASK_LEFT|MOUSE_BUTTON_MASK_RIGHT): orbit(e.relative,size)
-			else: pointed=e.position
-		elif e is InputEventScreenTouch:
-			if e.pressed:
-				fingers[e.index]=e.position
-				pointed=e.position if fingers.size()==1 else null
-			else: fingers.erase(e.index)
-			if fingers.size()!=1: point_at(null)
-		elif e is InputEventScreenDrag and fingers.has(e.index):
-			if fingers.size()==1: orbit(e.relative,size)
-			elif fingers.size()==2:
-				var other=fingers.values()[1-fingers.keys().find(e.index)]
-				var was=fingers[e.index]
-				var centre=(e.position+other)*.5
-				zoom_by(clampf(was.distance_to(other)/maxf(e.position.distance_to(other),1.),.5,2.),centre)
-				slide(ground((was+other)*.5),ground(centre))
-			fingers[e.index]=e.position
-		return true
+# The visitor has been put somewhere else. They are seen going down there, and the page does not know yet.
+func land_plan():
+	var tell=plan.rising and host
+	plan.land()
+	if hud_paused: plan.cut_short()
+	if tell: host.plan("")
 
-	func orbit(by: Vector2, size: Vector2):
-		var unit=3.1/maxf(1.,minf(size.x,size.y))
-		to_turn-=by.x*unit
-		to_tilt=clampf(to_tilt+by.y*unit,LOW,HIGH)
-		if by.length()>1.: point_at(null)
+# tour.gd moves the visitor as ever, with the camera in their eyes, and only then the plan takes it.
+func follow_plan(dt: float):
+	if not plan.up: return
+	plan.eye=camera.global_transform
+	plan.eye_look=look
+	plan.lens=camera.fov
+	if plan.rising and not hud_paused and (feel.wanted()!=Vector2.ZERO or aim!=Vector2.ZERO
+			or [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN].any(func(key): return Input.is_physical_key_pressed(key))):
+		# The keys and sticks belong to somebody in a room. The sheet stays, and shows them walking.
+		show_map=true
+		lower_plan(Cutaway.QUICK)
+		if host: host.plan("2d")
+	plan.step(dt)
 
-	func closest() -> float:
-		return minf(1.,NARROWEST/(2.*tan(deg_to_rad(FOV)*.5)*farthest(to_turn,to_tilt)))
+func plan_input(e) -> bool:
+	if not plan.rising: return false
+	if e is InputEventKey: return not web and plan.handle_input(e)
+	plan.handle_input(e)
+	if not web: get_viewport().set_input_as_handled()
+	return true
 
-	# The place under the pointer stays there, and with the whole home in view it is in the middle again.
-	func zoom_by(by: float, pixel: Vector2):
-		var was=to_zoom
-		to_zoom=clampf(to_zoom*by,closest(),1.)
-		var q=ground(pixel)
-		if q!=null: to_pan+=(Vector2(q.x,q.z)-middle-to_pan)*(1.-to_zoom/was)
-		hold()
-
-	func slide(from, to):
-		if from==null or to==null: return
-		to_pan+=Vector2(from.x-to.x,from.z-to.z)
-		hold()
-
-	func hold():
-		var loose=half*clampf((1.-to_zoom)*1.25,0.,1.)
-		to_pan=to_pan.clamp(-loose,loose)
-
-	# ---------- rooms ----------
-
-	func ground(pixel: Vector2, y := 0.):
-		var from=tour.camera.project_ray_origin(pixel)
-		var along=tour.camera.project_ray_normal(pixel)
-		return null if along.y>-.01 else from+along*((y-from.y)/along.y)
-
-	# The point of the floor that somebody means: what they see of a wall belongs to the room before it.
-	func meant(pixel: Vector2):
-		var q=ground(pixel)
-		var top=ground(pixel,cut)
-		if q==null or top==null: return null
-		# Test the floor at its own elevation, including recessed baths and balconies.
-		var floor_hit=null
-		for r in tour.unit.floors:
-			var p=q if r.y==0. else q+(top-q)*(r.y/cut)
-			if p.x<r.min_x or p.x>r.max_x or p.z<r.min_z or p.z>r.max_z: continue
-			if floor_hit==null or p.y>floor_hit.y: floor_hit=p
-		if floor_hit!=null: q=floor_hit
-		var hit=null
-		for box in tour.wall_aabbs:
-			var low: AABB=box
-			if low.position.y>=cut: continue
-			low.size.y=minf(low.size.y,cut-low.position.y)
-			var p=low.intersects_segment(top,q)
-			if p!=null and (hit==null or p.distance_squared_to(top)<hit.distance_squared_to(top)): hit=p
-		if hit==null: return floor_hit
-		var back=(tour.camera.position-hit).slide(Vector3.UP).normalized()
-		return Vector3(hit.x,0,hit.z)+back*.3
-
-	func point_at(pixel):
-		pointed=pixel
-		var q=null if pixel==null else meant(pixel)
-		var id="" if q==null or share<.9 else tour.unit.room_id_at(q)
-		if id==room: return
-		room=id
-		if id=="": return
-		var tool=SurfaceTool.new()
-		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for r in tour.unit.floors:
-			if r.id!=id: continue
-			for k in [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]:
-				tool.add_vertex(Vector3([r.min_x,r.max_x][k[0]],r.y+.014,[r.min_z,r.max_z][k[1]]))
-		floor_mark.mesh=tool.commit()
-
-	# Names the room under the pointer, in the middle of it. The page hears of it only when something has changed.
-	func label():
-		var at=Vector3.INF
-		var id=room if up and rising else ""
-		if id!="":
-			var best=null
-			for r in tour.unit.floors:
-				if r.id==id and (best==null or (r.max_x-r.min_x)*(r.max_z-r.min_z)>(best.max_x-best.min_x)*(best.max_z-best.min_z)): best=r
-			var spot=tour.camera.unproject_position(Vector3((best.min_x+best.max_x)*.5,best.y,(best.min_z+best.max_z)*.5))
-			at=Vector3(spot.x,spot.y,hash(id))
-		if at==told or (at!=Vector3.INF and told!=Vector3.INF and at.z==told.z and at.distance_to(told)<.4): return
-		told=at
-		var size=tour.get_viewport().get_visible_rect().size
-		if tour.host: tour.host.plan_room(id,at.x/size.x if id!="" else 0.,at.y/size.y if id!="" else 0.)
-		elif pill:
-			pill.visible=id!=""
-			if id=="": return
-			for r in tour.spec.rooms:
-				if r.id==id: pill_text.text=r.get("names",{}).get("vi" if OS.get_locale_language()=="vi" else "en",r.name)
-			pill.reset_size()
-			pill.position=Vector2(at.x,at.y)-pill.size*.5
-
-	# Goes down to where somebody tapped, or to the room's own view when something stands there.
-	func tap(pixel: Vector2):
-		if not rising or share<.9: return
-		var q=meant(pixel)
-		if q==null: return
-		var id=tour.unit.room_id_at(q)
-		if id=="": return
-		if tour.unit.blocked(q,BODY):
-			# Doors and sliders can have moved since the views were compiled.
-			if tour.room_views.has(id) and not tour.unit.blocked(tour.unit.viewpoints[tour.room_views[id]].pos,BODY):
-				tour.jump(tour.room_views[id])
-				return
-			q=free_spot(id,q)
-			if q==null: return
-		stand()
-		tour.camera.position=Vector3(q.x,tour.unit.floor_height_at(q)+1.57,q.z)
-		tour.look=Vector2(outlook(q),-.06)
-		tour.camera.rotation=Vector3(tour.look.y,tour.look.x,0)
-		tour.lean=Vector3.ZERO
-		tour.stride.reset()
-		tour.feel.audio.jumped()
-		land()
-
-	# The nearest place in a room without a view of its own where somebody can stand.
-	func free_spot(id: String, near_to: Vector3):
-		var best=null
-		for r in tour.unit.floors:
-			if r.id!=id: continue
-			for x in range(1,20):
-				for z in range(1,20):
-					var p=Vector3(lerpf(r.min_x,r.max_x,x*.05),0,lerpf(r.min_z,r.max_z,z*.05))
-					if (best==null or p.distance_squared_to(near_to)<best.distance_squared_to(near_to)) and tour.unit.room_id_at(p)==id and not tour.unit.blocked(p,BODY): best=p
-		return best
-
-	# Which way to face there: into the length of the room, and of two such ways the one that the picture looked.
-	func outlook(at: Vector3) -> float:
-		var from=Vector3(at.x,1.,at.z)
-		var id=tour.unit.room_id_at(at)
-		var best=turn
-		var score=-INF
-		for i in 24:
-			var yaw=turn+i*TAU/24.
-			var ahead=-Vector3(sin(yaw),0,cos(yaw))
-			# Glass is no wall, but past it the room is over all the same.
-			var clear=0.
-			while clear<4. and tour.unit.room_id_at(at+ahead*(clear+.25))==id: clear+=.25
-			for box in tour.wall_aabbs:
-				var p=box.intersects_segment(from,from+ahead*4.)
-				if p!=null: clear=minf(clear,p.distance_to(from))
-			var s=clear-absf(angle_difference(turn,yaw))*.5
-			if s>score:
-				score=s
-				best=yaw
-		return best
-
-	# One picture for --capture, where no frame moves the visitor.
-	func show_still(t: float, plan := false):
-		if t<=0.:
-			cut_short()
+# Somebody tapped on a room. Where something stood in the way, its own view is shown as from the list.
+func go_down(id: String, at: Vector3, yaw: float, _storey: int):
+	chosen=Time.get_ticks_msec()
+	feel.audio.jumped()
+	if room_views.has(id):
+		var view=unit.viewpoints[room_views[id]].pos
+		if is_equal_approx(at.x,view.x) and is_equal_approx(at.z,view.z):
+			jump(room_views[id])
+			# The plan reads the visitor's new place from the camera once more.
+			plan.stand()
 			return
-		lift()
-		share=t
-		tilt=HIGH if plan else REST
-		turn=0. if plan else to_turn
-		apply()
-
-	func _notification(what):
-		if what==NOTIFICATION_WM_MOUSE_EXIT and tour!=null and rising: point_at(null)
+	look=Vector2(yaw,-.06)
+	lean=Vector3.ZERO
+	stride.reset()
+	if host: host.plan("")

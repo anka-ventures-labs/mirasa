@@ -1,16 +1,17 @@
-// Picks one scene pack before the engine starts, from what this browser can really draw.
-// Every compressed format a pack uses is uploaded to a disposable WebGL2 context, sampled
-// and read back. foundation/verify.py checks that the formats below match the exported packs.
-(function () {
+// Picks one scene pack before the engine starts from what this browser can really draw.
+// Every compressed texture format a pack uses is uploaded as a 4x4 block to a disposable
+// WebGL2 context, sampled in a draw call, and read back to verify actual decode output.
+// Configure pack filenames or routes via window.atumWeb.packs or atumPack.pick(options).
+(() => {
   'use strict'
 
-  const PORTABLE = 'index.pck'
+  const DEFAULT_PORTABLE = 'index.pck'
   const solid = [0, 0, 0, 0, 0, 0]
   const RED565 = [0x00, 0xf8, 0, 0, 0, 0, 0, 0]
   const ETC_RED = [0xff, 0, 0, 0, 0, 0, 0, 0]
-  const PACKS = {
+  const BASE_PACKS = {
     desktop: {
-      file: 'unit.desktop.pck',
+      file: 'desktop.pck',
       extensions: ['WEBGL_compressed_texture_s3tc', 'EXT_texture_compression_rgtc'],
       formats: {
         DXT1: [0x83f0, RED565, [255, 0, 0, 255]],
@@ -19,7 +20,7 @@
       },
     },
     mobile: {
-      file: 'unit.mobile.pck',
+      file: 'mobile.pck',
       extensions: ['WEBGL_compressed_texture_etc'],
       formats: {
         ETC2_RGB8: [0x9274, ETC_RED, [255, 2, 2, 255]],
@@ -27,6 +28,21 @@
         ETC2_RG11: [0x9272, [255, 0, ...solid, 128, 0, ...solid], [255, 128, 0, 255]],
       },
     },
+  }
+
+  function resolveConfig(options = {}) {
+    const cfg = { ...(window.atumWeb?.packs || {}), ...(options || {}) }
+    const portable = cfg.portable || DEFAULT_PORTABLE
+    const packs = {}
+    for (const [family, base] of Object.entries(BASE_PACKS)) {
+      const override = cfg[family]
+      packs[family] = typeof override === 'string'
+        ? { ...base, file: override }
+        : override && typeof override === 'object'
+        ? { ...base, ...override }
+        : base
+    }
+    return { portable, packs, order: cfg.order }
   }
 
   function painter(gl) {
@@ -55,8 +71,8 @@
     }
   }
 
-  // Probe only the candidate packs in preference order and stop at the first match.
-  function probe(order) {
+  // Probe candidate packs in preference order and stop at the first family that decodes cleanly.
+  function probe(order, packs = BASE_PACKS) {
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = 1
     let gl = null
@@ -68,10 +84,13 @@
       if (!draws) return null
       const known = gl.getSupportedExtensions() || []
       for (const name of order) {
-        const pack = PACKS[name]
-        if (!pack.extensions.every(e => known.includes(e) && gl.getExtension(e))) continue
+        const pack = packs[name]
+        if (!pack) continue
+        if (!pack.extensions.every((e) => known.includes(e) && gl.getExtension(e))) continue
         const enums = Array.from(gl.getParameter(gl.COMPRESSED_TEXTURE_FORMATS) || [])
-        if (Object.values(pack.formats).every(f => enums.includes(f[0]) && draws(f))) return pack.file
+        if (Object.values(pack.formats).every((f) => enums.includes(f[0]) && draws(f))) {
+          return { family: name, file: pack.file }
+        }
       }
       return null
     } catch {
@@ -82,27 +101,37 @@
     }
   }
 
-  function choose() {
-    const wanted = /[#&]pack=(portable|mobile|desktop)\b/.exec(location.hash)?.[1]
-    if (wanted === 'portable') return PORTABLE
-    const handheld = Boolean(navigator.userAgentData?.mobile || matchMedia('(pointer: coarse)').matches)
-    const order = wanted ? [wanted] : handheld ? ['mobile'] : ['desktop', 'mobile']
-    return probe(order) || PORTABLE
+  function choose(options) {
+    const { portable, packs, order: customOrder } = resolveConfig(options)
+    const hash = typeof location !== 'undefined' ? location.hash : ''
+    const wanted = /[#&]pack=(portable|mobile|desktop)\b/.exec(hash)?.[1]
+    if (wanted === 'portable') return { family: 'portable', file: portable, portable }
+    const handheld = Boolean(
+      (typeof navigator !== 'undefined' && navigator.userAgentData?.mobile) ||
+      (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches)
+    )
+    const order = wanted ? [wanted] : customOrder || (handheld ? ['mobile'] : ['desktop', 'mobile'])
+    const found = probe(order, packs)
+    return found ? { ...found, portable } : { family: 'portable', file: portable, portable }
   }
 
-  let chosen = PORTABLE, restarting = false
-  window.tourPack = {
-    formats: Object.fromEntries(Object.values(PACKS).map(p => [p.file, Object.keys(p.formats)])),
-    pick() {
-      chosen = choose()
-      window.tourPack.file = chosen
-      return chosen
+  let chosen = DEFAULT_PORTABLE, portableFile = DEFAULT_PORTABLE, restarting = false
+  window.atumPack = {
+    formats: Object.fromEntries(Object.entries(BASE_PACKS).map(([family, p]) => [family, Object.keys(p.formats)])),
+    probe,
+    pick(options) {
+      const result = choose(options)
+      chosen = result.file
+      portableFile = result.portable
+      window.atumPack.file = result.file
+      window.atumPack.family = result.family
+      return result.file
     },
     failed() {
       if (restarting) return true
-      if (chosen === PORTABLE) return false
+      if (chosen === portableFile) return false
       restarting = true
-      const rest = location.hash.replace(/^#/, '').split('&').filter(p => p && !p.startsWith('pack='))
+      const rest = location.hash.replace(/^#/, '').split('&').filter((p) => p && !p.startsWith('pack='))
       history.replaceState(history.state, '', '#' + [...rest, 'pack=portable'].join('&'))
       location.reload()
       return true

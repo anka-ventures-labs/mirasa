@@ -1,4 +1,4 @@
-"""The plan from above: where its camera goes, what its shaders leave out, and the page around it.
+"""The plan from above: Atum World's camera/cutaway.gd on Mirasa's shaders, and the page around it.
 
 Run: python -m unittest tests.test_cutaway
 
@@ -13,10 +13,9 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from foundation.compile import RUNTIME, draw, project_frame
+from foundation.compile import RUNTIME, draw, placed, project_frame
 
 ROOT = Path(__file__).resolve().parents[1]
 TOUR = (ROOT / "foundation/godot/tour.gd").read_text()
@@ -28,12 +27,13 @@ SCRIPT = (ROOT / "web/godot-controls.js").read_text()
 
 def stage(folder):
     for name in RUNTIME:
-        shutil.copyfile(ROOT / "foundation" / name, Path(folder) / Path(name).name)
-    shutil.copyfile(ROOT / "tests/cutaway_sums.gd", Path(folder) / "cutaway_sums.gd")
+        (Path(folder) / placed(name)).parent.mkdir(exist_ok=True)
+        shutil.copyfile(ROOT / "foundation" / name, Path(folder) / placed(name))
+    shutil.copyfile(ROOT / "tests/cutaway_shaders.gd", Path(folder) / "cutaway_shaders.gd")
 
 
-def sums(folder, *how):
-    command = ["godot", "--path", folder, *how, "--script", "res://cutaway_sums.gd"]
+def shaders(folder, *how):
+    command = ["godot", "--path", folder, *how, "--script", "res://cutaway_shaders.gd"]
     return subprocess.run(command, capture_output=True, text=True, timeout=100)
 
 
@@ -41,24 +41,22 @@ def sums(folder, *how):
 class PlayerTest(unittest.TestCase):
     def passes(self, run):
         said = run.stdout + run.stderr
-        self.assertIn("SUMS_PASS", said, said[-3000:])
-        self.assertNotRegex(said, r"SHADER ERROR|SCRIPT ERROR|Parse Error")
+        self.assertIn("SHADERS_PASS", said, said[-3000:])
+        self.assertNotRegex(said, r"ERROR:|SHADER ERROR|SCRIPT ERROR|Parse Error")
         self.assertEqual(0, run.returncode)
 
-    def test_cut_framing_and_way(self):
+    def test_plan_controls(self):
         with tempfile.TemporaryDirectory() as folder:
             stage(folder)
-            self.passes(sums(folder, "--headless"))
+            self.passes(shaders(folder, "--headless"))
 
     @unittest.skipUnless(sys.platform == "darwin", "needs a display")
     def test_the_shaders_cut_in_both_renderers(self):
         # Each renderer has its own shader compiler, and its own folder for what it compiled.
-        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b, ThreadPoolExecutor(2) as pool:
-            stage(a), stage(b)
-            small = ["--resolution", "200x200"]
-            runs = pool.map(lambda job: sums(*job), [(a, "--rendering-method", "gl_compatibility", *small), (b, *small)])
-            for run in runs:
-                self.passes(run)
+        for renderer in ("gl_compatibility", "forward_plus"):
+            with self.subTest(renderer=renderer), tempfile.TemporaryDirectory() as folder:
+                stage(folder)
+                self.passes(shaders(folder, "--rendering-method", renderer, "--resolution", "200x200"))
 
 
 class ShaderTest(unittest.TestCase):
@@ -75,16 +73,11 @@ class ShaderTest(unittest.TestCase):
         code = (ROOT / "foundation/godot/surface.gdshader").read_text()
         for name in ("atum/roomlight_view/roomlight.gdshaderinc", "atum/roomlight_view/boxes.gdshaderinc"):
             code += (ROOT / "foundation" / name).read_text()
-        cutaway = TOUR[TOUR.index("class Cutaway") :]
         self.assertLessEqual(len(re.findall(r"^\s*uniform\s+sampler2D", code, re.M)), 12)
-        self.assertNotIn("sampler", cutaway.split("const PLAIN")[0])
-
-    def test_below_the_rooms_keep_their_own_shaders(self):
-        shader = (ROOT / "foundation/godot/surface.gdshader").read_text()
-        self.assertNotIn("plan_cut", shader)
-        shut = TOUR[TOUR.index("\tfunc shut():") :].split("\n\tfunc ")[0]
-        for name in ("SURFACE_SHADER", "GLAZING_SHADER", "MIRROR_SHADER", "set_surface_override_material"):
-            self.assertIn(name, shut)
+        cutaway = (ROOT / "foundation/atum/camera/cutaway.gd").read_text()
+        for part in ("HEAD", "GONE", "INK"):
+            self.assertNotIn("sampler", re.search(rf"^const {part} := (.*?)^(?:const|\Z)", cutaway, re.M | re.S)[1], part)
+        self.assertNotIn("sampler", re.search(r"^const CUT_FURNITURE := (.*)$", TOUR, re.M)[1])
 
 
 class PageTest(unittest.TestCase):

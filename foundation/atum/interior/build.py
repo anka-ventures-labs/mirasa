@@ -120,13 +120,15 @@ def bake(s, folder=None, draft=False, **options):
     return made
 
 
-def save(place, folder, name="place", light=None, maps=False, scans=None):
+def save(place, folder, name="place", light=None, maps=False, scans=None, knee=None):
     """Write a place into a folder. Return its data.
 
     ``light`` also bakes, and writes ``NAME_light/light0.png`` and so on: "draft" is coarse and quick,
     "web" has pages of 2048 for browsers and phones, "native" of 4096. ``maps``
     draws the pictures of the finishes and puts them into the GLB. ``scans`` is a folder that
-    ``tools/polyhaven.py get`` filled, for real wood and cloth."""
+    ``tools/polyhaven.py get`` filled, for real wood and cloth. ``knee`` bends the glare beside lamps and
+    fires under a limit (``tools.roomlight.atlas.KNEE``): without it one texel beside a flame sets the scale
+    of the whole page, and the walls keep a dozen of its 255 steps, which shows as patches after dark."""
     if light not in (None, "draft", "web", "native"):
         raise ValueError(f"light is draft, web or native, not {light}")
     tier = "native" if light == "native" else "web"
@@ -141,7 +143,7 @@ def save(place, folder, name="place", light=None, maps=False, scans=None):
         data["standins"] = surface.missing(wanted, assets)
     made = None
     if light:
-        made = bake(s, pictures, light == "draft")
+        made = bake(s, pictures, light == "draft", **({"knee": knee} if knee else {}))
         made.save(folder / f"{name}_light", tier)
         told = made.public()
         data["light"] = dict(folder=f"{name}_light", pages={group + "0": page for group, page in told["pages"].items()}, **told["tiers"][tier])

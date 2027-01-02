@@ -30,6 +30,7 @@ from foundation.kit import blueprint, budgets, pack  # noqa: E402
 from foundation.materials import probes, surface  # noqa: E402
 
 SMOKE = ROOT / "units/_smoke"
+PACK_SELECT = ROOT / "foundation/atum/web/pack-select.js"
 LISTED = [p for p in sorted((ROOT / "units").iterdir())
           if (p / "exterior.json").exists() and "review" in json.loads((p / "exterior.json").read_text())]  # fmt: skip
 
@@ -352,7 +353,7 @@ class PackTests(unittest.TestCase):
 
 
 class GateTests(unittest.TestCase):
-    PAGE = (ROOT / "web/pack-select.js").read_text()
+    PAGE = f'<script>{budgets.page_packs()}</script>\n<script>{PACK_SELECT.read_text()}</script>'
 
     def player(self, folder, change=None):
         """Three tiny packs that obey the rules, then one change."""
@@ -390,6 +391,8 @@ class GateTests(unittest.TestCase):
         tested = budgets.tested_formats(self.PAGE)
         self.assertEqual(tested["unit.desktop.pck"], {"DXT1", "DXT5", "RGTC_RG"})
         self.assertEqual(tested["unit.mobile.pck"], {"ETC2_RGB8", "ETC2_RGBA8", "ETC2_RG11"})
+        # Without our names the page would ask for packs that no export has.
+        self.assertEqual(budgets.tested_formats(PACK_SELECT.read_text()), {})
 
     def test_expansion_is_seen(self):
         browser = {name: {"file": file, "stats": {"textures": used}} for name, file, used in (
@@ -440,9 +443,10 @@ class GateTests(unittest.TestCase):
                 dict(mode="generic", illustrative=True, caption=dict(vi="x", en="x")))))
 
 
+# The probe itself is tested in Atum World. Here: it picks our packs, by our names.
 PICK = r"""
 const fs = require('fs')
-const [, , file, setups] = process.argv
+const [, , file, names, setups] = process.argv
 const src = fs.readFileSync(file, 'utf8')
 const RESULT = {0x83f0:[255,0,0,255],0x83f3:[255,0,0,128],0x8dbd:[255,128,0,255],0x9274:[255,2,2,255],0x9278:[255,2,2,128],0x9272:[255,128,0,255]}
 const run = s => {
@@ -461,9 +465,9 @@ const run = s => {
   globalThis.matchMedia = () => ({ matches: Boolean(s.touch) })
   globalThis.location = { hash: s.hash ?? '', reload: () => { reloads++ } }
   globalThis.history = { state: null, replaceState: (a, b, h) => { location.hash = h } }
-  eval(src)
-  const first = window.tourPack.pick()
-  return { first, lost, answers: [window.tourPack.failed(), window.tourPack.failed()], reloads, hash: location.hash }
+  eval(names + src)
+  const first = window.atumPack.pick()
+  return { first, lost, answers: [window.atumPack.failed(), window.atumPack.failed()], reloads, hash: location.hash }
 }
 console.log(JSON.stringify(JSON.parse(setups).map(run)))
 """
@@ -478,7 +482,7 @@ class SelectionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             script = Path(folder) / "pick.cjs"
             script.write_text(PICK)
-            run = subprocess.run(["node", script, ROOT / "web/pack-select.js", json.dumps(setups)],
+            run = subprocess.run(["node", script, PACK_SELECT, budgets.page_packs(), json.dumps(setups)],
                                  capture_output=True, text=True, check=True)  # fmt: skip
         return json.loads(run.stdout)
 
@@ -500,12 +504,17 @@ class SelectionTests(unittest.TestCase):
             ("unit.mobile.pck", dict(extensions=both, broken=[0x8DBD])),
             ("index.pck", dict(extensions=both, broken=[0x8DBD, 0x9278])),
             ("index.pck", dict(extensions=both, hash="#pack=portable")),
+            ("unit.mobile.pck", dict(extensions=both, hash="#pack=mobile")),
+            ("unit.desktop.pck", dict(extensions=both, touch=True, hash="#lang=vi&pack=desktop")),
+            # A forced pack still has to decode, even if the other family would work.
+            ("index.pck", dict(extensions=both, hash="#pack=mobile", broken=[0x9272])),
+            ("index.pck", dict(extensions=both, hash="#pack=desktop", broken=[0x83F3])),
         )
         for (want, setup), got in zip(cases, self.pick_all([s for _, s in cases]), strict=True):
             self.assertEqual(got["first"], want, setup)
 
     def test_context_is_released_and_restart_happens_once(self):
-        got = self.pick(extensions=self.S3TC, hash="#lang=vi")
+        got = self.pick(extensions=self.S3TC, hash="#pack=desktop&lang=vi")
         self.assertEqual((got["lost"], got["reloads"], got["answers"]), (1, 1, [True, True]))
         self.assertEqual(got["hash"], "#lang=vi&pack=portable")
         again = self.pick(extensions=self.S3TC, hash=got["hash"])

@@ -5,6 +5,8 @@ config/name="Mirasa"
 run/main_scene="res://main.tscn"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Mirasa-AAA"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.109804, 0.07451, 0.062745, 1)
 
 [display]
 window/size/viewport_width=1280

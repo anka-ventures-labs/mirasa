@@ -87,7 +87,7 @@ async function run(name, spec) {
     await command('stats')
     return JSON.parse(await page.evaluate(() => window.tourStats))
   }
-  const found = { file: await page.evaluate(() => window.tourPack.file), boot_ms: Date.now() - began, stats: await stats() }
+  const found = { file: await page.evaluate(() => window.atumPack.file), boot_ms: Date.now() - began, stats: await stats() }
   // The engine's loader asks for a missing file four times before it gives up.
   const packs = requests.filter(r => PACKS.includes(r)).filter((r, i, all) => r !== all[i - 1])
   if (found.file !== spec.want) problems.push(`loaded ${found.file}, expected ${spec.want}`)

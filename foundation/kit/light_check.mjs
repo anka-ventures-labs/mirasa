@@ -2,8 +2,8 @@
 //
 //   node foundation/kit/light_check.mjs <build> [--view <id>]
 //
-// Serves BUILD/godot from this process to a Chrome that reports the least texture units a
-// WebGL2 device may have. Writes BUILD/light-check.json, which foundation/kit/light.py
+// Serves BUILD/godot from this process to Chrome. A second page reports the least texture
+// units a WebGL2 device may have, and counts. Writes BUILD/light-check.json, which foundation/kit/light.py
 // judges, and screenshots to BUILD/light-shots.
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -26,51 +26,11 @@ const name = frame.views[index][0]
 
 const server = await serve(root)
 
-// A device with 16 fragment units: the engine places its own textures below that number.
-const small = () => {
-  const P = WebGL2RenderingContext.prototype
-  const get = P.getParameter, use = P.useProgram, context = HTMLCanvasElement.prototype.getContext
-  const used = new Set()
-  P.getParameter = function (n) {
-    const v = get.call(this, n)
-    return n === 0x8872 ? Math.min(v, 16) : n === 0x8b4d ? Math.min(v, 32) : v
-  }
-  P.useProgram = function (p) {
-    if (p) used.add(p)
-    return use.call(this, p)
-  }
-  HTMLCanvasElement.prototype.getContext = function (kind, options) {
-    const gl = context.call(this, kind, options)
-    if (gl && kind === 'webgl2' && this.id === 'canvas') window.tourGl = gl
-    return gl
-  }
-  const SAMPLERS = { 0x8b5e: '2D', 0x8b5f: '3D', 0x8b60: 'Cube', 0x8b62: '2DShadow', 0x8dc1: '2DArray', 0x8dc4: '2DArrayShadow', 0x8dc5: 'CubeShadow' }
-  window.tourUnits = () => {
-    const gl = window.tourGl
-    const found = { programs: 0, fragment: 0, highest: 0, program: '', clashes: [], error: gl.getError(), limit: gl.getParameter(0x8872) }
-    for (const p of used) {
-      if (!gl.isProgram(p) || !gl.getProgramParameter(p, gl.LINK_STATUS)) continue
-      found.programs++
-      const at = new Map(), names = []
-      const source = gl.getAttachedShaders(p)?.map(s => [gl.getShaderParameter(s, gl.SHADER_TYPE), gl.getShaderSource(s) ?? '']) ?? []
-      const fragment = source.find(([t]) => t === gl.FRAGMENT_SHADER)?.[1]
-      for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) {
-        const u = gl.getActiveUniform(p, i)
-        if (!SAMPLERS[u.type]) continue
-        // Without its source a sampler counts for the fragment stage.
-        if (fragment && !fragment.includes(u.name.replace(/\[0\]$/, ''))) continue
-        const unit = gl.getUniform(p, gl.getUniformLocation(p, u.name))
-        names.push(`${u.name}:${unit}`)
-        found.highest = Math.max(found.highest, unit + u.size - 1)
-        // Two kinds of sampler on one unit is a draw error in WebGL.
-        if (at.has(unit) && at.get(unit) !== u.type) found.clashes.push(`${names[0]} ${u.name} on unit ${unit}`)
-        at.set(unit, u.type)
-      }
-      if (names.length > found.fragment) Object.assign(found, { fragment: names.length, program: names.join(' ') })
-    }
-    return found
-  }
-}
+// Atum World's renderer.js counts the texture units that each program uses, on a device that has 16 of them. Its five
+// repairs of this renderer are not in the tour, so they stay off here (`mend: false`). It gets a page of its own, and
+// the light is measured on the plain one.
+const counter = 'window.atumWeb={checkUnits:true,maxTextureUnits:16,mend:false};\n'
+  + await readFile(new URL('../atum/web/renderer.js', import.meta.url), 'utf8')
 
 const measure = (page, png, region) => page.evaluate(async ([src, [x0, y0, x1, y1]]) => {
   const img = new Image()
@@ -101,15 +61,19 @@ const browser = await launch()
 const problems = []
 let result
 try {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
-  page.on('pageerror', e => problems.push('page: ' + e.message))
-  page.on('console', m => /error|warning.*(texture|shader|webgl)/i.test(m.type() + ' ' + m.text()) && problems.push('console: ' + m.text().split('\n')[0]))
-  await page.addInitScript(small)
-  await page.addInitScript(keepCommand)
-  await page.goto(`${server.origin}/index.html`)
-  const command = (...a) => page.evaluate(a => window.tourCommand(...a), a)
-  const settle = (n = 20) => page.evaluate(n => new Promise(done => { const step = () => (n-- ? requestAnimationFrame(step) : done()); step() }), n)
-  await page.waitForFunction(() => window.tourCommand, null, { timeout: 90000 })
+  const enter = async script => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+    page.on('pageerror', e => problems.push('page: ' + e.message))
+    page.on('console', m => /error|warning.*(texture|shader|webgl)/i.test(m.type() + ' ' + m.text()) && problems.push('console: ' + m.text().split('\n')[0]))
+    if (script) await page.addInitScript(script)
+    await page.addInitScript(keepCommand)
+    await page.goto(`${server.origin}/index.html`)
+    await page.waitForFunction(() => window.tourCommand, null, { timeout: 90000 })
+    const command = (...a) => page.evaluate(a => window.tourCommand(...a), a)
+    const settle = (n = 20) => page.evaluate(n => new Promise(done => { const step = () => (n-- ? requestAnimationFrame(step) : done()); step() }), n)
+    return { page, command, settle }
+  }
+  const { page, command, settle } = await enter()
   await page.addStyleTag({ content: '#tour,#status{visibility:hidden!important}' })
   const shots = join(build, 'light-shots')
   await mkdir(shots, { recursive: true })
@@ -141,14 +105,27 @@ try {
   const distance = (a, b) => a.bins.reduce((sum, v, i) => sum + Math.abs(v - b.bins[i]), 0) / 2
   const compare = set => Object.fromEntries(PERIODS.flatMap((a, i) => PERIODS.slice(i + 1).map(b => [`${a}-${b}`, distance(set[a], set[b])])))
   const lit = compare(seen), daylight = compare(plain)
-  const units = await page.evaluate(() => window.tourUnits())
+  const file = await page.evaluate(() => window.atumPack.file)
+  await page.close()
+  const small = await enter(counter)
+  await small.command('jump', index)
+  for (const period of [1, 3]) {
+    await small.command('period', period)
+    await small.settle()
+  }
+  // Pack selection uses a disposable WebGL context. Count only the player's programs
+  // and never attribute a fallback pack's measurements to the pack we photographed.
+  const { counted, units } = await small.page.evaluate(() => ({
+    counted: window.atumPack.file,
+    units: window.atumRenderer.checkUnits(document.getElementById('canvas').getContext('webgl2')),
+  }))
+  if (counted !== file) problems.push(`counted ${counted} but measured light in ${file}`)
   if (units.error) problems.push(`WebGL error ${units.error}`)
-  if (units.limit !== 16 || units.highest > 15) problems.push(`textures on unit ${units.highest} of ${units.limit}`)
-  problems.push(...units.clashes)
+  if (units.limit !== 16 || !units.programs) problems.push(`${units.programs} programs counted on a device with ${units.limit} texture units`)
+  problems.push(...units.clashes, ...units.overLimit)
   const ratio = seen.night.light / Math.max(off.light, 1e-6)
   if (ratio < 20) problems.push(`the lamps make the middle of the view "${name}" only ${ratio.toFixed(1)} times lighter at night, floor 20. `
     + `Compare light-shots/${name}-night.png with ${name}-night-off.png: look for a room without downlights, or a view that faces a window`)
-  const file = await page.evaluate(() => window.tourPack.file)
   result = {
     schema: 'mirasa.light-check/1', file, pack: createHash('sha256').update(await readFile(join(root, file))).digest('hex'),
     view: name, region, night_on: seen.night.light, night_off: off.light,
