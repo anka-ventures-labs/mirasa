@@ -160,7 +160,7 @@ its entry. Gate IDs are explained at the top of `foundation/verify.py`.
 ### 10. The engine's logo
 - **Symptom:** the engine's splash flashes before the tour.
 - **Cause:** default splash and page artwork.
-- **Check:** P6 in every pack and page.
+- **Check:** P6 in every pack, every page and the Mac project. `godot/project.godot` switches the picture off and sets the ground colour.
 
 ### 11. A render as the poster
 - **Symptom:** a 3D picture is presented as a photo of the home.
@@ -201,8 +201,8 @@ its entry. Gate IDs are explained at the top of `foundation/verify.py`.
 ### 38. Blocks on a sharp screen
 - **Symptom:** jagged edges on a Retina Mac or an iPhone, and a clean picture in every check.
 - **Cause:** the canvas had one pixel for each that the page counts, and the browser stretched it. The checks run at that scale.
-- **Check:** look at the tour with `deviceScaleFactor` 2 and 3. `sharp.gd` sets how many pixels the rooms get, and gives some back
-  when the picture runs slowly.
+- **Check:** look at the tour with `deviceScaleFactor` 2 and 3. Atum World's `ladder.gd` sets how many pixels the rooms get, and
+  gives some back when the picture runs slowly.
 
 ### 23. A maker's mark
 - **Symptom:** a real trademark on an appliance.

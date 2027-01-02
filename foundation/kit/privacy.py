@@ -241,6 +241,10 @@ def built(folder, build, frame, glb_json=None):
     else:
         absent["P3"] = f"{NO_PHOTOS}, and a render must never stand in for one"
     p5(folder, build, frame, problems, glb_json=glb_json)
+    # The Mac app starts from the project itself, without a page to cover the engine.
+    mac = build / "MirasaAAA/project.godot"
+    if mac.is_file() and "boot_splash/show_image=false" not in mac.read_text().splitlines():
+        problems.append(("P6", "MirasaAAA: the engine's splash is not switched off"))
     exports = [p for p in (build / "godot", build / "delivery/godot") if (p / "index.html").is_file()]
     for player in exports:
         p6(player, problems)

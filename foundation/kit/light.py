@@ -585,7 +585,7 @@ def l6(browser, problems, report):
     units = browser["units"]
     report["texture_units"] = units
     if units["fragment"] > 16:
-        problems.append(("L6", f"{units['program']} samples {units['fragment']} textures, WebGL2 promises 16"))
+        problems.append(("L6", f"a program samples {units['fragment']} textures, WebGL2 promises 16"))
     for text in browser.get("problems", []):
         problems.append(("L6", text))
 

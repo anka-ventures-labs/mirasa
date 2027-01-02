@@ -62,8 +62,9 @@ sound and measuring stay between the page and the player.
 
 ### The plan from above
 
-`#map` and `M` lift the camera out of the room, in one movement, until the home lies there as an open model. The code is the
-class `Cutaway` at the end of `foundation/godot/tour.gd`, for the Web and the Mac alike. It adds no file to a build.
+`#map` and `M` lift the camera out of the room, in one movement, until the home lies there as an open model. The camera, the cut
+and the gestures are Atum World's `camera/cutaway.gd`, for the Web and the Mac alike. The functions from `plan_setup` on at the end
+of `foundation/godot/tour.gd` tell it about this home: rooms, colours, what belongs to the outside, where a tap may stand, and the page.
 
 - **Who may.** `attachFeel` says `cutaway: true`. Without it the HUD shows the flat sheet, as it always did.
 - **JS to Godot.** `command('map', true, true)` goes up. `command('map', true)` is the sheet with the visitor's dot, and
@@ -83,10 +84,10 @@ class `Cutaway` at the end of `foundation/godot/tour.gd`, for the Web and the Ma
   walls in ink and furniture in its own colour. Lamps on a cord and the landing go too. Sunlight still meets the whole home, so
   the light on the floors is the baked and the real one.
 - **The visitor stays where they stand.** Each frame `stand()` gives the camera back to their eyes, `tour.gd` does what it always does,
-  and `frame()` then puts the camera on its way. So measuring, sitting and holding need no special case, but each ends before the lift.
+  and `follow_plan()` then hands the eyes over and lets the plan put the camera on its way. So measuring, sitting and holding need no special case, but each ends before the lift.
 - **Shaders** are made from those of the rooms at the first lift, with no sampler more. Below, the rooms have their own again.
-- **Sharpness.** A cut has no smoothed rim. On an ordinary screen `sharp.gd` therefore draws the model finer than the canvas, within the
-  budget that a Retina screen uses anyway. The player's previous resolution budget returns on exit.
+- **Sharpness.** A cut has no smoothed rim. On an ordinary screen in a browser `ladder.gd` therefore draws the model finer than the
+  canvas, within the budget that a Retina screen uses anyway (`on_refine`). The rooms get their own resolution back on exit.
 - **`prefers-reduced-motion`**: there and back without the way.
 - **The protocol is the same.** `tour.state.map_open` is `true` for the model and for the sheet. `cmd.close_overlays` and `cmd.jump`
   go down.
@@ -164,7 +165,7 @@ fixture props and a signed-out account.
 The plan from above has its own three:
 
 ```sh
-python -m unittest tests.test_cutaway       # framing, way, shaders in both renderers, names. No build needed
+python -m unittest tests.test_cutaway       # our shaders cut in both renderers, names. No build needed
 godot --path "$BUILD/MirasaAAA" --fixed-fps 60 --disable-vsync --script "$PWD/tests/cutaway_check.gd"  # every room, before and after
 node tests/cutaway_web.mjs "$BUILD"         # desktop, phone, framed and reduced motion. Pictures in BUILD/cutaway-shots
 ```

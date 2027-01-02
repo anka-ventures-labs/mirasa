@@ -70,7 +70,9 @@ SCRIPTS = [
     "splat.gd",
     "feel_hooks.gd",
     "measure.gd",
-    "sharp.gd",
+    "cutaway.gd",
+    "ladder.gd",
+    "panel.gd",
     "audio.gd",
 ]
 SHADERS = [
@@ -258,9 +260,7 @@ def project(tier, softer=()):
     if "lightmap" in frame:
         shutil.copy(root / "light/web/unit.glb", dest / "unit.bin")
     (dest / "project.godot").write_text(
-        config.replace("[application]", "[application]\nboot_splash/show_image=false").replace(
-            "[display]", '[display]\nwindow/stretch/aspect="expand"'
-        )
+        config.replace("[display]", '[display]\nwindow/stretch/aspect="expand"')
         + f"""
 
 [input_devices]

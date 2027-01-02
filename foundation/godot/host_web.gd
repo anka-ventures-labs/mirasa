@@ -52,5 +52,5 @@ func stats(tour):
 	}
 	found.merge(tour.reflections())
 	found.plan={ "share":tour.plan.share, "turn":tour.plan.turn, "zoom":tour.plan.zoom,
-		"scale":tour.get_viewport().scaling_3d_scale, "finest":tour.sharp.finest }
+		"scale":tour.get_viewport().scaling_3d_scale, "finest":tour.ladder.finest }
 	window.tourStats=JSON.stringify(found)

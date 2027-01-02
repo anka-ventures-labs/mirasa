@@ -1,8 +1,11 @@
 {
   "source": "https://github.com/anka-ventures-labs/atum-world",
-  "commit": "5766681fe49d9146159b52fe18dfcb30cd9292bd",
+  "commit": "0191d3ab3a55a061974969cc4311e0cb8c37be21",
   "files": {
     "underfoot.gd": "d1f218c1da0e72b842aa8b5edbcaec6c12f1edb86b82a4d647a2eca28af52a8d",
+    "camera/cutaway.gd": "d2b08f99ecc684c32e073e71095384c28d5ec70fc8bc894139559ab5391f9c3d",
+    "display/ladder.gd": "93f49f87e831252fe2f73c658a41fcbeb05a459b303b3d0a75476b0fb654f0a6",
+    "display/panel.gd": "523fb1f5bcd4ef8b01bf6e70ac71d6df2589a8e4df3a8f402860b5e2810b277f",
     "handling/cloth.gdshaderinc": "3921bbcaa921e23a5602ce203413cdcbfbf620aabf1586c8209fac3c2f75adc5",
     "handling/drape.gdshader": "823b306d227b93617bf838a6c9065a38a44c16a76bce252f7811faab21734db1",
     "handling/handling.gd": "0ab13d0dacef0c4f13c7e04ec1d6f451d871ff0f052335e746d85f4162a62e36",
@@ -77,6 +80,7 @@
     "walking/surface.gd": "e8f53f367f6a7ea2b8559e1f8461aaef27c7dd569e530801b98b68d3935bf091",
     "walking/walker.gd": "379927207a80518cb41db24d03728d00bb6780911ba1b3269fe35ddbcb367bc2",
     "walking/wayfinder.gd": "a757a836a88a6b31a4b11bb4cb5d90dc73966476b50a102f8451176c2ac81ec7",
-    "web/pack-select.js": "710d7a03045ee8ed93bae6a8b485aece9c77d672125566b3a7fd2a0f17af28d2"
+    "web/pack-select.js": "710d7a03045ee8ed93bae6a8b485aece9c77d672125566b3a7fd2a0f17af28d2",
+    "web/renderer.js": "c96c145d676586a29f599bcd990548526f50ea9cb5d0b102f810ca17e31493c0"
   }
 }

@@ -13,6 +13,7 @@ never reaches a visitor's download by itself. foundation/mesh/test_shared.py kee
 import json
 import subprocess
 import sys
+import tempfile
 from hashlib import sha256
 from pathlib import Path
 
@@ -31,8 +32,10 @@ TAKES = {
     "tools/outlook": ("outlook", ALL),
     "tools/walking": ("walkgrid", ALL),
     "tools/measuring": ("pointing", ("__init__.py", "look.py", "surfaces.py")),
-    "tools/play/web": ("web", ("pack-select.js",)),
+    "tools/play/web": ("web", ("pack-select.js", "renderer.js")),
     "addons/anka_world": (".", ("underfoot.gd",)),
+    "addons/anka_world/camera": ("camera", ("cutaway.gd",)),
+    "addons/anka_world/display": ("display", ("ladder.gd", "panel.gd")),
     "addons/anka_world/walking": ("walking", ("ground.gd", "stride.gd", "surface.gd", "walker.gd", "wayfinder.gd")),
     "addons/anka_world/handling": ("handling", ("cloth.gdshaderinc", "drape.gdshader", "handling.gd", "sheer.gdshader")),
     "addons/anka_world/measuring": ("measuring", ("fit.gd", "marks.gd", "surfaces.gd", "tape.gd")),
@@ -63,11 +66,22 @@ def held():
     }
 
 
+def whole(clone, commit, names):
+    """Atum World's own check, from that commit, that no file is taken without one it loads."""
+    with tempfile.TemporaryDirectory() as folder:
+        tree = subprocess.run(["git", "-C", str(clone), "archive", commit, "tools", "addons/anka_world"], check=True, capture_output=True)
+        subprocess.run(["tar", "-x", "-C", folder], input=tree.stdout, check=True)
+        said = subprocess.run([sys.executable, "tools/play/files.py", "--check-set", *names], cwd=folder, capture_output=True, text=True)
+    if said.returncode:
+        raise SystemExit(f"SYNC_FAILED {said.stdout}{said.stderr}")
+    print(said.stdout.strip())
+
+
 def copy(clone, commit):
     commit = git(clone, "rev-parse", "--verify", f"{commit}^{{commit}}").decode().strip()
     if not git(clone, "branch", "-r", "--contains", commit, "--list", "origin/main").strip():
         raise SystemExit(f"SYNC_FAILED {commit} is not merged into Atum World's main")
-    found = {}
+    found, taken = {}, []
     for there, (here, files) in TAKES.items():
         names = git(clone, "ls-tree", "--name-only", f"{commit}:{there}").decode().split()
         wanted = [n for n in names if Path(n).suffix == ALL] if files is ALL else files
@@ -76,6 +90,8 @@ def copy(clone, commit):
             raise SystemExit(f"SYNC_FAILED {there} no longer holds {', '.join(gone)}")
         for name in wanted:
             found[HERE / here / name] = git(clone, "show", f"{commit}:{there}/{name}")
+            taken.append(f"{there}/{name}")
+    whole(clone, commit, taken)
     # Only now, when nothing is missing, does anything change here.
     for here, _ in TAKES.values():
         for old in code((HERE / here).resolve()):

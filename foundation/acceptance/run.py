@@ -116,7 +116,7 @@ STEPS = [
     Step("packs", ("W1", "W7", "G1", "G3"), node("foundation/exterior/web_check.mjs"), "player",
          ("foundation/exterior/web_check.mjs", CHROME), leaves=("web-check.json",), minutes=10),
     Step("light", ("L6",), node("foundation/kit/light_check.mjs"), "player",
-         ("foundation/kit/light_check.mjs", CHROME), ("LIGHT_CHECK",), ("light-check.json",)),
+         ("foundation/kit/light_check.mjs", "foundation/atum/web/renderer.js", CHROME), ("LIGHT_CHECK",), ("light-check.json",)),
     Step("live", ("W1", "W2", "W6", "W9", "L6"), node("foundation/acceptance/live.mjs"), "player",
          ("foundation/acceptance/live.mjs", CHROME), ("LIVE_PASS", "PASS W1 ", "PASS W2 ", "PASS W9 ", "PASS L6 ")),
     feel("mobile-feel", "W5", "W2", "W3"),

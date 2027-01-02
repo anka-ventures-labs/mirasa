@@ -73,6 +73,7 @@ static func closed(a) -> bool:
 func set_reduced(on: bool):
 	reduced=on
 	walker.reduced_motion=on
+	tour.plan.reduced_motion=on
 	tour.habitat.pose_time=0. if on else tour.habitat.POSE_TIME
 
 func command(args) -> bool:
@@ -161,6 +162,8 @@ func tap(pixel: Vector2):
 	if tour.plan.up:
 		if not tour.hud_paused:tour.plan.tap(pixel)
 		return
+	# The page and the plan both hear a tap. The second one is not for the room that it ended in.
+	if Time.get_ticks_msec()-tour.chosen<300:return
 	var h=tour.habitat
 	if tour.hud_paused or h.easing!=null or h.seated!=null or h.held!=null or tour.splat.showing_splat:return
 	if measure.active:

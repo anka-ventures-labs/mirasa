@@ -1,8 +1,8 @@
 extends SceneTree
-# The cutaway of tour.gd in a real player, without its page.
+# The plan from above in a real player, without its page.
 #   godot --path BUILD/MirasaAAA --script tests/cutaway_check.gd -- [--reduced-motion]
 # Goes up from every view of the home, watches the way, turns, zooms, goes down into every room and compares what
-# the rooms look like before and after. tests/test_cutaway.py runs the sums alone, without a build.
+# the rooms look like before and after. tests/test_cutaway.py tries the shaders alone, without a build.
 var tour
 var plan
 var wrong := 0
@@ -97,14 +97,18 @@ func run():
 		await frames(200)
 		var first=await picture()
 		var sway=apart(earlier,first)
-		plan.toggle()
+		tour.toggle_plan()
 		var steps=0
 		while plan.share<1. and steps<600:
 			await process_frame
 			steps+=1
 		check(steps<=2 if calm else steps>10,"%d steps" % steps)
 		check(plan.up and tour.habitat.quiet and not tour.show_map,"state above")
-		var originals=plan.opened.duplicate()
+		var originals=plan.opened_overrides.duplicate()
+		# The television keeps its picture up there.
+		for o in originals:
+			var own=o[2] if o[2] else o[0].mesh.surface_get_material(o[1])
+			if own is BaseMaterial3D and own.emission_enabled and own.emission_texture: check(o[0].get_active_material(o[1])==own,"a screen lost its picture")
 		if i==0:
 			await settle()
 			# All of the home is in the picture, and nothing more than a third of it is left empty.
@@ -135,14 +139,14 @@ func run():
 			tour.habitat.closed=not tour.habitat.closed
 			await frames(20)
 			tour.habitat.closed=not tour.habitat.closed
-		plan.toggle()
+		tour.toggle_plan()
 		await settle()
 		check(not plan.up and not tour.habitat.quiet,"state below")
 		check(tour.camera.transform.is_equal_approx(from) and is_equal_approx(tour.camera.fov,fov) and tour.look.is_equal_approx(look),
 			"not back where it was: %s %s" % [tour.camera.transform,from])
 		check(tour.surfaces.all(func(s): return s.shader==tour.SURFACE_SHADER) and is_equal_approx(tour.camera.near,.035),"shaders after")
 		check(tour.glass_shader.shader==tour.GLAZING_SHADER and tour.panels.all(func(m): return m.mat.shader==tour.MIRROR_SHADER),"glazing and mirrors restored")
-		check(plan.opened.is_empty() and originals.all(func(o): return o[0].get_surface_override_material(o[1])==o[2]),"surface overrides restored")
+		check(plan.opened_overrides.is_empty() and plan.swapped_shaders.is_empty() and originals.all(func(o): return o[0].get_surface_override_material(o[1])==o[2]),"surface overrides restored")
 		check(tour.curtains.all(func(c): return is_equal_approx(c[0].scale.y,1.)),"curtain length restored")
 		if i==0:
 			await frames(200)
@@ -152,7 +156,7 @@ func run():
 	# ---------- every time of day, seen from above ----------
 	# After the pictures: on the Mac a quick change of time can leave the reflections of the rooms a little darker,
 	# with or without a plan (session-logs/2027-01-01-cutaway-plan.md).
-	plan.toggle()
+	tour.toggle_plan()
 	await settle()
 	for t in [3,0,2,1]:
 		tour.set_time(t)
@@ -162,7 +166,7 @@ func run():
 	var went={}
 	for id in tour.unit.floors.map(func(f): return f.id):
 		if went.has(id): continue
-		if not plan.rising: plan.toggle()
+		if not plan.rising: tour.toggle_plan()
 		await settle()
 		var f=tour.unit.floors.filter(func(r): return r.id==id)[0]
 		var found=seen(f)
@@ -176,9 +180,9 @@ func run():
 		var pixel=tour.camera.unproject_position(found)
 		# In one breath: the desktop's own pointer may leave the window in any later frame.
 		plan.point_at(pixel)
-		plan.label()
+		plan._emit_hover()
 		check(plan.room==id,"%s is under the pointer, not %s" % [id,plan.room])
-		check(plan.pill==null or (plan.pill.visible and plan.pill_text.text!=""),"no name for "+id)
+		check(tour.pill.visible and tour.pill.text!="","no name for "+id)
 		await click(pixel)
 		check(not plan.rising,"a click on %s does not go down" % id)
 		await settle()
@@ -194,7 +198,7 @@ func run():
 	# A door may now cover the view that was clear when the home was compiled.
 	var view=tour.unit.viewpoints[0].pos
 	var home=tour.unit.room_id_at(view)
-	plan.lift()
+	tour.lift_plan()
 	plan.to_tilt=plan.HIGH
 	await settle()
 	var pixel=tour.camera.unproject_position(Vector3(view.x,tour.unit.floor_height_at(view),view.z))
@@ -208,7 +212,7 @@ func run():
 	await frames(2)
 	if tour.feel.measure.available():
 		tour.feel.measure.start()
-		plan.toggle()
+		tour.toggle_plan()
 		check(not tour.feel.measure.active and plan.rising,"measuring goes on over the plan")
 		await settle()
 		tour.feel.command(["measure",true])
@@ -216,14 +220,14 @@ func run():
 		await settle()
 		check(tour.habitat.quiet,"things can be used while measuring")
 		tour.feel.measure.stop()
-	plan.toggle()
+	tour.toggle_plan()
 	await settle()
 	tour.jump(tour.unit.viewpoints.size()-1)
 	check(not plan.rising,"a jump leaves the plan")
 	await settle()
 	check(tour.unit.room_id_at(tour.camera.position)==tour.unit.room_id_at(tour.unit.viewpoints[-1].pos),"a jump ends in its room")
 	# A key that walks takes the visitor down at once, and the sheet would stay.
-	plan.toggle()
+	tour.toggle_plan()
 	await settle()
 	tour.motion=Vector2(0,-1)
 	await frames(3)
@@ -236,20 +240,20 @@ func run():
 		tour.habitat.use(seat[0])
 		await frames(60)
 		check(tour.habitat.seated!=null,"nobody sat down")
-		plan.toggle()
+		tour.toggle_plan()
 		check(tour.habitat.seated==null and plan.rising,"somebody sits on the plan")
 		await settle()
-		plan.toggle()
+		tour.toggle_plan()
 		await settle()
 		check(not tour.unit.blocked(tour.camera.position,.17),"stood up inside something")
 	# In the middle of the way somebody changes their mind.
 	if not calm:
-		plan.toggle()
+		tour.toggle_plan()
 		await frames(25)
 		var half_way=plan.share
-		plan.toggle()
+		tour.toggle_plan()
 		check(plan.share==half_way and not plan.rising,"turning round leaps")
-		plan.toggle()
+		tour.toggle_plan()
 		check(plan.share==half_way and plan.rising,"lifting again leaps")
 		tour.jump(0)
 		await settle()
@@ -259,19 +263,19 @@ func run():
 		var pose=item.mesh.transform
 		tour.habitat.use(item)
 		check(tour.habitat.held==item,"nothing in hand")
-		plan.lift()
+		tour.lift_plan()
 		check(tour.habitat.held==null and item.mesh.transform.is_equal_approx(pose),"lift left a prop in hand")
 		plan.cut_short()
-	var cached=plan.sliced.size()
+	var cached=plan.sliced_cache.size()
 	var textures=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)
 	for i in 4:
-		plan.lift()
+		tour.lift_plan()
 		for finger in 2:
 			var touch=InputEventScreenTouch.new()
 			touch.index=finger
 			touch.pressed=true
 			touch.position=Vector2(100+finger*20,100)
-			plan.input(touch)
+			tour.plan_input(touch)
 		check(plan.fingers.size()==2,"pinch did not start")
 		if i%2==0: tour.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
 		else:
@@ -279,11 +283,11 @@ func run():
 			tour.web_action(["pause",false])
 		check(plan.fingers.is_empty(),"stale contacts after focus loss")
 		plan.cut_short()
-		check(plan.opened.is_empty() and plan.sliced.size()==cached,"materials accumulated")
+		check(plan.opened_overrides.is_empty() and plan.swapped_shaders.is_empty() and plan.sliced_cache.size()==cached,"materials accumulated")
 	await frames(12)
 	print("CUTAWAY texture bytes before and after four reversals ",textures," ",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED))
 	tour.splat.showing_splat=true
-	plan.lift()
+	tour.lift_plan()
 	check(not plan.up,"plan opened over splat")
 	tour.splat.showing_splat=false
 	print("CUTAWAY_PASS" if wrong==0 else "CUTAWAY_FAIL %d" % wrong)
