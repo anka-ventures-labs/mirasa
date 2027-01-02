@@ -91,6 +91,9 @@ uniform float anka_ao_strength = 1.0;
 uniform float anka_rough = 1.0;
 uniform float anka_metal = 0.0;
 uniform vec3 anka_glow = vec3(0.0);
+uniform sampler2D anka_glow_map : source_color, hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float anka_glow_add = 0.0;
+uniform float anka_glow_times = 0.0;
 uniform vec2 anka_uv_scale = vec2(1.0);
 uniform vec2 anka_uv_offset = vec2(0.0);
 uniform float anka_use_vcol = 0.0;
@@ -107,7 +110,8 @@ void fragment() {
 		NORMAL_MAP_DEPTH = anka_normal_scale;
 	}
 	AO = mix(1.0, dot(texture(anka_ao_map, uv), anka_ao_ch), anka_use_ao * anka_ao_strength);
-	EMISSION = anka_glow + anka_cut_base * anka_unshaded;
+	vec3 anka_shown = texture(anka_glow_map, uv).rgb;
+	EMISSION = anka_glow * mix(vec3(1.0), anka_shown, anka_glow_times) + anka_shown * anka_glow_add + anka_cut_base * anka_unshaded;
 }
 """
 const TABLE := """shader_type spatial;
@@ -1121,6 +1125,12 @@ func _sync_stand_in(s: ShaderMaterial, m: BaseMaterial3D) -> void:
 	s.set_shader_parameter("anka_metal", m.metallic)
 	var glow := (m.emission * m.emission_energy_multiplier) if m.emission_enabled else Color.BLACK
 	s.set_shader_parameter("anka_glow", Vector3(glow.r, glow.g, glow.b))
+	# A screen or a lit sign glows with a picture.
+	var shown := m.emission_enabled and m.emission_texture != null
+	var times := shown and m.emission_operator == BaseMaterial3D.EMISSION_OP_MULTIPLY
+	s.set_shader_parameter("anka_glow_map", m.emission_texture if shown else null)
+	s.set_shader_parameter("anka_glow_times", 1.0 if times else 0.0)
+	s.set_shader_parameter("anka_glow_add", m.emission_energy_multiplier if shown and not times else 0.0)
 	s.set_shader_parameter("anka_uv_scale", Vector2(m.uv1_scale.x, m.uv1_scale.y))
 	s.set_shader_parameter("anka_uv_offset", Vector2(m.uv1_offset.x, m.uv1_offset.y))
 	s.set_shader_parameter("anka_use_vcol", 1.0 if m.vertex_color_use_as_albedo else 0.0)
@@ -1278,7 +1288,7 @@ func handle_input(event: InputEvent) -> bool:
 			fingers[st.index] = st.position
 			pointed = st.position if fingers.size() == 1 else null
 		else:
-			var was_tap := (_press_id == st.index and not _press_spoiled and fingers.size() == 1 and _press_pos.distance_to(st.position) < 12.0)
+			var was_tap := (not st.canceled and _press_id == st.index and not _press_spoiled and fingers.size() == 1 and _press_pos.distance_to(st.position) < 12.0)
 			fingers.erase(st.index)
 			if _press_id == st.index: _press_id = -2
 			if was_tap: tap(st.position)

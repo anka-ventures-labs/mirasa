@@ -26,10 +26,10 @@ const name = frame.views[index][0]
 
 const server = await serve(root)
 
-// Atum World's renderer.js counts the texture units that each program uses, on a device that has 16 of them. It also
-// mends five mistakes of this renderer, which the tour does not ship. So it gets a page of its own, and the light is
-// measured on the plain one.
-const counter = 'window.atumWeb={checkUnits:true,maxTextureUnits:16};\n'
+// Atum World's renderer.js counts the texture units that each program uses, on a device that has 16 of them. Its five
+// repairs of this renderer are not in the tour, so they stay off here (`mend: false`). It gets a page of its own, and
+// the light is measured on the plain one.
+const counter = 'window.atumWeb={checkUnits:true,maxTextureUnits:16,mend:false};\n'
   + await readFile(new URL('../atum/web/renderer.js', import.meta.url), 'utf8')
 
 const measure = (page, png, region) => page.evaluate(async ([src, [x0, y0, x1, y1]]) => {

@@ -1,11 +1,11 @@
 {
   "source": "https://github.com/anka-ventures-labs/atum-world",
-  "commit": "0191d3ab3a55a061974969cc4311e0cb8c37be21",
+  "commit": "34d9923d4fd6683813b33c97c72ba6a2bf8c4a84",
   "files": {
     "underfoot.gd": "d1f218c1da0e72b842aa8b5edbcaec6c12f1edb86b82a4d647a2eca28af52a8d",
-    "camera/cutaway.gd": "d2b08f99ecc684c32e073e71095384c28d5ec70fc8bc894139559ab5391f9c3d",
-    "display/ladder.gd": "93f49f87e831252fe2f73c658a41fcbeb05a459b303b3d0a75476b0fb654f0a6",
-    "display/panel.gd": "523fb1f5bcd4ef8b01bf6e70ac71d6df2589a8e4df3a8f402860b5e2810b277f",
+    "camera/cutaway.gd": "5411527732a4ffbee96d210b1a5c5869c7d844255dcd7fac7f5c0e7f2c8d141a",
+    "display/ladder.gd": "aad32dda325296dbac281f75dcfce0777bba9005ff52dcdb89e0f6afa45057fa",
+    "display/panel.gd": "a80640a37a395bccc845c99f0846ebab9e9fa5ed1d44491f2fe20a9d56ff3d67",
     "handling/cloth.gdshaderinc": "3921bbcaa921e23a5602ce203413cdcbfbf620aabf1586c8209fac3c2f75adc5",
     "handling/drape.gdshader": "823b306d227b93617bf838a6c9065a38a44c16a76bce252f7811faab21734db1",
     "handling/handling.gd": "0ab13d0dacef0c4f13c7e04ec1d6f451d871ff0f052335e746d85f4162a62e36",
@@ -75,12 +75,12 @@
     "solids/tube.py": "07a372cc6c663d7e1cdd35b8014ea8b6f5e93354a01dbb9cb29c8d3505b064cc",
     "walkgrid/__init__.py": "bb68f42fb3d9f5b4251bf962f0d1605ce7f2237bbd2f0e440f5ab32126d8b74a",
     "walkgrid/grid.py": "9314d4788550ed93d948e285a2b4ca03c9cc7841e56eec4e9a7a5efdc0ce4441",
-    "walking/ground.gd": "c6b8363e1504b4c0e6fc2f2d979f2d29dfaac01bf3475711d3405dcea17e98b5",
+    "walking/ground.gd": "76ab82abcac82a92471c699b0d8770df3b0cad39275d0a6e37afb893d27be4c2",
     "walking/stride.gd": "de26b23e2657d60be8a31e39617c943f138f0ed75d43f5f5db816decaf613f61",
     "walking/surface.gd": "e8f53f367f6a7ea2b8559e1f8461aaef27c7dd569e530801b98b68d3935bf091",
     "walking/walker.gd": "379927207a80518cb41db24d03728d00bb6780911ba1b3269fe35ddbcb367bc2",
     "walking/wayfinder.gd": "a757a836a88a6b31a4b11bb4cb5d90dc73966476b50a102f8451176c2ac81ec7",
     "web/pack-select.js": "710d7a03045ee8ed93bae6a8b485aece9c77d672125566b3a7fd2a0f17af28d2",
-    "web/renderer.js": "c96c145d676586a29f599bcd990548526f50ea9cb5d0b102f810ca17e31493c0"
+    "web/renderer.js": "a9e9c8ffaa85e995141153d77395ddd00084621b25cd3d5500e874ce4b6d8e30"
   }
 }

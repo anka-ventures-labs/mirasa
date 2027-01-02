@@ -153,3 +153,26 @@ Item 7 is advice only. None of those upstream changes went into the vendored tre
   and checks the page and all three pack reads. No credits, licences or listing files changed.
 - The isolated ops run skips two app-dependent cases. All 15 ran in the existing checkout with dependencies after
   confirming identical clean app and ops trees. No packages were installed in those directories.
+
+## Round 5: Atum World 34d9923d
+
+Pinned to `34d9923d4fd6683813b33c97c72ba6a2bf8c4a84` (Atum World PR #153), which has the repairs for faults 1 to 6 above.
+The vendored tree changed in `cutaway.gd`, `ladder.gd`, `panel.gd`, `ground.gd` and `renderer.js`. Not pushed, not deployed.
+
+- **Both temporary guards are gone from `tour.gd`.** `lift_plan()` no longer gives a screen its own material back: `cutaway.gd` draws the picture
+  itself (`anka_glow_map`). `plan_input()` hands every touch on: `cutaway.gd` refuses a cancelled one (`not st.canceled`).
+- `tests/cutaway_shaders.gd` and `cutaway_check.gd` asked for the screen's own material, which was the workaround. They now ask for its picture in the
+  cut material, and the first one also reads the pixel from above. With the old `cutaway.gd` both the screen and the touch check fail, in both renderers.
+  With only one of the two repairs taken out, the check for that one fails.
+- **`kit/light_check.mjs` passes `mend: false`**, so texture units are counted on the shading that visitors get. `light-check.json` now also names the
+  samplers of the fullest program (`units.program`).
+- One small difference: the television's slow drift stands still while the plan is open, because `cutaway.gd` copies a material when the plan
+  opens and when the light changes, not every frame. It goes on after the return.
+
+Checked on the Mac mini, one Godot at a time: `sync.py` SYNC_OK. `tests/` 271, `foundation/kit` 102, `materials` 13, `mesh` 22, `pipeline` 8, all pass.
+`contracts/validate.mjs` 73. `ops/` 13 pass and 2 skip, because the app's packages are not in this worktree. `units/_smoke` as a draft:
+`cutaway_check.gd` passes in Forward+ and Compatibility. That home has no television, so the same was done with a temporary copy that has one: its screen
+keeps its picture in both. A Web export of `_smoke` in Chrome: `light_check.mjs` without a problem, 77 programs, 12 samplers, highest unit 14, no clash.
+
+Next: after review and merge, bake `zr3-1615` and run all 43 gates. The numbers in the table at the top are of `0191d3ab` and were not measured again.
+The phone test is still open.

@@ -37,6 +37,8 @@
   const useCache = flag(opts.glCache, 'glCache')
   const useParallel = !strict && flag(opts.parallelShaders, 'parallelShaders')
   const useUnitCheck = flag(opts.checkUnits, 'checkUnits')
+  // mend: false counts on the picture that Godot draws by itself, for a game that ships without these repairs.
+  const useMend = flag(opts.mend ?? true, 'mend')
   const unitCapRaw = search?.has('maxTextureUnits') ? Number(search.get('maxTextureUnits')) : Number(opts.maxTextureUnits || 0)
   const maxTextureUnits = Number.isFinite(unitCapRaw) && unitCapRaw > 0 ? unitCapRaw : 0
 
@@ -76,13 +78,13 @@
   }
   const gl = WebGL2RenderingContext.prototype
   const send = gl.shaderSource
-  gl.shaderSource = function (shader, text) { return send.call(this, shader, mend(text)) }
+  if (useMend) gl.shaderSource = function (shader, text) { return send.call(this, shader, mend(text)) }
   // CUSTOM0 to CUSTOM3 are the places 6 to 9 of a corner, and 16 further on for where it was a frame ago.
   const BYTE = 5120, UNSIGNED_BYTE = 5121, HALF_FLOAT = 5131
   const point = gl.vertexAttribPointer
   gl.vertexAttribPointer = function (at, size, type, ...more) {
     const place = at % 16
-    if (place > 5 && place < 10 && size < 3 && (type === UNSIGNED_BYTE || type === BYTE || type === HALF_FLOAT)) {
+    if (useMend && place > 5 && place < 10 && size < 3 && (type === UNSIGNED_BYTE || type === BYTE || type === HALF_FLOAT)) {
       seen.corners++
       size = type === HALF_FLOAT ? size * 2 : 4
     }
@@ -91,7 +93,7 @@
   // Both the store and its many-sampled copy have to change, or one cannot be poured into the other.
   const TEXTURE_2D = 3553, RGBA = 6408, RGB10_A2 = 0x8059, RGBA16F = 0x881a, RENDERBUFFER = 0x8d41, SAMPLES = 0x80a9
   const wider = (it, wide, high) => {
-    if (!wide || wide > it.canvas.width * 0.75 || (globalThis.devicePixelRatio ?? 1) <= 1) return false
+    if (!useMend || !wide || wide > it.canvas.width * 0.75 || (globalThis.devicePixelRatio ?? 1) <= 1) return false
     // As smooth as the store that Godot asked for, or not at all. Asked each time, which is seldom: after a lost picture the answer may be another.
     const most = (kind) => Math.max(0, ...(it.getInternalformatParameter(RENDERBUFFER, kind, SAMPLES) ?? []))
     const fine = !!it.getExtension('EXT_color_buffer_float') && most(RGBA16F) >= most(RGB10_A2)
@@ -433,7 +435,7 @@
             }
           }
         }
-        if (names.length > found.fragment) found.fragment = names.length
+        if (names.length > found.fragment) Object.assign(found, { fragment: names.length, program: names.join(' ') })
       }
       found.ok = found.clashes.length === 0 && found.overLimit.length === 0 && found.error === 0
       seen.unitClashes = found.clashes.slice()

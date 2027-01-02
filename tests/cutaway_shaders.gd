@@ -42,12 +42,16 @@ func plan_controls():
 	screen.emission=Color.WHITE
 	screen.cull_mode=BaseMaterial3D.CULL_DISABLED
 	screen.emission_operator=BaseMaterial3D.EMISSION_OP_MULTIPLY
-	screen.emission_texture=GradientTexture1D.new()
+	# Green on black, so a plate that lost its picture shows up white and the room's light adds nothing.
+	screen.albedo_color=Color.BLACK
+	var shown=Image.create(4,4,false,Image.FORMAT_RGB8)
+	shown.fill(Color.GREEN)
+	screen.emission_texture=ImageTexture.create_from_image(shown)
 	for height in [1.,2.7]:
 		var arrays=[]
 		arrays.resize(Mesh.ARRAY_MAX)
 		var origin=Vector3.ZERO if height==1. else Vector3.RIGHT
-		arrays[Mesh.ARRAY_VERTEX]=PackedVector3Array([origin,origin+Vector3.RIGHT,origin+Vector3.UP*height])
+		arrays[Mesh.ARRAY_VERTEX]=PackedVector3Array([origin,origin+Vector3.UP*height,origin+Vector3.RIGHT])
 		tv.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 		tv.mesh.surface_set_material(tv.mesh.get_surface_count()-1,screen)
 	tour.plan_setup()
@@ -56,10 +60,16 @@ func plan_controls():
 		before=await picture()
 		check(before.get_pixelv(before.get_size()/2)!=before.get_pixel(0,0),"empty first-person view")
 	tour.lift_plan()
-	check(tv.get_active_material(0)==screen,"the television lost its picture")
-	check(tv.get_active_material(1) is ShaderMaterial,"an emissive surface above the cut escaped it")
+	for i in 2:
+		var cut=tv.get_active_material(i)
+		check(cut is ShaderMaterial,"an emissive surface escaped the cut")
+		check(cut is ShaderMaterial and cut.get_shader_parameter("anka_glow_map")==screen.emission_texture and cut.get_shader_parameter("anka_glow_times")==1.,"the television lost its picture")
 	check(is_equal_approx(tour.ladder.effective_viewport_scale(),sqrt(2.6e6/(1280*800))),"plan pixel budget")
-	if before: await picture()
+	if before:
+		var above=await picture()
+		var share=tour.camera.unproject_position(Vector3(.25,.25,0))/root.get_visible_rect().size
+		var lit=above.get_pixelv(Vector2i(share*Vector2(above.get_size())))
+		check(lit.g>.5 and lit.r<.3 and lit.b<.3,"the television shows %s from above" % lit)
 	tour.lower_plan()
 	if before: check((await picture()).get_data()==before.get_data(),"static first-person pixels changed after return")
 	tour.lift_plan()

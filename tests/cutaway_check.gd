@@ -106,9 +106,14 @@ func run():
 		check(plan.up and tour.habitat.quiet and not tour.show_map,"state above")
 		var originals=plan.opened_overrides.duplicate()
 		# The television keeps its picture up there.
+		var screens=0
 		for o in originals:
 			var own=o[2] if o[2] else o[0].mesh.surface_get_material(o[1])
-			if own is BaseMaterial3D and own.emission_enabled and own.emission_texture: check(o[0].get_active_material(o[1])==own,"a screen lost its picture")
+			if own is BaseMaterial3D and own.emission_enabled and own.emission_texture:
+				var cut=o[0].get_active_material(o[1])
+				check(cut is ShaderMaterial and cut.get_shader_parameter("anka_glow_map")==own.emission_texture,"a screen lost its picture")
+				screens+=1
+		print("CUTAWAY screens that keep their picture ",screens)
 		if i==0:
 			await settle()
 			# All of the home is in the picture, and nothing more than a third of it is left empty.

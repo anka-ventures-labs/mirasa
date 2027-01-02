@@ -30,11 +30,11 @@ static func budget_for(web: bool, touch: bool, budgets := PIXEL_BUDGETS) -> floa
 
 
 ## Scale of the 3D pass along one side of a canvas of `pixels` physical pixels so it stays
-## within `limit` pixels, never dropping below one 3D pixel per logical point (`1 / density`)
+## within `limit` pixels, never dropping below `min_scale` (or `1 / density` when `min_scale < 0.0`)
 ## and never exceeding `top` (`> 1.0` allows supersampling on ordinary screens within budget).
-static func share(pixels: float, density: float, limit: float, top := 1.0) -> float:
+static func share(pixels: float, density: float, limit: float, top := 1.0, min_scale := -1.0) -> float:
 	if pixels <= 0.0: return 1.0
-	var floor_scale := 1.0 / maxf(density, 1.0)
+	var floor_scale := min_scale if min_scale >= 0.0 else (1.0 / maxf(density, 1.0))
 	var top_scale := maxf(top, floor_scale)
 	if limit <= 0.0: return floor_scale
 	return clampf(sqrt(limit / pixels), floor_scale, top_scale)
@@ -51,10 +51,11 @@ static func plan(density: float, forward_plus: bool, metal_fx: bool) -> Dictiona
 	return out
 
 
-## How to draw 3D for a canvas of `size` physical pixels under a pixel `limit` and ceiling `top`.
-static func plan_budget(size: Vector2i, density: float, limit: float, forward_plus: bool, metal_fx: bool, top := 1.0) -> Dictionary:
+## How to draw 3D for a canvas of `size` physical pixels under a pixel `limit`, ceiling `top`,
+## and optional lower clamp `min_scale` (`< 0.0` defaults to the `1 / density` floor).
+static func plan_budget(size: Vector2i, density: float, limit: float, forward_plus: bool, metal_fx: bool, top := 1.0, min_scale := -1.0) -> Dictionary:
 	var pixels := float(maxi(size.x, 0)) * float(maxi(size.y, 0))
-	var scale := share(pixels, density, limit, top)
+	var scale := share(pixels, density, limit, top, min_scale)
 	var mode := Viewport.SCALING_3D_MODE_BILINEAR
 	# Spatial upscalers rebuild sub-native 3D (0.5..1.0); supersampling (>= 1.0) uses bilinear.
 	if scale < 0.999 and scale >= 0.5:

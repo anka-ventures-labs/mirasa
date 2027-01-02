@@ -11,12 +11,16 @@ const Surface := preload("surface.gd")
 ## has neither counts at every height, as it always did. `STOREYS` tells a game that this copy of the engine knows them.
 const STOREYS := true
 
-# { min_x, max_x, min_z, max_z, y, rotation: radians about Y round its own middle, or none, low, high: or none, kind: String or none }. Where two
+# { min_x, max_x, min_z, max_z, y, rotation: radians about Y round its own middle, or none, low, high: or none, kind: String or none, indoor: bool or none, ceiling: float or none }. Where two
 # overlap the first one counts, of those on whose storey the point is.
 var floors: Array = []
+## Whether floors without an explicit `ceiling` lie indoors (camera/sight.gd applies its default ceiling only indoors).
+var indoor := false
 # name -> { at: Vector3, the middle, size: Vector3, rotation: radians about Y, or none }. Whatever
 # is in here stops the walker at any height, so leave out what hangs above a head.
 var blocks: Dictionary = {}
+## The same for what does hang above a head: the wall over a door, a beam, a low roof. It stops nobody who walks, and the eye behind them stays out of it.
+var overheads: Dictionary = {}
 ## Optional triangle-mesh footing joined to the same ground definition. Lazily created on first
 ## add_mesh() / add_node() / add_faces() so rectangle-only callers pay zero cost.
 var meshes: Surface = null
@@ -137,9 +141,9 @@ static func over(f: Dictionary, p: Vector3) -> bool:
 
 ## Tells camera/sight.gd what stands within `far` metres of a place.
 func sight(into, at: Vector3, far: float) -> void:
-	for id in blocks:
-		var b: Dictionary = blocks[id]
-		if Vector2(b.at.x - at.x, b.at.z - at.z).length() < far + (b.size.x + b.size.z) * 0.5: into.add(b.at, b.size, b.get("rotation", 0.0))
+	for some: Dictionary in [blocks, overheads]:
+		for b: Dictionary in some.values():
+			if Vector2(b.at.x - at.x, b.at.z - at.z).length() < far + (b.size.x + b.size.z) * 0.5: into.add(b.at, b.size, b.get("rotation", 0.0))
 	for f in floors:
 		var half := Vector2(f.max_x - f.min_x, f.max_z - f.min_z) * 0.5
 		if Vector2(f.min_x + half.x - at.x, f.min_z + half.y - at.z).length() < far + half.length(): into.add_floor(f)
