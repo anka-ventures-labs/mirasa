@@ -55,8 +55,9 @@ types only from `lib/atum`; a test holds that.
    (`__Host-atum-id-flow`, ten minutes). It never signs anyone in.
 3. `/signin/atum` posts to `status` and follows the answer. `decision` takes `existing`, `connect`, `create`, `cancel`.
    "Existing" moves the continuation to `__Host-atum-id-link`, and `/signin?atum_connect=1` comes back here.
-4. `connect` and `create` ask for a claim, store it, and send it to Atum. Then `status` waits for the event. If it is
-   late, `status` asks Atum whether the claim can still succeed.
+4. `connect` and `create` ask for a claim, store it, and send it to Atum. For a bound claim, the link receipt and
+   the signed redemption must agree on the claim, installation and epoch. Either can arrive first. After a lost
+   receipt, `status` asks Atum for the committed result. An open or unknown result keeps the browser waiting.
 5. To sign in, a Better Auth session is created and `atum_id_activate` records its lineage under the link's lock. The
    cookie leaves the server only after that.
 
@@ -72,7 +73,9 @@ the clear.
 `accounts.email` stays empty, no code is ever sent to it, and it is not listed as an identity. Such an owner gets **no
 email notices** until an email can be added (not built).
 
-Removing a link deletes only sessions with lineage `atum-id/1`. Email, Google and recovery-code sessions stay.
+Removing a link deletes only sessions with lineage `atum-id/1`. A replacement installation or newer epoch retires
+the old Atum sessions even if the previous disconnect arrives late. Email, Google and recovery-code sessions stay.
+Recovery is available directly on the sign-in card when enabled, including when the owner cannot reach Atum.
 
 An Atum person gets the signup allowance once, also across installations. Somebody who already earned it by email and
 then creates a second account with Atum gets it again; the two identities cannot be compared.
@@ -84,7 +87,7 @@ then creates a second account with Atum gets it again; the two identities cannot
 3. Set the variables of `app/.env.example`. `ATUM_ID_APP_ID` = `ATUM_APP_ID`, `ATUM_ID_APPROVED_VERSION` =
    `ATUM_APP_VERSION_ID`, `ATUM_LIFECYCLE_AUDIENCE` = `APP_ORIGIN`. One mismatch keeps everything off.
 4. Set `ATUM_ID_FOUNDER_GATE_TOKEN` (`openssl rand -hex 32`) **before** `ATUM_ID_LOGIN_ENABLED=true`.
-5. Open `/auth/atum/preview?token=<it>` once. The cookie lasts a day; `?clear=1` removes it. The link is a secret.
+5. Open `/auth/atum/preview?token=<it>` once. The cookie lasts a day. In that browser, `?clear=1` removes it. The link is a secret.
    Access logs keep it, so change the token if it leaked.
 6. Check `GET /auth/atum/start`: everyone else must get `{"enabled":false,"signupEnabled":false,"recoveryOnly":false}`.
 

@@ -19,7 +19,10 @@ export async function handleLinkEvent(request: Request, env: Env = process.env):
     const publicKeys = loadEd25519KeyRingFromEnv(env, { prefix: "ATUM_LIFECYCLE", ringName: "lifecycle" });
     const bearerToken = get("ATUM_LIFECYCLE_TOKEN_CURRENT");
     const prior = get("ATUM_LIFECYCLE_TOKEN_PREVIOUS");
-    if (publicKeys.size === 0 || !bearerToken) return refuse("lifecycle_unconfigured", 503);
+    if (!publicKeys.has(get("ATUM_LIFECYCLE_KEY_ID_CURRENT")) || !bearerToken ||
+        !get("ATUM_PLATFORM_ISSUER") || !get("ATUM_LIFECYCLE_AUDIENCE") || !get("ATUM_APP_ID") || !get("ATUM_APP_VERSION_ID")) {
+      return refuse("lifecycle_unconfigured", 503);
+    }
     handler = createAtumLifecycleHandler({
       bearerToken,
       ...(prior ? { priorBearerTokens: [prior] } : {}),

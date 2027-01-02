@@ -21,12 +21,12 @@ SET LOCAL lock_timeout = '5s';
 -- ---------------------------------------------------------------------------
 -- 1. Tables
 -- ---------------------------------------------------------------------------
-ALTER TABLE public.accounts DROP CONSTRAINT accounts_verified_via_check;
+ALTER TABLE public.accounts DROP CONSTRAINT IF EXISTS accounts_verified_via_check;
 ALTER TABLE public.accounts ADD CONSTRAINT accounts_verified_via_check
   CHECK (verified_via IN ('email_otp', 'google', 'atum'));
 
 -- One row per Atum person and installation. The epoch only grows.
-CREATE TABLE public.atum_account_links (
+CREATE TABLE IF NOT EXISTS public.atum_account_links (
   id                        uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   account_id                uuid NOT NULL REFERENCES public.accounts(id),
   subject_id                text NOT NULL CHECK (length(subject_id) BETWEEN 1 AND 256),
@@ -40,10 +40,10 @@ CREATE TABLE public.atum_account_links (
   UNIQUE (subject_id, installation_id),
   CHECK ((status = 'unlinked') = (unlinked_at IS NOT NULL))
 );
-CREATE UNIQUE INDEX atum_account_links_one_atum_per_account ON public.atum_account_links (account_id) WHERE status = 'linked';
-CREATE UNIQUE INDEX atum_account_links_one_account_per_atum ON public.atum_account_links (subject_id) WHERE status = 'linked';
+CREATE UNIQUE INDEX IF NOT EXISTS atum_account_links_one_atum_per_account ON public.atum_account_links (account_id) WHERE status = 'linked';
+CREATE UNIQUE INDEX IF NOT EXISTS atum_account_links_one_account_per_atum ON public.atum_account_links (subject_id) WHERE status = 'linked';
 
-CREATE TABLE public.atum_lifecycle_events (
+CREATE TABLE IF NOT EXISTS public.atum_lifecycle_events (
   event_id         uuid PRIMARY KEY,
   event_type       text NOT NULL CHECK (event_type IN ('claim.redeemed', 'link.unlinked')),
   payload_sha256   text NOT NULL CHECK (payload_sha256 ~ '^[0-9a-f]{64}$'),
@@ -55,7 +55,7 @@ CREATE TABLE public.atum_lifecycle_events (
 );
 
 -- Before the callback. `sealed` is the encrypted state, nonce and PKCE verifier.
-CREATE TABLE public.atum_id_transactions (
+CREATE TABLE IF NOT EXISTS public.atum_id_transactions (
   state_hash   bytea PRIMARY KEY CHECK (octet_length(state_hash) = 32),
   binding_hash bytea NOT NULL CHECK (octet_length(binding_hash) = 32),
   sealed       bytea,
@@ -67,11 +67,11 @@ CREATE TABLE public.atum_id_transactions (
   spent_at     timestamptz,
   CHECK ((intent = 'link') = (account_id IS NOT NULL))
 );
-CREATE INDEX atum_id_transactions_expires_idx ON public.atum_id_transactions (expires_at);
+CREATE INDEX IF NOT EXISTS atum_id_transactions_expires_idx ON public.atum_id_transactions (expires_at);
 
 -- After the callback: one verified Atum identity waiting for the person to decide.
 -- `sealed` is the encrypted access token and link attempt.
-CREATE TABLE public.atum_id_continuations (
+CREATE TABLE IF NOT EXISTS public.atum_id_continuations (
   id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   handle_hash      bytea NOT NULL UNIQUE CHECK (octet_length(handle_hash) = 32),
   status           text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'linking', 'done', 'failed', 'cancelled')),
@@ -90,10 +90,10 @@ CREATE TABLE public.atum_id_continuations (
   expires_at       timestamptz NOT NULL,
   CHECK (status <> 'linking' OR account_id IS NOT NULL)
 );
-CREATE INDEX atum_id_continuations_expires_idx ON public.atum_id_continuations (expires_at);
+CREATE INDEX IF NOT EXISTS atum_id_continuations_expires_idx ON public.atum_id_continuations (expires_at);
 
 -- What we asked Atum to link. The raw claim token is never stored.
-CREATE TABLE public.atum_id_pending_claims (
+CREATE TABLE IF NOT EXISTS public.atum_id_pending_claims (
   claim_id                  uuid PRIMARY KEY,
   account_id                uuid NOT NULL REFERENCES public.accounts(id),
   continuation_id           uuid REFERENCES public.atum_id_continuations(id) ON DELETE SET NULL,
@@ -105,10 +105,15 @@ CREATE TABLE public.atum_id_pending_claims (
   expires_at                timestamptz NOT NULL,
   redeemed_at               timestamptz
 );
-CREATE INDEX atum_id_pending_claims_continuation_idx ON public.atum_id_pending_claims (continuation_id);
+CREATE INDEX IF NOT EXISTS atum_id_pending_claims_continuation_idx ON public.atum_id_pending_claims (continuation_id);
+-- The receipt (or committed status) and the signed event can arrive in either order.
+-- Keep them on the exact claim so concurrent attempts cannot complete one another.
+ALTER TABLE public.atum_id_pending_claims
+  ADD COLUMN IF NOT EXISTS receipt_epoch integer CHECK (receipt_epoch >= 1),
+  ADD COLUMN IF NOT EXISTS redeemed_epoch integer CHECK (redeemed_epoch >= 1);
 
 -- The way back in for an account that Atum created and that has no email.
-CREATE TABLE public.atum_id_recovery_codes (
+CREATE TABLE IF NOT EXISTS public.atum_id_recovery_codes (
   code_hash  bytea PRIMARY KEY CHECK (octet_length(code_hash) = 32),
   account_id uuid NOT NULL REFERENCES public.accounts(id),
   batch_id   uuid NOT NULL,
@@ -116,10 +121,10 @@ CREATE TABLE public.atum_id_recovery_codes (
   created_at timestamptz NOT NULL DEFAULT now(),
   used_at    timestamptz
 );
-CREATE INDEX atum_id_recovery_codes_account_idx ON public.atum_id_recovery_codes (account_id);
+CREATE INDEX IF NOT EXISTS atum_id_recovery_codes_account_idx ON public.atum_id_recovery_codes (account_id);
 
 -- How a Better Auth session was opened. No row means email or Google.
-CREATE TABLE public.atum_id_session_lineage (
+CREATE TABLE IF NOT EXISTS public.atum_id_session_lineage (
   session_id text PRIMARY KEY REFERENCES public.ba_session(id) ON DELETE CASCADE,
   method     text NOT NULL CHECK (method IN ('atum-id/1', 'atum-id-recovery/1')),
   account_id uuid NOT NULL REFERENCES public.accounts(id),
@@ -127,11 +132,11 @@ CREATE TABLE public.atum_id_session_lineage (
   created_at timestamptz NOT NULL DEFAULT now(),
   CHECK ((method = 'atum-id/1') = (link_id IS NOT NULL))
 );
-CREATE INDEX atum_id_session_lineage_link_idx ON public.atum_id_session_lineage (link_id);
+CREATE INDEX IF NOT EXISTS atum_id_session_lineage_link_idx ON public.atum_id_session_lineage (link_id);
 
 -- An account made with Atum has a placeholder in ba_user.email, which Better Auth requires.
 -- It is not an email identity, so it is not listed as one.
-CREATE FUNCTION public.atum_id__is_placeholder(p_email text)
+CREATE OR REPLACE FUNCTION public.atum_id__is_placeholder(p_email text)
 RETURNS boolean
 LANGUAGE sql IMMUTABLE
 SET search_path = pg_catalog, public, pg_temp
@@ -153,7 +158,7 @@ SELECT l.account_id, 'atum', 'Atum', true, l.linked_at
 -- ---------------------------------------------------------------------------
 -- 2. The signed lifecycle event: the only writer of atum_account_links
 -- ---------------------------------------------------------------------------
-CREATE FUNCTION public.atum_lifecycle_apply(
+CREATE OR REPLACE FUNCTION public.atum_lifecycle_apply(
   p_event_id        uuid,
   p_event_type      text,
   p_payload_sha256  text,
@@ -217,6 +222,16 @@ BEGIN
   SELECT * INTO v_link FROM public.atum_account_links l
    WHERE l.subject_id = p_subject_id AND l.installation_id = p_installation_id FOR UPDATE;
 
+  IF p_event_type = 'claim.redeemed' THEN
+    SELECT * INTO v_claim FROM public.atum_id_pending_claims c WHERE c.claim_id = p_claim_id FOR UPDATE;
+    IF v_claim.receipt_epoch <> p_link_epoch OR v_claim.redeemed_epoch <> p_link_epoch THEN
+      PERFORM public.rpc__conflict('atum_claim_epoch_mismatch');
+    END IF;
+    IF v_link.status = 'linked' AND v_link.link_epoch = p_link_epoch AND v_link.account_id <> v_account THEN
+      PERFORM public.rpc__conflict('atum_already_linked');
+    END IF;
+  END IF;
+
   -- At the same epoch an unlink wins: a late redemption never reopens a link.
   v_stale := v_link.id IS NOT NULL AND (
     p_link_epoch < v_link.link_epoch
@@ -230,7 +245,12 @@ BEGIN
       WHERE l.subject_id = p_subject_id AND l.status = 'linked' AND l.account_id <> v_account;
     IF FOUND THEN PERFORM public.rpc__conflict('atum_already_linked'); END IF;
 
-    -- The same person on a new installation: the old row stops counting.
+    -- A replacement may overtake the previous unlink. Its late delivery will be
+    -- stale, so retire sessions of the superseded installation or epoch now.
+    DELETE FROM public.ba_session s USING public.atum_id_session_lineage x, public.atum_account_links old
+     WHERE s.id = x.session_id AND x.method = 'atum-id/1' AND x.link_id = old.id
+       AND old.account_id = v_account AND old.status = 'linked';
+    GET DIAGNOSTICS v_revoked = ROW_COUNT;
     UPDATE public.atum_account_links l SET status = 'unlinked', unlinked_at = now(), unlink_reason = 'superseded'
      WHERE l.account_id = v_account AND l.status = 'linked' AND l.id IS DISTINCT FROM v_link.id;
 
@@ -258,7 +278,8 @@ BEGIN
   END IF;
 
   IF p_event_type = 'claim.redeemed' THEN
-    UPDATE public.atum_id_pending_claims c SET status = 'redeemed', redeemed_at = now() WHERE c.claim_id = p_claim_id;
+    UPDATE public.atum_id_pending_claims c SET status = 'redeemed', redeemed_at = now(), redeemed_epoch = p_link_epoch
+     WHERE c.claim_id = p_claim_id;
   END IF;
   INSERT INTO public.atum_lifecycle_events (event_id, event_type, payload_sha256, account_id, link_epoch, outcome, sessions_revoked)
   VALUES (p_event_id, p_event_type, p_payload_sha256, v_account, p_link_epoch,
@@ -272,7 +293,7 @@ $$;
 -- ---------------------------------------------------------------------------
 
 -- The verified account behind a session token, or NULL.
-CREATE FUNCTION public.atum_id__actor(p_session_token text)
+CREATE OR REPLACE FUNCTION public.atum_id__actor(p_session_token text)
 RETURNS uuid
 LANGUAGE plpgsql STABLE
 SET search_path = pg_catalog, public, pg_temp
@@ -285,7 +306,7 @@ END;
 $$;
 
 -- outcome: ok | signed_out | account_already_linked
-CREATE FUNCTION public.atum_id_begin(
+CREATE OR REPLACE FUNCTION public.atum_id_begin(
   p_state_hash    bytea,
   p_binding_hash  bytea,
   p_sealed        bytea,
@@ -318,7 +339,7 @@ $$;
 
 -- Spends the state once. Another browser cannot spend it.
 -- status: ok | unknown | binding_mismatch | spent | expired
-CREATE FUNCTION public.atum_id_spend(p_state_hash bytea, p_binding_hash bytea)
+CREATE OR REPLACE FUNCTION public.atum_id_spend(p_state_hash bytea, p_binding_hash bytea)
 RETURNS TABLE (status text, sealed bytea, intent text, next_path text, locale text, account_id uuid)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp
@@ -344,7 +365,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.atum_id_open(
+CREATE OR REPLACE FUNCTION public.atum_id_open(
   p_id uuid, p_handle_hash bytea, p_intent text, p_subject_id text, p_installation_id uuid,
   p_link_state text, p_link_epoch integer, p_sealed bytea, p_token_expires_at timestamptz,
   p_next_path text, p_locale text, p_account_id uuid, p_expires_at timestamptz
@@ -363,7 +384,7 @@ $$;
 -- Everything the app needs to choose the next step. No row for an unknown or expired handle.
 -- `link_account_id` is the account this Atum identity is linked to here, at the epoch that
 -- Atum named or, while we are linking, at the one the event committed.
-CREATE FUNCTION public.atum_id_read(p_handle_hash bytea, p_session_token text)
+CREATE OR REPLACE FUNCTION public.atum_id_read(p_handle_hash bytea, p_session_token text)
 RETURNS TABLE (
   id uuid, status text, intent text, subject_id text, installation_id uuid, link_state text, sealed bytea,
   token_live boolean, next_path text, locale text, account_id uuid, creates_account boolean, failure text,
@@ -376,20 +397,21 @@ AS $$
   SELECT c.id, c.status, c.intent, c.subject_id, c.installation_id, c.link_state, c.sealed,
          c.token_expires_at > clock_timestamp(), c.next_path, c.locale, c.account_id, c.creates_account, c.failure,
          public.atum_id__actor(p_session_token), p.claim_id,
-         extract(epoch FROM clock_timestamp() - p.created_at)::integer,
+         CASE WHEN p.receipt_epoch IS NULL THEN extract(epoch FROM clock_timestamp() - p.created_at)::integer END,
          a.id, COALESCE(l.status = 'unlinked', false), a.auth_user_id, u.email, a.status
     FROM public.atum_id_continuations c
     LEFT JOIN public.atum_id_pending_claims p ON p.continuation_id = c.id
     LEFT JOIN public.atum_account_links l ON l.subject_id = c.subject_id AND l.installation_id = c.installation_id
     LEFT JOIN public.accounts a ON a.id = l.account_id AND l.status = 'linked'
-          AND ((c.status = 'linking' AND l.account_id = c.account_id)
+          AND ((c.status = 'linking' AND l.account_id = c.account_id AND p.status = 'redeemed'
+                AND p.redeemed_epoch = l.link_epoch AND (c.link_state = 'unlinked' OR p.receipt_epoch = l.link_epoch))
                OR (c.status <> 'linking' AND (c.link_state <> 'linked' OR l.link_epoch = c.link_epoch)))
     LEFT JOIN public.ba_user u ON u.id = a.auth_user_id
    WHERE c.handle_hash = p_handle_hash AND c.expires_at > clock_timestamp()
 $$;
 
 -- "I already have an account": the next signed-in account in this browser gets connected.
-CREATE FUNCTION public.atum_id_handoff(p_handle_hash bytea)
+CREATE OR REPLACE FUNCTION public.atum_id_handoff(p_handle_hash bytea)
 RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp
@@ -404,7 +426,7 @@ $$;
 
 -- The signed-in account takes this Atum identity. Nothing is linked yet.
 -- outcome: ok | signed_out | expired | account_changed | account_already_linked | atum_already_linked
-CREATE FUNCTION public.atum_id_bind(p_handle_hash bytea, p_session_token text)
+CREATE OR REPLACE FUNCTION public.atum_id_bind(p_handle_hash bytea, p_session_token text)
 RETURNS TABLE (outcome text, account_id uuid)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp
@@ -442,7 +464,7 @@ $$;
 -- "Create a new account": the Better Auth user and the pending account, in one step. The
 -- person still goes through the normal signup completion, which records the consent.
 -- outcome: ok | expired | atum_already_linked
-CREATE FUNCTION public.atum_id_create_account(
+CREATE OR REPLACE FUNCTION public.atum_id_create_account(
   p_handle_hash bytea, p_email text, p_locale text, p_ref_code text, p_ip_hash bytea, p_device_hash bytea
 )
 RETURNS TABLE (outcome text, account_id uuid)
@@ -483,7 +505,7 @@ END;
 $$;
 
 -- Written before Atum may redeem the claim, so the signed event always finds it.
-CREATE FUNCTION public.atum_id_claim_open(
+CREATE OR REPLACE FUNCTION public.atum_id_claim_open(
   p_handle_hash bytea, p_claim_id uuid, p_ref_hash text, p_bound boolean, p_expires_at timestamptz
 )
 RETURNS boolean
@@ -500,8 +522,28 @@ BEGIN
 END;
 $$;
 
+-- Only the server-side SDK supplies a receipt. This cannot establish a link.
+CREATE OR REPLACE FUNCTION public.atum_id_claim_confirm(
+  p_handle_hash bytea, p_claim_id uuid, p_installation_id uuid, p_epoch integer
+)
+RETURNS boolean
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+BEGIN
+  UPDATE public.atum_id_pending_claims p SET receipt_epoch = p_epoch
+    FROM public.atum_id_continuations c
+   WHERE c.handle_hash = p_handle_hash AND c.status = 'linking' AND c.expires_at > clock_timestamp()
+     AND p.continuation_id = c.id AND p.claim_id = p_claim_id AND p.installation_id = p_installation_id
+     AND p.status IN ('pending', 'redeemed') AND p_epoch >= 1
+     AND (p.receipt_epoch IS NULL OR p.receipt_epoch = p_epoch)
+     AND (p.redeemed_epoch IS NULL OR p.redeemed_epoch = p_epoch);
+  RETURN FOUND;
+END;
+$$;
+
 -- Ends a continuation. A claim that Atum did redeem is still applied by its event.
-CREATE FUNCTION public.atum_id_close(p_handle_hash bytea, p_status text, p_failure text)
+CREATE OR REPLACE FUNCTION public.atum_id_close(p_handle_hash bytea, p_status text, p_failure text)
 RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp
@@ -523,7 +565,7 @@ $$;
 
 -- Gives a Better Auth session its Atum lineage, under the link's lock. The cookie is sent
 -- only after this returned true; otherwise the session is removed here.
-CREATE FUNCTION public.atum_id_activate(p_handle_hash bytea, p_session_id text)
+CREATE OR REPLACE FUNCTION public.atum_id_activate(p_handle_hash bytea, p_session_id text)
 RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp
@@ -545,7 +587,12 @@ BEGIN
     JOIN public.atum_id_continuations c ON c.id = v_cont AND c.subject_id = l.subject_id AND c.installation_id = l.installation_id
     JOIN public.accounts a ON a.id = l.account_id AND a.status <> 'suspended'
    WHERE l.account_id = v_account AND l.status = 'linked'
-     AND CASE WHEN c.status = 'linking' THEN c.account_id = v_account ELSE c.link_epoch = l.link_epoch END
+     AND CASE WHEN c.status = 'linking' THEN c.account_id = v_account AND EXISTS (
+       SELECT 1 FROM public.atum_id_pending_claims p
+        WHERE p.continuation_id = c.id AND p.account_id = v_account AND p.status = 'redeemed'
+          AND p.subject_id = l.subject_id AND p.installation_id = l.installation_id
+          AND p.receipt_epoch = l.link_epoch AND p.redeemed_epoch = l.link_epoch
+     ) ELSE c.link_epoch = l.link_epoch END
    FOR SHARE OF l;
   IF v_link IS NULL THEN
     DELETE FROM public.ba_session s WHERE s.id = p_session_id;
@@ -559,7 +606,7 @@ END;
 $$;
 
 -- For /account. No row without a verified session.
-CREATE FUNCTION public.atum_id_account_status(p_session_token text)
+CREATE OR REPLACE FUNCTION public.atum_id_account_status(p_session_token text)
 RETURNS TABLE (linked boolean, atum_only boolean, recovery_codes integer)
 LANGUAGE sql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp
@@ -572,7 +619,7 @@ AS $$
 $$;
 
 -- The Atum subject that vouches for a user that Atum created. NULL for everyone else.
-CREATE FUNCTION public.atum_id_signup_subject(p_auth_user_id text)
+CREATE OR REPLACE FUNCTION public.atum_id_signup_subject(p_auth_user_id text)
 RETURNS text
 LANGUAGE sql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp
@@ -585,7 +632,7 @@ $$;
 
 -- account_complete_signup of 004, recorded as verified by Atum. The identity hash is keyed
 -- "atum:<subject>" by the app, so one Atum person earns the signup allowance once.
-CREATE FUNCTION public.atum_id_complete_signup(p_account uuid, p_identity_hash bytea, p_own_code text)
+CREATE OR REPLACE FUNCTION public.atum_id_complete_signup(p_account uuid, p_identity_hash bytea, p_own_code text)
 RETURNS TABLE (outcome text, replayed boolean, grant_status text, tour_credits integer,
                chat_messages integer, referral_status text, referral_code text)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
@@ -610,7 +657,7 @@ END;
 $$;
 
 -- New codes do nothing until the person proves they kept them by typing one back.
-CREATE FUNCTION public.atum_id_recovery_stage(p_session_token text, p_hashes bytea[])
+CREATE OR REPLACE FUNCTION public.atum_id_recovery_stage(p_session_token text, p_hashes bytea[])
 RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp
@@ -631,7 +678,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.atum_id_recovery_confirm(p_session_token text, p_hash bytea)
+CREATE OR REPLACE FUNCTION public.atum_id_recovery_confirm(p_session_token text, p_hash bytea)
 RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp
@@ -650,7 +697,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.atum_id_recovery_user(p_hash bytea)
+CREATE OR REPLACE FUNCTION public.atum_id_recovery_user(p_hash bytea)
 RETURNS TABLE (user_id text)
 LANGUAGE sql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp
@@ -661,7 +708,7 @@ AS $$
 $$;
 
 -- Spends the code and gives the session its lineage together, or removes the session.
-CREATE FUNCTION public.atum_id_recovery_activate(p_hash bytea, p_session_id text)
+CREATE OR REPLACE FUNCTION public.atum_id_recovery_activate(p_hash bytea, p_session_id text)
 RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp
@@ -714,6 +761,7 @@ GRANT EXECUTE ON FUNCTION
   public.atum_id_bind(bytea, text),
   public.atum_id_create_account(bytea, text, text, text, bytea, bytea),
   public.atum_id_claim_open(bytea, uuid, text, boolean, timestamptz),
+  public.atum_id_claim_confirm(bytea, uuid, uuid, integer),
   public.atum_id_close(bytea, text, text),
   public.atum_id_activate(bytea, text),
   public.atum_id_account_status(text),
@@ -734,6 +782,10 @@ DECLARE
   v_leak text;
 BEGIN
   FOREACH v_role IN ARRAY ARRAY['mirasa_app', 'mirasa_ops', 'mirasa_auth'] LOOP
+    -- Definer functions use the repository's fixed pg_catalog, public, pg_temp path.
+    IF has_schema_privilege(v_role, 'public', 'CREATE') THEN
+      RAISE EXCEPTION '022: % can create objects in the definer search path', v_role;
+    END IF;
     SELECT string_agg(o.name, ', ') INTO v_leak
       FROM (
         SELECT c.relname AS name FROM pg_catalog.pg_class c

@@ -59,7 +59,11 @@ async function guarded(work: () => Promise<Response>): Promise<Response> {
 export function handlePreview(request: Request): Response {
   const url = new URL(request.url);
   if (!founderGate()?.token) return notFound();
-  if (url.searchParams.get("clear") === "1") return redirectTo("/signin", [clearCookie(COOKIES.founder)]);
+  if (url.searchParams.get("clear") === "1") {
+    return matchesFounderToken(readCookie(request, COOKIES.founder))
+      ? redirectTo("/signin", [clearCookie(COOKIES.founder)])
+      : notFound();
+  }
   const token = url.searchParams.get("token");
   if (!token || !matchesFounderToken(token)) return notFound();
   return redirectTo("/signin", [setCookie(COOKIES.founder, token, 24 * 60 * 60)]);
@@ -242,11 +246,12 @@ async function currentStep({ config, request, handle, view, signupEnabled }: Flo
         await store.closeContinuation(handle, "done");
         return finished(view);
       }
-      // The event is late. Ask Atum whether the claim can still go through.
+      // Recover a lost receipt. Even a committed status still needs the matching signed event.
       if (view.claim_id && view.link_state === "never_linked" && (view.claim_age_seconds ?? 0) >= 5) {
         const { linkAttempt } = grantOf(config, view);
         const claim = linkAttempt ? await config.client.checkClaimStatus({ claimId: view.claim_id, linkAttempt }).catch(() => null) : null;
         if (claim?.status === "fenced") return fail(handle, "unavailable");
+        if (claim?.status === "committed" && !(await store.confirmClaim(handle, claim))) return fail(handle, "unavailable");
       }
       return step({ state: "pending" });
     }
@@ -336,7 +341,8 @@ async function link({ config, handle, view }: FlowContext, accountId: string): P
   // After a disconnect atum.id/1 cannot link again, so the person confirms on Atum's own page.
   if (!linkAttempt) return step({ state: "go", url: claim.redemptionUrl });
   try {
-    await config.client.completeLink({ accessToken, claimId: claim.claimId, claimToken: claim.token });
+    const receipt = await config.client.completeLink({ accessToken, claimId: claim.claimId, claimToken: claim.token });
+    if (!(await store.confirmClaim(handle, receipt))) return fail(handle, "unavailable");
   } catch (error) {
     const code = error instanceof AtumIdError ? error.code : "server_error";
     console.error(`[atum] link completion: ${code}`);

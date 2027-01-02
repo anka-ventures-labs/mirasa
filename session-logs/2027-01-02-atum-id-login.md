@@ -52,3 +52,24 @@ On this Mac PostgreSQL 17 starts only with `LC_ALL=en_US.UTF-8`.
    is not built.
 4. The sign-up allowance is given once per Atum identity. Somebody with a separate email account can get it twice.
 5. A conflicting lifecycle event answers 503, as the SDK does, so Atum retries it until it gives up.
+
+## Independent review of PR 16 at 2b59b4c
+
+The original signup accepted a matching account link from another attempt and ignored the epoch in the SDK
+receipt. Migration 022 now binds the pending claim to both the receipt and the signed event, and checks both
+again while activating a session. A lost receipt is resolved through the SDK's committed status. Newer links
+retire superseded Atum sessions even when an unlink arrives late. Recovery and ordinary sessions survive.
+
+The migration can be reapplied directly, including after a partial run. The migration runner still checks
+recorded checksums. Use this revision for the first deployment of 022. The fixed definer search path matches
+the existing schema gate and 022 rejects runtime CREATE access on public.
+
+The preview refuses unauthenticated clears and unsupported HTTP methods. The webhook requires current
+credentials during rotation. The sign-in page exposes recovery while Atum login is enabled and accepts the
+verified account summary when an unlinked recovery session cannot repeat signup.
+
+Local verification with Node 22, LC_ALL=en_US.UTF-8 and MIRASA_REQUIRE_PG17=1 ran
+`npm test -- --maxWorkers=2 --minWorkers=1 tests/atum-id.test.ts tests/e1-property-split.test.ts`.
+All 63 passed on PostgreSQL 17, including both conflict directions, out-of-order events, a non-email
+founder in pilot mode, and direct SQL reruns. `node contracts/validate.mjs` from the repository root passed
+73 checks. The Atum service was simulated. Live sign-in and deployment remain with the coordinator.

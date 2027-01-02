@@ -71,6 +71,7 @@ export interface Continuation {
   /** The verified account signed in to this browser. */
   actor_account_id: string | null;
   claim_id: string | null;
+  /** Null once we have a receipt or confirmed commitment. */
   claim_age_seconds: number | null;
   /** The account this identity is linked to here, once the signed event says so. */
   link_account_id: string | null;
@@ -100,6 +101,9 @@ export const createAccount = async (input: {
 
 export const openClaim = (handle: string, claim: { claimId: string; refHash: string; expiresAt: Date }, bound: boolean) =>
   scalar<boolean>("atum_id_claim_open($1, $2, $3, $4, $5)", [handleHash(handle), claim.claimId, claim.refHash, bound, claim.expiresAt]);
+
+export const confirmClaim = (handle: string, receipt: { claimId: string; installationId: string; linkEpoch: number }) =>
+  scalar<boolean>("atum_id_claim_confirm($1, $2, $3, $4)", [handleHash(handle), receipt.claimId, receipt.installationId, receipt.linkEpoch]);
 
 export const closeContinuation = (handle: string, status: "done" | "failed" | "cancelled", failure: string | null = null) =>
   scalar<void>("atum_id_close($1, $2, $3)", [handleHash(handle), status, failure]);

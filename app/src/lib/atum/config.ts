@@ -1,4 +1,5 @@
 import { createAtumIdClient, type AtumIdClient, type AtumIdJwks, type AtumIdPrivateJwk } from "@anka-ventures/expert-atum-id";
+import { loadEd25519KeyRingFromEnv } from "@anka-ventures/expert-atum-id/lifecycle";
 import { resolveAppOrigin } from "@/lib/auth/better-auth";
 import { isPilotOwnerEmail, isPilotOwnerOnlyMode } from "@/lib/auth/email-canonical";
 import { timingSafeEqualStrings } from "@/lib/security/verify";
@@ -88,6 +89,8 @@ export function atumIdConfig(env: Env = process.env): AtumIdConfig | null {
     return null;
   }
   try {
+    // A malformed current or rotation key would leave every new link waiting.
+    loadEd25519KeyRingFromEnv(env, { prefix: "ATUM_LIFECYCLE", ringName: "lifecycle" });
     const client = createAtumIdClient({
       issuer: ATUM_ID_ISSUER,
       clientId: value(env, "ATUM_ID_CLIENT_ID"),

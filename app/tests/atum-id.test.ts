@@ -12,6 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import { generateClientKeyPair, type AtumIdGeneratedKeyPair } from "@anka-ventures/expert-atum-id";
 import { lifecycleV2SigningInput } from "@anka-ventures/expert-atum-id/lifecycle";
+import { NextRequest } from "next/server";
 import { Pool } from "pg";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -36,6 +37,7 @@ import { resetBetterAuthForTest, setOtpSenderForTest } from "@/lib/auth/better-a
 import { closeAllPools } from "@/lib/db/pool";
 import { getCopy } from "@/lib/listings/copy";
 import { createInMemoryRateLimitExecutor } from "@/lib/ratelimit";
+import { middleware } from "@/middleware";
 import { runMigrations } from "../scripts/migrate.mjs";
 
 // The app JSX compiles to React.createElement under vitest.
@@ -162,11 +164,16 @@ const fakeFetch: typeof fetch = async (input, init) => {
     claim.identity = grant.identity;
     return reply({ claim_id: claim.id, installation_id: grant.identity.installation, link_epoch: 1 });
   }
-  if (url === `${ISSUER}link/status`) return reply({ claim_id: form.get("claim_id"), status: atum.claimStatus });
+  if (url === `${ISSUER}link/status`) {
+    const claim = atum.claims.find((c) => c.id === form.get("claim_id"))!;
+    expect(claim.attempt).toBe(form.get("link_attempt"));
+    return reply({ claim_id: claim.id, status: atum.claimStatus,
+      ...(atum.claimStatus === "committed" ? { installation_id: claim.identity!.installation, link_epoch: 1 } : {}) });
+  }
   throw new Error(`unexpected request to ${url}`);
 };
 
-type EventPatch = { version?: string; audience?: string; key?: typeof lifecycle.privateKey; bearer?: string | null; eventId?: string; sub?: string; refHash?: string; occurredAt?: string };
+type EventPatch = { issuer?: string; appId?: string; version?: string; audience?: string; key?: typeof lifecycle.privateKey; bearer?: string | null; eventId?: string; sub?: string; refHash?: string; occurredAt?: string };
 
 function lifecycleRequest(type: "claim.redeemed" | "link.unlinked", claim: Claim, epoch: number, patch: EventPatch = {}): Request {
   const who = claim.identity!;
@@ -176,10 +183,10 @@ function lifecycleRequest(type: "claim.redeemed" | "link.unlinked", claim: Claim
   const version = patch.version ?? VERSION_ID;
   const common = { installation_id: who.installation, pairwise_subject: patch.sub ?? who.sub, external_account_ref_hash: patch.refHash ?? claim.refHash, link_epoch: epoch };
   const payload = JSON.stringify({
-    profile: "atum.app-lifecycle/2", issuer: PLATFORM, audience: patch.audience ?? ORIGIN, purpose: "app_lifecycle", operation: type,
-    app_id: APP_ID, app_version_id: version, protocol_version: 0, key_id: "lifecycle-1", issued_at: at, expires_at: new Date(now + 60_000).toISOString(),
+    profile: "atum.app-lifecycle/2", issuer: patch.issuer ?? PLATFORM, audience: patch.audience ?? ORIGIN, purpose: "app_lifecycle", operation: type,
+    app_id: patch.appId ?? APP_ID, app_version_id: version, protocol_version: 0, key_id: "lifecycle-1", issued_at: at, expires_at: new Date(now + 60_000).toISOString(),
     event: {
-      profile: type === "claim.redeemed" ? "atum.claims/1" : "atum.link/1", event_id: eventId, type, occurred_at: patch.occurredAt ?? at, app_id: APP_ID, app_version_id: version,
+      profile: type === "claim.redeemed" ? "atum.claims/1" : "atum.link/1", event_id: eventId, type, occurred_at: patch.occurredAt ?? at, app_id: patch.appId ?? APP_ID, app_version_id: version,
       data: type === "claim.redeemed"
         ? { claim_id: claim.id, ...common }
         : { ...common, reason: "member_disconnected", assertions_revoked_at: at, data_disposition: "app_retains" },
@@ -217,7 +224,7 @@ class Browser {
       const at = pair!.indexOf("=");
       const name = pair!.slice(0, at);
       if (name.startsWith("__Host-")) {
-        expect(attributes).toEqual(expect.arrayContaining(["Path=/", "HttpOnly", "Secure"]));
+        expect(attributes).toEqual(expect.arrayContaining(["Path=/", "HttpOnly", "Secure", "SameSite=Lax"]));
         expect(line).not.toMatch(/domain=/i);
       }
       if (/max-age=0/i.test(line) || at === pair!.length - 1) this.jar.delete(name);
@@ -309,6 +316,7 @@ describe("Atum configuration, founder gate and copy", () => {
       ["ATUM_ID_LOGIN_ENABLED", "1"], ["ATUM_ID_ISSUER", "https://id.example.com/"], ["ATUM_ID_APP_ID", randomUUID()],
       ["ATUM_ID_APPROVED_VERSION", randomUUID()], ["ATUM_ID_JWKS", "{}"], ["ATUM_ID_CLIENT_PRIVATE_KEY_JWK", "{"], ["ATUM_ID_TRANSACTION_KEY", "short"],
       ["ATUM_LIFECYCLE_TOKEN_CURRENT", ""], ["ATUM_LIFECYCLE_AUDIENCE", "https://other.example"], ["ATUM_CLAIM_CREATE_CREDENTIAL", ""], ["ATUM_LINK_REF_KEY", "short"],
+      ["ATUM_LIFECYCLE_PUBLIC_KEY_CURRENT", "malformed"],
     ] as const) {
       setEnv({ [name]: bad });
       expect(atumIdAvailability(null), name).toEqual(OFF);
@@ -330,7 +338,10 @@ describe("Atum configuration, founder gate and copy", () => {
     for (const handler of [start, status, decision, recovery]) expect((await handler(visitor.request("/auth/atum/x", post))).status).toBe(404);
     expect((await callback(visitor.navigate({ code: "x", state: secret(), iss: ISSUER }))).status).toBe(404);
     for (const handler of [statusGet, decisionGet, recoveryGet]) expect(handler().status).toBe(404);
-    for (const query of ["", "?token=wrong", `?token=${GATE}x`]) expect(preview(visitor.request(`/auth/atum/preview${query}`)).status).toBe(404);
+    for (const query of ["", "?clear=1", "?token=wrong", `?token=${GATE}x`]) expect(preview(visitor.request(`/auth/atum/preview${query}`)).status).toBe(404);
+    for (const [method, route] of [["OPTIONS", "status"], ["HEAD", "start"], ["POST", "preview"], ["POST", "callback"], ["GET", "start/"]]) {
+      expect((await middleware(new NextRequest(`${ORIGIN}/auth/atum/${route}`, { method }))).status).toBe(404);
+    }
   });
 
   it("opens one browser with the founder link and closes it again", async () => {
@@ -388,6 +399,7 @@ describe("Atum configuration, founder gate and copy", () => {
       }));
       expect(card({ enabled: true, recoveryOnly: false, connect: false, copy })).toContain(copy.cta);
       expect(card({ enabled: false, recoveryOnly: false, connect: false, copy })).not.toContain("atum");
+      expect(card({ enabled: true, recoveryOnly: false, connect: false, copy })).toContain("signin-atum-recovery");
       // Already on the way back to Atum: a second Atum button would start over.
       expect(card({ enabled: true, recoveryOnly: false, connect: true, copy })).not.toContain("signin-atum");
 
@@ -498,6 +510,17 @@ describe.skipIf(!PG_AVAILABLE)("Atum linking and sign-in on real PG17", () => {
     return { browser, who, claim };
   }
 
+  it("can reapply 022 as the migration role after a partial run and on a populated schema", async () => {
+    const { browser } = await connected();
+    const sql = readFileSync(path.resolve(__dirname, "../database/migrations/022_atum_id_and_lifecycle.sql"), "utf8");
+    const migrate = new Pool({ connectionString: url("mirasa_migrate"), max: 1 });
+    pools.push(migrate);
+    await migrate.query("ALTER TABLE public.accounts DROP CONSTRAINT accounts_verified_via_check");
+    await migrate.query(sql);
+    await migrate.query(sql);
+    expect((await browser.accountStatus())!.linked).toBe(true);
+  });
+
   it("gives no runtime role a table, and only mirasa_auth the functions", async () => {
     const tables = ["atum_account_links", "atum_lifecycle_events", "atum_id_transactions", "atum_id_continuations", "atum_id_pending_claims", "atum_id_recovery_codes", "atum_id_session_lineage"];
     for (const role of ["mirasa_app", "mirasa_ops", "mirasa_auth"]) {
@@ -521,6 +544,7 @@ describe.skipIf(!PG_AVAILABLE)("Atum linking and sign-in on real PG17", () => {
       const other = generateKeyPairSync("ed25519").privateKey;
       for (const [patch, expected] of [
         [{ bearer: null }, 401], [{ bearer: "wrong" }, 401], [{ key: other }, 401], [{ audience: "https://other.example" }, 403], [{ version: randomUUID() }, 403],
+        [{ issuer: "https://other.example" }, 403], [{ appId: randomUUID() }, 403],
       ] as const) {
         const { status: code } = await deliver("link.unlinked", claim, 1, patch);
         expect(code, JSON.stringify(Object.keys(patch))).toBe(expected);
@@ -533,6 +557,20 @@ describe.skipIf(!PG_AVAILABLE)("Atum linking and sign-in on real PG17", () => {
       }
       expect(await count("atum_lifecycle_events")).toBe(before);
       expect(await count("atum_account_links WHERE subject_id = $1 AND status = 'linked'", [claim.identity!.sub])).toBe(1);
+    });
+
+    it("refuses previous-only credentials even during rotation", async () => {
+      const { claim } = await connected();
+      for (const slot of ["PUBLIC_KEY", "KEY_ID"]) {
+        process.env[`ATUM_LIFECYCLE_${slot}_PREVIOUS`] = process.env[`ATUM_LIFECYCLE_${slot}_CURRENT`];
+        process.env[`ATUM_LIFECYCLE_${slot}_CURRENT`] = "";
+      }
+      try {
+        expect((await deliver("link.unlinked", claim, 1)).status).toBe(503);
+      } finally {
+        delete process.env.ATUM_LIFECYCLE_PUBLIC_KEY_PREVIOUS;
+        delete process.env.ATUM_LIFECYCLE_KEY_ID_PREVIOUS;
+      }
     });
 
     it("applies an event once, and refuses the same ID with other content", async () => {
@@ -593,6 +631,28 @@ describe.skipIf(!PG_AVAILABLE)("Atum linking and sign-in on real PG17", () => {
   });
 
   describe("connecting an existing account", () => {
+    it("rejects competing signed claims in both directions without replacing a live link", async () => {
+      const who = identity();
+      const a = new Browser();
+      const b = new Browser();
+      await a.emailSignIn();
+      await b.emailSignIn();
+      const claimFor = async (browser: Browser, person: Identity) => {
+        await browser.goThroughAtum(person, { intent: "link" });
+        expect((await browser.post(decision, { action: "connect" })).state).toBe("pending");
+        return lastClaim();
+      };
+      const first = await claimFor(a, who);
+      const otherAccount = await claimFor(b, who);
+      const otherIdentity = await claimFor(a, identity());
+      expect((await deliver("claim.redeemed", first, 1)).status).toBe(200);
+      expect((await deliver("claim.redeemed", otherAccount, 1)).status).toBe(503);
+      expect((await deliver("claim.redeemed", otherIdentity, 1)).status).toBe(503);
+      expect((await b.accountStatus())!.linked).toBe(false);
+      expect(await one("SELECT subject_id FROM public.atum_account_links WHERE account_id = $1 AND status = 'linked'", [await accountOf(a)]))
+        .toEqual({ subject_id: who.sub });
+    });
+
     it("connects from /account in one trip and never stores a secret", async () => {
       const { browser, claim } = await connected();
       expect(await browser.accountStatus()).toMatchObject({ linked: true, atum_only: false });
@@ -765,6 +825,63 @@ describe.skipIf(!PG_AVAILABLE)("Atum linking and sign-in on real PG17", () => {
   });
 
   describe("creating an account with Atum", () => {
+    it("cannot use a receipt alone, the wrong epoch, or another browser's redemption for the same pending account", async () => {
+      const who = identity();
+      const first = new Browser();
+      const second = new Browser();
+      for (const browser of [first, second]) {
+        await browser.goThroughAtum(who);
+        expect((await browser.post(decision, { action: "create" })).state).toBe("pending");
+        expect((await browser.post(status)).state).toBe("pending");
+        expect(await browser.session()).toBeNull();
+      }
+      const claim = lastClaim();
+      expect((await deliver("claim.redeemed", claim, 2)).status).toBe(503);
+      expect((await second.post(status)).state).toBe("pending");
+      expect(await second.session()).toBeNull();
+      expect((await deliver("claim.redeemed", claim, 1)).status).toBe(200);
+      expect((await first.post(status)).state).toBe("pending");
+      expect(await first.session()).toBeNull();
+      expect((await second.post(status)).state).toBe("go");
+      expect(await second.session()).not.toBeNull();
+    });
+
+    it("reconciles a lost receipt with committed status even if the signed event arrived first", async () => {
+      const who = identity();
+      const browser = new Browser();
+      await browser.goThroughAtum(who);
+      atum.completeError = { status: 503, error: "temporarily_unavailable" };
+      expect((await browser.post(decision, { action: "create" })).state).toBe("pending");
+      const claim = lastClaim();
+      claim.identity = who;
+      expect((await deliver("claim.redeemed", claim, 1)).status).toBe(200);
+      await db.query("UPDATE public.atum_id_pending_claims SET created_at = now() - interval '10 seconds' WHERE claim_id = $1", [claim.id]);
+      expect((await browser.post(status)).state).toBe("pending");
+      expect(await browser.session()).toBeNull();
+      atum.claimStatus = "committed";
+      expect((await browser.post(status)).state).toBe("pending");
+      expect((await browser.post(status)).state).toBe("go");
+      expect(await browser.session()).not.toBeNull();
+    });
+
+    it("lets an Atum-only founder finish consent and return under the email-only pilot", async () => {
+      Object.assign(process.env, { MIRASA_PILOT_OWNER_ONLY: "1", ATUM_ID_FOUNDER_GATE_TOKEN: GATE });
+      const who = identity();
+      const register = new Browser();
+      register.take(preview(register.request(`/auth/atum/preview?token=${GATE}`)));
+      await register.goThroughAtum(who);
+      expect(await register.post(status)).toEqual({ state: "choose", signup: true });
+      expect((await register.post(decision, { action: "create" })).state).toBe("pending");
+      await deliver("claim.redeemed", lastClaim(), 1);
+      expect(await register.post(status)).toEqual({ state: "go", url: "/signin?complete=1&next=%2Faccount" });
+      expect(await register.completeSignup()).toMatchObject({ ok: true });
+      const again = new Browser();
+      again.take(preview(again.request(`/auth/atum/preview?token=${GATE}`)));
+      await again.goThroughAtum(who);
+      expect(await again.post(status)).toEqual({ state: "go", url: "/account" });
+      expect((await again.session())!.userId).toBe((await register.session())!.userId);
+    });
+
     it("still goes through the normal signup, which records the consent", async () => {
       const { browser, who } = await created();
       const session = (await browser.session())!;
@@ -854,6 +971,35 @@ describe.skipIf(!PG_AVAILABLE)("Atum linking and sign-in on real PG17", () => {
       expect(await signedOut.accountStatus()).toEqual({ linked: false, atum_only: true, recovery_codes: 7 });
       const stored = JSON.stringify((await db.query("SELECT encode(code_hash, 'escape') AS h FROM public.atum_id_recovery_codes")).rows);
       expect(stored).not.toContain(codes![2]!.replaceAll("-", ""));
+    });
+
+    it("retires a superseded epoch before a delayed unlink, preserving recovery sessions", async () => {
+      const { browser, claim, who } = await created();
+      await browser.completeSignup();
+      const { codes } = await browser.post(recovery, { action: "stage" });
+      await browser.post(recovery, { action: "confirm", code: codes![0] });
+      await deliver("link.unlinked", claim, 1);
+      const recovered = new Browser();
+      expect((await recovered.post(recovery, { action: "redeem", code: codes![1] })).state).toBe("go");
+      const reconnect = async () => {
+        await recovered.goThroughAtum(who, { intent: "link" });
+        expect((await recovered.post(decision, { action: "connect" })).state).toBe("go");
+        lastClaim().identity = who;
+        return lastClaim();
+      };
+      const prior = await reconnect();
+      const next = await reconnect();
+      expect((await deliver("claim.redeemed", prior, 2)).status).toBe(200);
+      const oldSession = new Browser();
+      await oldSession.goThroughAtum(who);
+      expect((await oldSession.post(status)).state).toBe("go");
+      expect(await oldSession.session()).not.toBeNull();
+      expect((await deliver("claim.redeemed", next, 3)).status).toBe(200);
+      expect(await oldSession.session()).toBeNull();
+      expect((await deliver("link.unlinked", prior, 2)).body.outcome).toBe("replayed");
+      expect((await recovered.accountStatus())!.linked).toBe(true);
+      expect((await deliver("link.unlinked", next, 3)).status).toBe(200);
+      expect((await recovered.accountStatus())!.linked).toBe(false);
     });
 
     it("gives no recovery codes to an account that has an email", async () => {

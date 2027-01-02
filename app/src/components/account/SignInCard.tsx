@@ -11,7 +11,7 @@
  */
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { TurnstileSlot } from "@/components/listing/Turnstile";
-import { completeAccountSignup } from "@/lib/listings/client-api";
+import { completeAccountSignup, getAccountSession } from "@/lib/listings/client-api";
 import type { CopyDictionary } from "@/lib/listings/copy";
 import { interpolate } from "@/lib/listings/interpolate";
 import type { Locale } from "@/lib/listings/schema";
@@ -136,7 +136,11 @@ export function SignInCard({
     setPhase("completing");
     setCompleteFailed(false);
     const outcome = await completeAccountSignup(locale);
-    if (outcome.kind === "completed") {
+    // A recovery session can belong to an already verified account whose
+    // Atum identity was disconnected. It cannot run signup again.
+    const alreadyVerified = outcome.kind === "refused" && outcome.code === "not_verified"
+      && (await getAccountSession()).kind === "signed_in";
+    if (outcome.kind === "completed" || alreadyVerified) {
       window.location.replace(atum.connect ? `/signin/atum${locale === "en" ? "?lang=en" : ""}` : next);
       return;
     }
@@ -310,7 +314,7 @@ export function SignInCard({
               {phase === "atum" ? atum.copy.opening : atum.copy.cta}
             </button>
           ) : null}
-          {atum.recoveryOnly ? (
+          {atum.recoveryOnly || (atum.enabled && !atum.connect) ? (
             <a href={`/signin/atum?recover=1${locale === "en" ? "&lang=en" : ""}`} className="text-link mt-4" data-testid="signin-atum-recovery">{atum.copy.recovery_cta}</a>
           ) : null}
 
