@@ -153,7 +153,6 @@ describe("legal pages and site chrome", () => {
     expect(html).toContain('href="/privacy"');
     expect(html).toContain('href="/terms"');
     expect(html).toContain(copy.auth_account.signin.context_create_subtitle);
-    expect(html).toContain(copy.auth_account.signin.email_code_explainer);
     // The empty field explains itself on submit, so the button is never disabled up front.
     expect(html).not.toMatch(/<button[^>]*disabled/);
   });

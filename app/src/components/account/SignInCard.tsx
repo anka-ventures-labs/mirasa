@@ -265,15 +265,13 @@ export function SignInCard({
       className="mx-auto w-full max-w-[440px] rounded-xl border border-line bg-paper p-6 sm:p-8"
       data-testid="signin-card"
     >
-      <h1 id="signin-title" className="font-display text-[28px] leading-tight font-semibold">
+      <h1 id="signin-title" className="text-center font-display text-[26px] leading-tight font-semibold">
         {S.title}
       </h1>
-      <p className="mt-2 leading-relaxed text-ink-2">{subtitle}</p>
+      <p className="mt-1.5 text-center text-sm leading-relaxed text-ink-2">{subtitle}</p>
       {inviteOnly ? (
         <p className="mt-4 border-l-[3px] border-line-strong py-0.5 pl-3 text-[15px] leading-relaxed text-ink-2" data-testid="signin-invite-only">{S.pilot_restricted_notice}</p>
-      ) : (
-        <p className="mt-4 font-semibold text-accent">{S.benefit_badge}</p>
-      )}
+      ) : null}
       {referral ? (
         <p className="mt-2 text-[15px] text-ink-2" data-testid="signin-referral">
           {S.referral_bound_label}: <code className="font-mono text-ink">{referral}</code>
@@ -298,30 +296,37 @@ export function SignInCard({
         </div>
       ) : (
         <>
-          {googleFirst ? (
-            <button type="button" onClick={() => void google()} disabled={busy} className="btn btn-secondary mt-7 min-h-12 w-full" data-testid="signin-google">
-              <svg aria-hidden viewBox="0 0 24 24" className="size-5">
-                <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.2-2.1 3.5-5.1 3.5-8.7z" />
-                <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24z" />
-                <path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.3a12 12 0 0 0 0 10.8l4-3.1z" />
-                <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z" />
-              </svg>
-              {S.google_cta}
-            </button>
-          ) : null}
-
-          {atum.enabled && !atum.connect && !inApp ? (
-            <button type="button" onClick={() => void continueWithAtum()} disabled={busy} className={`btn btn-secondary min-h-12 w-full ${googleFirst ? "mt-3" : "mt-7"}`} data-testid="signin-atum">
-              <AtumMark tone="dark" />
-              {phase === "atum" ? atum.copy.opening : atum.copy.cta}
-            </button>
-          ) : null}
-          {atum.recoveryOnly || (atum.enabled && !atum.connect) ? (
-            <a href={`/signin/atum?recover=1${locale === "en" ? "&lang=en" : ""}`} className="text-link mt-4" data-testid="signin-atum-recovery">{atum.copy.recovery_cta}</a>
+          {googleFirst || (atum.enabled && !atum.connect && !inApp) ? (
+            <>
+              <div className="mt-6 grid gap-2.5">
+                {googleFirst ? (
+                  <button type="button" onClick={() => void google()} disabled={busy} className="btn btn-secondary min-h-12 w-full" data-testid="signin-google">
+                    <svg aria-hidden viewBox="0 0 24 24" className="size-5">
+                      <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.2-2.1 3.5-5.1 3.5-8.7z" />
+                      <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24z" />
+                      <path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.3a12 12 0 0 0 0 10.8l4-3.1z" />
+                      <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z" />
+                    </svg>
+                    {S.google_cta}
+                  </button>
+                ) : null}
+                {atum.enabled && !atum.connect && !inApp ? (
+                  <button type="button" onClick={() => void continueWithAtum()} disabled={busy} className="btn btn-secondary min-h-12 w-full" data-testid="signin-atum">
+                    <AtumMark tone="dark" />
+                    {phase === "atum" ? atum.copy.opening : atum.copy.cta}
+                  </button>
+                ) : null}
+              </div>
+              <div className="my-5 flex items-center gap-3 text-xs text-ink-3" aria-hidden>
+                <span className="h-px flex-1 bg-line" />
+                <span>{locale === "en" ? "or" : "hoặc"}</span>
+                <span className="h-px flex-1 bg-line" />
+              </div>
+            </>
           ) : null}
 
           {phase === "otp" || phase === "verifying" ? (
-            <form onSubmit={verifyCode} className="mt-7" noValidate>
+            <form onSubmit={verifyCode} className="mt-4" noValidate>
               <p className="text-sm leading-relaxed text-ink-2" role="status">
                 {interpolate(S.otp_sent_notice, { email: email.trim() })}
               </p>
@@ -358,7 +363,7 @@ export function SignInCard({
               </button>
             </form>
           ) : (
-            <form onSubmit={sendCode} className="mt-7" noValidate>
+            <form onSubmit={sendCode} className={googleFirst || (atum.enabled && !atum.connect && !inApp) ? "" : "mt-6"} noValidate>
               <label htmlFor="signin-email" className="block text-sm font-medium">
                 {S.email_label}
               </label>
@@ -378,15 +383,13 @@ export function SignInCard({
                 placeholder={S.email_placeholder}
                 aria-invalid={Boolean(error)}
                 disabled={phase === "sending"}
-                aria-describedby="signin-email-note"
                 className="field mt-1.5"
                 data-testid="signin-email"
               />
-              {subtitle !== S.email_code_explainer ? <p id="signin-email-note" className="mt-1.5 text-sm text-ink-2">{S.email_code_explainer}</p> : null}
               <button
                 type="submit"
                 disabled={busy}
-                className={`btn mt-3 min-h-12 w-full ${googleFirst ? "btn-secondary" : "btn-primary"}`}
+                className="btn btn-primary mt-3 min-h-12 w-full"
                 data-testid="signin-send"
               >
                 {phase === "sending" ? copy.common.loading : S.send_otp_cta}
@@ -394,6 +397,12 @@ export function SignInCard({
               {googleEnabled && inApp ? <p className="mt-3 text-xs leading-relaxed text-ink-3">{S.webview_google_hidden_note}</p> : null}
             </form>
           )}
+
+          {atum.recoveryOnly || (atum.enabled && !atum.connect) ? (
+            <p className="mt-4 text-center">
+              <a href={`/signin/atum?recover=1${locale === "en" ? "&lang=en" : ""}`} className="text-link text-sm" data-testid="signin-atum-recovery">{atum.copy.recovery_cta}</a>
+            </p>
+          ) : null}
 
           {/* One widget for both send and resend; the token is single-use. */}
           <div className="mt-3">
