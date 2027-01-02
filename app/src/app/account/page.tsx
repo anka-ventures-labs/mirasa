@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AccountDashboard } from "@/components/account/AccountDashboard";
 import { AccountShell } from "@/components/account/AccountShell";
+import { AtumAccountCard } from "@/components/account/AtumAccountCard";
+import { atumIdAvailability, FOUNDER_COOKIE } from "@/lib/atum/config";
+import { accountStatus } from "@/lib/atum/store";
 import { getListingPageConfig } from "@/lib/listings/config";
 import { getCopy, resolveLocale } from "@/lib/listings/copy";
 import { loadFeaturedListing } from "@/lib/listings/loader";
 import type { Locale } from "@/lib/listings/schema";
-import { resolveAuthUserFromHeaders } from "@/app/api/account/_lib/session";
+import { resolveAuthSessionFromHeaders } from "@/app/api/account/_lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -31,11 +34,15 @@ export async function generateMetadata({ searchParams }: { searchParams: SearchP
 export default async function AccountPage({ searchParams }: { searchParams: SearchParams }) {
   const [sp, hdrs] = await Promise.all([searchParams, headers()]);
   const locale = resolveLocale(sp.lang);
-  const user = await resolveAuthUserFromHeaders(hdrs);
-  if (!user) {
+  const session = await resolveAuthSessionFromHeaders(hdrs);
+  if (!session) {
     redirect(`/signin?next=${encodeURIComponent("/account")}${locale === "en" ? "&lang=en" : ""}`);
   }
   const copy = getCopy(locale);
+  // A failed read hides the card instead of saying "not connected".
+  const atum = atumIdAvailability((await cookies()).get(FOUNDER_COOKIE)?.value).enabled
+    ? await accountStatus(session.sessionToken).catch(() => null)
+    : null;
   // Shown in the empty "My properties" state.
   const sample = await loadFeaturedListing();
   const suffix = locale === "en" ? "?lang=en" : "";
@@ -72,6 +79,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
           },
         }}
       />
+      {atum ? <AtumAccountCard locale={locale} status={atum} copy={copy.auth_account.atum} /> : null}
     </AccountShell>
   );
 }

@@ -84,6 +84,15 @@ export function middleware(request: NextRequest): Response | Promise<Response> {
     );
   }
 
+  // Keep unsupported methods and trailing slashes from advertising the preview
+  // routes through Next's automatic OPTIONS, HEAD, 405 or redirect responses.
+  if (isUnder(rawPathname, "/auth/atum")) {
+    const supported = request.method === "GET"
+      ? /^\/auth\/atum\/(start|preview|callback)$/.test(rawPathname)
+      : request.method === "POST" && /^\/auth\/atum\/(start|status|decision|recovery)$/.test(rawPathname);
+    if (!supported) return NextResponse.json({ error: "not_found" }, { status: 404, headers: PRIVATE_HEADERS });
+  }
+
   // Next's own trailing-slash redirect is off (next.config.ts): it would answer a retired
   // listing URL with a 308 first. `/p/<slug>/` is settled by the slug lookup below.
   const listingPath = isListingPath(rawPathname);
@@ -105,7 +114,7 @@ export function middleware(request: NextRequest): Response | Promise<Response> {
   response.headers.set("X-Frame-Options", "DENY");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
 
-  const personal = isUnder(rawPathname, "/account") || isUnder(rawPathname, "/reply");
+  const personal = ["/account", "/reply", "/auth", "/signin/atum"].some((root) => isUnder(rawPathname, root));
   if (personal || isUnder(rawPathname, "/api")) {
     for (const [name, value] of Object.entries(PRIVATE_HEADERS)) response.headers.set(name, value);
   } else if (rawPathname === "/" || rawPathname === "/sitemap.xml") {

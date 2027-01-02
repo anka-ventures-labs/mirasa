@@ -15,7 +15,7 @@ export interface AtumChannelAdapterOptions {
    * Phase 3 (Slice D3): set `ATUM_BOT_TOKEN` and link recipient Atum chat IDs (§8.6).
    */
   botToken?: string;
-  clientFactory?: typeof createAtumBotClient;
+  clientFactory?: (options: Parameters<typeof createAtumBotClient>[0]) => Pick<ReturnType<typeof createAtumBotClient>, "sendMessage">;
 }
 
 /**

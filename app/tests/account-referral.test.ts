@@ -229,6 +229,9 @@ function recordingStore(initial: AccountRow | null = null) {
     async resolveVerifiedVia() {
       return "email_otp";
     },
+    async findAtumSubject() {
+      return null;
+    },
     async completeSignup() {
       calls.complete += 1;
       const replay = account?.status === "verified";

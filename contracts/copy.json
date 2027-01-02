@@ -691,6 +691,82 @@
           "stats_rewarded": "Đã nhận thưởng: {count} lượt",
           "stats_held_review": "Đang chờ duyệt: {count}",
           "cap_note": "Tự động cộng tối đa 5 lượt đầu tiên (tối đa 3 lượt/ngày); các lượt tiếp theo sẽ được đội ngũ Mirasa duyệt nhanh."
+        },
+        "atum": {
+          "cta": "Tiếp tục với Atum",
+          "opening": "Đang mở Atum…",
+          "decision_title": "Bạn đã dùng Mirasa chưa?",
+          "decision_body": "Tài khoản Atum này chưa kết nối với Mirasa.",
+          "existing_cta": "Đã có tài khoản Mirasa",
+          "create_cta": "Tạo tài khoản Mirasa mới",
+          "cancel_cta": "Hủy",
+          "pending_title": "Đang kết nối với Atum…",
+          "pending_body": "Thường chỉ mất vài giây thôi.",
+          "slow_title": "Kết nối đang chậm hơn bình thường",
+          "slow_body": "Yêu cầu của bạn vẫn an toàn. Bạn kiểm tra lại, hoặc đăng nhập bằng cách khác nhé.",
+          "check_cta": "Kiểm tra lại",
+          "retry_cta": "Thử lại với Atum",
+          "other_signin_cta": "Đăng nhập cách khác",
+          "reconnect_cta": "Đăng nhập Mirasa để kết nối lại",
+          "account_cta": "Về tài khoản của bạn",
+          "account_title": "Tài khoản Atum",
+          "account_body": "Kết nối để lần sau đăng nhập Mirasa chỉ bằng một chạm.",
+          "connect_cta": "Kết nối tài khoản Atum",
+          "linked_label": "Đã liên kết",
+          "recovery_cta": "Dùng mã khôi phục",
+          "recovery_title": "Đăng nhập bằng mã khôi phục",
+          "recovery_body": "Nhập một mã bạn đã lưu. Mỗi mã chỉ dùng một lần.",
+          "recovery_label": "Mã khôi phục",
+          "recovery_submit_cta": "Đăng nhập",
+          "codes_title": "Mã khôi phục",
+          "codes_body": "Tài khoản này đăng nhập bằng Atum và chưa có email. Hãy lưu mã khôi phục để vẫn vào được Mirasa khi không dùng Atum.",
+          "codes_remaining": "Còn {count} mã chưa dùng",
+          "codes_create_cta": "Tạo mã khôi phục",
+          "codes_warning": "Mã chỉ hiển thị lúc này. Hãy cất ở nơi an toàn rồi nhập lại một mã để xác nhận.",
+          "codes_confirm_cta": "Tôi đã lưu mã",
+          "codes_saved": "Đã lưu. Bộ mã mới đã dùng được.",
+          "messages": {
+            "account_already_linked": {
+              "title": "Tài khoản Mirasa đã kết nối Atum khác",
+              "body": "Tài khoản Mirasa này đang gắn với một tài khoản Atum khác, nên Mirasa giữ nguyên liên kết cũ."
+            },
+            "atum_already_linked": {
+              "title": "Tài khoản Atum đã có nơi kết nối",
+              "body": "Tài khoản Atum này đang gắn với một tài khoản Mirasa khác, nên Mirasa giữ nguyên liên kết cũ."
+            },
+            "unlinked": {
+              "title": "Tài khoản Atum đã ngắt kết nối",
+              "body": "Dữ liệu của bạn trên Mirasa vẫn còn nguyên. Hãy đăng nhập Mirasa bằng cách khác để kết nối lại."
+            },
+            "expired": {
+              "title": "Phiên đăng nhập đã hết hạn",
+              "body": "Không có gì bị thay đổi. Bạn chỉ cần bắt đầu lại với Atum nhé."
+            },
+            "cancelled": {
+              "title": "Bạn đã hủy đăng nhập",
+              "body": "Chưa có tài khoản nào được tạo hay kết nối."
+            },
+            "signup_disabled": {
+              "title": "Chưa mở tạo tài khoản qua Atum",
+              "body": "Bạn vẫn có thể đăng nhập tài khoản Mirasa hiện có."
+            },
+            "not_invited": {
+              "title": "Đăng nhập bằng Atum chưa mở cho tài khoản này",
+              "body": "Bạn đăng nhập bằng cách khác, hoặc nhắn tới support@atumplatform.com nhé."
+            },
+            "recovery_invalid": {
+              "title": "Mã chưa đúng hoặc đã dùng",
+              "body": "Bạn kiểm tra lại hoặc thử mã khác nhé."
+            },
+            "rate_limited": {
+              "title": "Bạn thử quá nhiều lần",
+              "body": "Đợi vài phút rồi thử lại nhé."
+            },
+            "unavailable": {
+              "title": "Chưa kết nối được với Atum",
+              "body": "Dữ liệu của bạn vẫn an toàn. Thử lại sau ít phút hoặc đăng nhập cách khác nhé."
+            }
+          }
         }
       },
       "intake": {
@@ -1719,6 +1795,82 @@
           "stats_rewarded": "Credits earned: {count}",
           "stats_held_review": "Pending review: {count}",
           "cap_note": "Up to 5 referrals are credited automatically (max 3 per day); additional referrals go through a quick review."
+        },
+        "atum": {
+          "cta": "Continue with Atum",
+          "opening": "Opening Atum…",
+          "decision_title": "Have you used Mirasa before?",
+          "decision_body": "This Atum account isn’t connected to Mirasa yet.",
+          "existing_cta": "I have a Mirasa account",
+          "create_cta": "Create new Mirasa account",
+          "cancel_cta": "Cancel",
+          "pending_title": "Connecting to Atum…",
+          "pending_body": "This usually takes a few seconds.",
+          "slow_title": "This is taking longer than usual",
+          "slow_body": "Your request is safe. Check again, or sign in another way.",
+          "check_cta": "Check again",
+          "retry_cta": "Try Atum again",
+          "other_signin_cta": "Sign in another way",
+          "reconnect_cta": "Sign in to Mirasa to reconnect",
+          "account_cta": "Back to your account",
+          "account_title": "Atum account",
+          "account_body": "Connect it to sign in to Mirasa with one tap next time.",
+          "connect_cta": "Connect Atum account",
+          "linked_label": "Connected",
+          "recovery_cta": "Use a recovery code",
+          "recovery_title": "Sign in with a recovery code",
+          "recovery_body": "Enter one of the codes you saved. Each code works once.",
+          "recovery_label": "Recovery code",
+          "recovery_submit_cta": "Sign in",
+          "codes_title": "Recovery codes",
+          "codes_body": "This account signs in with Atum and has no email. Save recovery codes so you can still get in without Atum.",
+          "codes_remaining": "{count} unused codes left",
+          "codes_create_cta": "Create recovery codes",
+          "codes_warning": "The codes are only shown now. Keep them somewhere safe, then enter one to confirm.",
+          "codes_confirm_cta": "I saved my codes",
+          "codes_saved": "Saved. Your new codes are ready to use.",
+          "messages": {
+            "account_already_linked": {
+              "title": "Mirasa account already connected to another Atum",
+              "body": "This Mirasa account is connected to a different Atum account, so Mirasa left that connection unchanged."
+            },
+            "atum_already_linked": {
+              "title": "This Atum account is already connected",
+              "body": "It belongs to a different Mirasa account, so Mirasa left that connection unchanged."
+            },
+            "unlinked": {
+              "title": "This Atum account was disconnected",
+              "body": "Your Mirasa data is still here. Sign in to Mirasa another way to reconnect."
+            },
+            "expired": {
+              "title": "This sign-in expired",
+              "body": "Nothing changed. Just start again with Atum."
+            },
+            "cancelled": {
+              "title": "You cancelled the sign-in",
+              "body": "No account was created or connected."
+            },
+            "signup_disabled": {
+              "title": "New accounts with Atum aren’t open yet",
+              "body": "You can still sign in to an existing Mirasa account."
+            },
+            "not_invited": {
+              "title": "Atum sign-in isn’t open for this account yet",
+              "body": "Sign in another way, or write to support@atumplatform.com."
+            },
+            "recovery_invalid": {
+              "title": "That code is wrong or already used",
+              "body": "Check it, or try another code."
+            },
+            "rate_limited": {
+              "title": "Too many attempts",
+              "body": "Wait a few minutes, then try again."
+            },
+            "unavailable": {
+              "title": "Mirasa can’t reach Atum right now",
+              "body": "Your data is safe. Try again in a few minutes, or sign in another way."
+            }
+          }
         }
       },
       "intake": {

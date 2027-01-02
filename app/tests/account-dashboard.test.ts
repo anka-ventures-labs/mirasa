@@ -88,6 +88,9 @@ function stubStore(overrides: Partial<AccountStore> = {}) {
     async resolveVerifiedVia() {
       return "email_otp";
     },
+    async findAtumSubject() {
+      return null;
+    },
     async completeSignup() {
       throw new Error("not used");
     },

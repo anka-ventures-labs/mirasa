@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isAtumPlaceholderEmail } from "@/lib/atum/session";
 import { resolveTrustedOrigins } from "@/lib/auth/better-auth";
 import { resolveIdentityPepper } from "@/lib/auth/email-canonical";
 import type { CompleteSignupResponse } from "@/lib/listings/client-api";
@@ -100,6 +101,10 @@ export async function handleCompleteSignupPost(
 
   try {
     const store = options.store ?? createPgAccountStore();
+    // An account created with Atum has no email: the linked Atum identity vouches for it.
+    const withAtum = isAtumPlaceholderEmail(user.email);
+    const atumSubject = withAtum ? await store.findAtumSubject(user.id) : null;
+    if (withAtum && !atumSubject) return json({ ok: false, error: "not_verified" }, 403);
     let account = await store.findAccountByAuthUserId(user.id);
 
     if (account?.status === "suspended") {
@@ -129,7 +134,7 @@ export async function handleCompleteSignupPost(
 
       await store.bootstrapPendingAccount({
         authUserId: user.id,
-        email: user.email,
+        email: withAtum ? null : user.email,
         displayName: user.name,
         locale,
         refCode: firstTouch?.code ?? null,
@@ -140,10 +145,10 @@ export async function handleCompleteSignupPost(
       if (!account) return json({ ok: false, error: "unavailable" }, 503);
     }
 
-    const verifiedVia = await store.resolveVerifiedVia(user.id);
+    const verifiedVia = atumSubject ? "atum" : await store.resolveVerifiedVia(user.id);
     const result = await store.completeSignup({
       accountId: account.id,
-      verifiedEmail: user.email,
+      verifiedEmail: atumSubject ?? user.email,
       verifiedVia,
       ...(options.identityPepper ? { identityPepper: options.identityPepper } : {}),
       ...(options.referralCodeSalt ? { referralCodeSalt: options.referralCodeSalt } : {}),

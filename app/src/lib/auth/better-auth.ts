@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { captcha, emailOTP } from "better-auth/plugins";
 import { Resend } from "resend";
+import { atumSession, isAtumPlaceholderEmail } from "@/lib/atum/session";
 import { getPool } from "@/lib/db/pool";
 import {
   isPilotOwnerEmail,
@@ -191,6 +192,7 @@ function createBetterAuthInstance(memoryStore: BetterAuthMemoryStore) {
   }
 
   const plugins = [
+    atumSession(),
     emailOTP({
       expiresIn: 600,
       allowedAttempts: 3,
@@ -204,7 +206,7 @@ function createBetterAuthInstance(memoryStore: BetterAuthMemoryStore) {
           throw new Error("Unsupported OTP type.");
         }
         const normalized = normalizeDeliveryEmail(email);
-        if (!normalized) {
+        if (!normalized || isAtumPlaceholderEmail(normalized)) {
           throw new Error("Invalid email address.");
         }
         if (isPilotOwnerOnlyMode() && !isPilotOwnerEmail(normalized)) {
@@ -259,7 +261,8 @@ function createBetterAuthInstance(memoryStore: BetterAuthMemoryStore) {
         create: {
           before: async (user) => {
             const normalized = normalizeDeliveryEmail(String(user.email ?? ""));
-            if (!normalized) {
+            // Only migration 022 creates the placeholder user of an Atum account.
+            if (!normalized || isAtumPlaceholderEmail(normalized)) {
               return false;
             }
             if (isPilotOwnerOnlyMode() && !isPilotOwnerEmail(normalized)) {

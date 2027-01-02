@@ -144,7 +144,7 @@ describe("legal pages and site chrome", () => {
     const copy = getCopy("vi");
     const html = renderToStaticMarkup(
       createElement(SignInCard, {
-        locale: "vi", next: "/create", googleEnabled: false, turnstileSiteKey: "", turnstileAction: "x", alreadySignedIn: false,
+        locale: "vi", next: "/create", googleEnabled: false, atum: { enabled: false, recoveryOnly: false, connect: false, copy: copy.auth_account.atum }, turnstileSiteKey: "", turnstileAction: "x", alreadySignedIn: false,
         boundReferralCode: null, captureReferralCode: null, providerError: false,
         subtitle: copy.auth_account.signin.context_create_subtitle, inviteOnly: false, legal: { privacy: "/privacy", terms: "/terms" },
         copy: { signin: copy.auth_account.signin, common: copy.common, turnstileLoading: "" },

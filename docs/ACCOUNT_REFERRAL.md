@@ -64,7 +64,8 @@ slice-specific key exists.
    Better Auth user; on first call only, `signup_ip` rate limit, then
    `auth_bootstrap_pending_account` with the signed first-touch code and
    HMAC(`IDENTITY_PEPPER`) of IP and device id (SQL freezes them on first insert);
-   `verified_via` from `ba_account` (`google` if a Google row exists); then B1
+   `verified_via` from `ba_account` (`google` if a Google row exists), or `atum` for
+   an account created with Atum (`docs/ATUM_ID_LOGIN.md`); then B1
    `completeAccountSignup` (1 tour credit, 10 messages, referral settle).
    It records `core` and `mira_chat` consent receipts for the exact notice
    shown, with change id `signup:<purpose>:<digest prefix>`. A repeat is a
