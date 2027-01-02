@@ -243,8 +243,18 @@ def built(folder, build, frame, glb_json=None):
     p5(folder, build, frame, problems, glb_json=glb_json)
     # The Mac app starts from the project itself, without a page to cover the engine.
     mac = build / "MirasaAAA/project.godot"
-    if mac.is_file() and "boot_splash/show_image=false" not in mac.read_text().splitlines():
-        problems.append(("P6", "MirasaAAA: the engine's splash is not switched off"))
+    if mac.is_file():
+        section = ""
+        splash = None
+        for line in mac.read_text().splitlines():
+            line = line.strip()
+            if line.startswith("["):
+                section = line
+            key, _, value = line.partition("=")
+            if section == "[application]" and key.strip() == "boot_splash/show_image":
+                splash = value.strip()
+        if splash != "false":
+            problems.append(("P6", "MirasaAAA: the engine's splash is not switched off"))
     exports = [p for p in (build / "godot", build / "delivery/godot") if (p / "index.html").is_file()]
     for player in exports:
         p6(player, problems)

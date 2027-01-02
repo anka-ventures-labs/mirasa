@@ -1204,12 +1204,13 @@ func lift_plan():
 	last_mirror_pos=Vector3.INF
 	if not panels.is_empty(): viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	plan.lift()
-	# Its stand-in for a plain material has no picture that glows (_sync_stand_in, Atum World 0191d3ab), and a television went
-	# white. What lies below the cut needs no stand-in, so it keeps its own.
+	# Remove after Atum World 0191d3ab fault 1 (cutaway.gd:1122) is fixed.
+	# The stand-in loses the television picture. Keep the original only below the cut.
 	for o in plan.opened_overrides:
 		var own=o[2] if o[2] else o[0].mesh.surface_get_material(o[1])
+		if not (own is BaseMaterial3D and own.emission_enabled and own.emission_texture): continue
 		var top=(o[0].global_transform*RenderingServer.mesh_get_surface(o[0].mesh.get_rid(),o[1]).aabb).end.y
-		if own is BaseMaterial3D and own.emission_enabled and own.emission_texture and top<plan.cut: o[0].set_surface_override_material(o[1],o[2])
+		if top<plan.cut: o[0].set_surface_override_material(o[1],o[2])
 
 func lower_plan(seconds := Cutaway.DOWN):
 	plan.lower(seconds)
@@ -1239,7 +1240,8 @@ func follow_plan(dt: float):
 func plan_input(e) -> bool:
 	if not plan.rising: return false
 	if e is InputEventKey: return not web and plan.handle_input(e)
-	# The system took the finger away. That is no tap.
+	# Remove after Atum World 0191d3ab fault 2 (cutaway.gd:1281) is fixed.
+	# A system cancellation must never select a room.
 	if e is InputEventScreenTouch and e.is_canceled(): plan.cancel_gesture()
 	else: plan.handle_input(e)
 	if not web: get_viewport().set_input_as_handled()

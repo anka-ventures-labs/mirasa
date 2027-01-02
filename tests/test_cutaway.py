@@ -13,7 +13,6 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from foundation.compile import RUNTIME, draw, placed, project_frame
@@ -43,18 +42,21 @@ class PlayerTest(unittest.TestCase):
     def passes(self, run):
         said = run.stdout + run.stderr
         self.assertIn("SHADERS_PASS", said, said[-3000:])
-        self.assertNotRegex(said, r"SHADER ERROR|SCRIPT ERROR|Parse Error")
+        self.assertNotRegex(said, r"ERROR:|SHADER ERROR|SCRIPT ERROR|Parse Error")
         self.assertEqual(0, run.returncode)
+
+    def test_plan_controls(self):
+        with tempfile.TemporaryDirectory() as folder:
+            stage(folder)
+            self.passes(shaders(folder, "--headless"))
 
     @unittest.skipUnless(sys.platform == "darwin", "needs a display")
     def test_the_shaders_cut_in_both_renderers(self):
         # Each renderer has its own shader compiler, and its own folder for what it compiled.
-        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b, ThreadPoolExecutor(2) as pool:
-            stage(a), stage(b)
-            small = ["--resolution", "200x200"]
-            runs = pool.map(lambda job: shaders(*job), [(a, "--rendering-method", "gl_compatibility", *small), (b, *small)])
-            for run in runs:
-                self.passes(run)
+        for renderer in ("gl_compatibility", "forward_plus"):
+            with self.subTest(renderer=renderer), tempfile.TemporaryDirectory() as folder:
+                stage(folder)
+                self.passes(shaders(folder, "--rendering-method", renderer, "--resolution", "200x200"))
 
 
 class ShaderTest(unittest.TestCase):

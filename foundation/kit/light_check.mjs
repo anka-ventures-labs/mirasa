@@ -113,7 +113,13 @@ try {
     await small.command('period', period)
     await small.settle()
   }
-  const units = await small.page.evaluate(() => window.atumRenderer.checkUnits())
+  // Pack selection uses a disposable WebGL context. Count only the player's programs
+  // and never attribute a fallback pack's measurements to the pack we photographed.
+  const { counted, units } = await small.page.evaluate(() => ({
+    counted: window.atumPack.file,
+    units: window.atumRenderer.checkUnits(document.getElementById('canvas').getContext('webgl2')),
+  }))
+  if (counted !== file) problems.push(`counted ${counted} but measured light in ${file}`)
   if (units.error) problems.push(`WebGL error ${units.error}`)
   if (units.limit !== 16 || !units.programs) problems.push(`${units.programs} programs counted on a device with ${units.limit} texture units`)
   problems.push(...units.clashes, ...units.overLimit)

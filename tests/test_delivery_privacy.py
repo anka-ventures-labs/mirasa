@@ -19,6 +19,30 @@ from foundation.tools import gallery, poster
 
 
 class PublicEvidence(unittest.TestCase):
+    def test_splash_is_off_in_the_mac_application_and_every_web_pack(self):
+        with tempfile.TemporaryDirectory() as folder:
+            build = Path(folder)
+            (build / "blueprint.json").write_text('{"fixtures":[]}')
+            mac = build / "MirasaAAA/project.godot"
+            mac.parent.mkdir()
+            mac.write_text((privacy.ROOT / "foundation/godot/project.godot").read_text())
+            player = build / "godot"
+            player.mkdir()
+            page = player / "index.html"
+            page.write_text("<canvas></canvas>")
+            packs = ["index.pck", "unit.mobile.pck", "unit.desktop.pck"]
+            for name in packs:
+                (player / name).touch()
+            off = b"application/boot_splash/show_image" + privacy.OFF
+            with patch.object(privacy.pack, "read", return_value=off) as read:
+                self.assertEqual([], privacy.built(build, build, {}, glb_json="{}")["problems"])
+                self.assertCountEqual([call.args for call in read.call_args_list], [(player / n, "project.binary") for n in packs])
+                mac.write_text("[application]\nboot_splash/show_image=true\n[display]\nboot_splash/show_image=false\n")
+                page.write_text('<img src="index.png">')
+                read.return_value = b""
+                problems = privacy.built(build, build, {}, glb_json="{}")["problems"]
+                self.assertEqual(5, sum(gate == "P6" for gate, _ in problems))
+
     def test_review_cannot_stamp_an_unseen_change_or_corrupt_compact_json(self):
         with tempfile.TemporaryDirectory() as folder, redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()):
             spec = Path(folder) / "exterior.json"

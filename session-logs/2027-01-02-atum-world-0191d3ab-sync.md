@@ -6,7 +6,7 @@ Not pushed, not deployed, and nothing live was touched. Branch `t3/sync-mirasa-t
 
 **Result.** The plan from above and the scale ladder now come from Atum World, and Mirasa's own two copies are gone: 656 lines fewer of our own code.
 The home looks the same. Chrome runs as fast as before. Three things are not equal, and none is hidden below: a first visit on a phone is 27 KB heavier (0.13%), the open plan on the Mac
-takes 0.9 ms more a frame (4%), and the way up into the plan opens the roof and fades the outside sooner. One shared fault needed a small workaround here (the television, fault 1).
+takes 0.9 ms more a frame (4%), and the way up into the plan opens the roof and fades the outside sooner. Two shared faults needed small workarounds here (the television and cancelled touches, faults 1 and 2).
 
 ## Before and after
 
@@ -59,16 +59,16 @@ The cause of the 0.9 ms on the Mac was not found. Draw calls are the same; the p
 | `tests/cutaway_sums.gd` | **deleted** | Framing and the way up are tested in Atum World. `tests/cutaway_shaders.gd` keeps what only Mirasa can test: its own shaders, cut, in both renderers |
 | `kit/light_check.mjs`, its WebGL counter | **deleted** for `checkUnits` in `tools/play/web/renderer.js` | Same count in Chrome: 92 programs, 12 samplers, highest unit 14, no clash. The night ratio stays and is measured on a page without `renderer.js` |
 | `atum/sync.py` | asks Atum World's `files.py --check-set` before it copies | A missing companion file stops the copy |
-| `kit/pack.py` | **kept** | `inspectPack` gives the same numbers for all 147 textures of the three packs. It cannot give what the privacy and delivery gates read: a file of the pack (`project.binary`), the list of names, the sky. It passes over an unknown format in silence where `pack.py` stops |
+| `kit/pack.py` | **kept** | `inspectPack` gives the same numbers for all 147 textures of the three packs. The lower-level `parsePck` exposes names and bytes, including `project.binary` (lighten.mjs:189–228). We still need normalized names, decoded sky memory and rejection of unknown formats |
 | `export_web.py`, `spared()` and `fitted()` | **kept** | `fitPackBudget` runs Brotli after each texture, 108 s a time for the desktop pack. Ours judges how many maps are needed and repeats once or twice. `plainScripts` changes nothing: the packs already have plain scripts |
 | `kit/budgets.py` | **kept** | Its limits and W7, G3 and P4 are Mirasa's |
 | `acceptance/run.py` | **kept** | `check.py --resume` skips well. It also takes a command that printed `SCRIPT ERROR` for passed and keeps that answer, and it does not record which gates passed before a step stopped. Tried with three rows |
 
-**Kept for one fault only.** `lift_plan()` in `tour.gd` gives a surface that glows with a picture its own material back, if it lies below the cut.
+**Temporary fixes.** `lift_plan()` in `tour.gd` gives a surface that glows with a picture its own material back, if it lies below the cut.
 Without that the television goes white as soon as the plan opens (fault 1 below). Delete it when Atum World has the repair. `tests/cutaway_check.gd`
-fails if a screen loses its picture.
+fails if a screen loses its picture. In `plan_input()` a cancelled touch clears the gesture before the shared handler can pick a room (fault 2).
 
-**Lines, our own code** (without documents, `revision.json` and the vendored files): +334, -990, net **-656**. `tour.gd` alone +164, -691.
+**Lines, our own code at 69f2045** (without documents, `revision.json` and the vendored files): +334, -990, net **-656**. `tour.gd` alone +164, -691.
 Vendored from Atum World: four files, +3,396 lines.
 
 ## No engine logo at the start
@@ -106,9 +106,9 @@ One patch for faults 1 to 6 is `upstream/atum-world-0191d3ab.patch` below the ev
 4. **`refine()` loses part of the walking state.** `ladder.gd:287`. `_rise`, `_rise_next`, `_raised`, `_hold_next`, `_retry_60`, `_retry_60_next`, `_trying_60` and `_floor_slow` are neither saved nor restored.
    After 30 s in a slow plan `_rise` came back as 20 instead of 77.
 5. **`tools/play/check.py:210`** looks for `ERROR:` only in rows without `cmd`. A `cmd` row that starts Godot with its own switches can print `SCRIPT ERROR`, leave with 0 and be kept as passed.
-6. **`renderer.js` counts only on a mended picture.** The five repairs cannot be switched off, and change this home's night by 0.28 of 255. The patch adds `mend: false`. `checkUnits` itself is right in real
-   Chrome: it finds a 2D and a cube sampler on one unit (with the browser's error 1282) and a unit above the limit. It sees only the context used last. The patch also returns the names of the fullest program.
-7. **`lighten.mjs`.** `inspectPack` should stop at a texture format it does not know, and could give the names and one file. `fitPackBudget` should judge how many maps are needed before it compresses again.
+6. **`tools/play/web/renderer.js:57–99, 122–134` counts only on a mended picture.** The five repairs cannot be switched off, and change this home's night by 0.28 of 255. The patch adds `mend: false`. `checkUnits` itself is right in real
+   Chrome: it finds a 2D and a cube sampler on one unit (with the browser's error 1282) and a unit above the limit. It defaults to the context used last but accepts the player's context explicitly (lines 393–406). The patch also returns the names of the fullest program.
+7. **`tools/play/web/lighten.mjs:93, 264–276, 372–414` (advice only).** `inspectPack` should stop at a texture format it does not know. `fitPackBudget` should judge how many maps are needed before it compresses again.
 
 Smaller: a tap may move 10 or 12 units of the viewport, which is about 4 points on a phone with a stretched canvas. `room_view` returns a place without a direction. There is no call for a visitor who moves
 while the plan is up, so Mirasa sets `eye`, `eye_look` and `lens`. `ladder.gd` turns SMAA on below full size: 0.4 ms of 35 at 1920×933, and finer railings.
@@ -117,7 +117,7 @@ while the plan is up, so Mirasa sets `eye`, `eye_look` and `lens`. `ladder.gd` t
 
 - `foundation/atum/sync.py`: SYNC_OK. Atum World's `tools/play/files.py --check-set` on the vendored tree: 80 files whole. Compared byte by byte with a fresh clone at `0191d3ab`.
 - `foundation/verify.py` on the final build: 43 of 43 gates, VERIFY_OK. Notice P4 (the gallery publishes an unmasked source of the outside view) is the one from before.
-- `tests/`, `foundation/kit`, `foundation/mesh`, `foundation/materials`, `foundation/pipeline`: every module passes. `contracts/validate.mjs`: 73. The Node tests of `ops/`: 15 of 15.
+- `tests/`, `foundation/kit`, `foundation/mesh`, `foundation/materials`, `pipeline/`: every module passes. `contracts/validate.mjs`: 73. The Node tests of `ops/`: 15 of 15.
 - `tests/cutaway_check.gd` on the final build in Metal and in Compatibility, and with reduced motion on the development project. Texture memory is the same after four reversals.
 - `cutaway_web.mjs` in Chrome: desktop, phone in Vietnamese, framed and calm. `verify-export`: 12 clean photos. `still.py` passes.
 
@@ -132,3 +132,24 @@ And `foundation/tools/gallery.py` must run on the media copy before the build, o
 - The 27 KB can only be won back in Atum World, by splitting what one home needs from several storeys, gamepad and crowds.
 - When Atum World has the repairs: sync, delete the workaround in `lift_plan()` and the `cancel_gesture()` call, and look again at `pack.py` and `acceptance/run.py`.
 - Evidence: `/Volumes/My Book/mirasa-atum-sync-0191d3ab/` (pictures, pairs, `comparison.json`, `logs/`, `scripts/`, `splash/`, `upstream/`). It is on one disk and not in git.
+
+## Independent review of 69f2045
+
+The size and timing table, 43 gates and listing pictures above describe the original build. The review used a clean checkout of
+Atum World at the recorded commit. All 80 files matched, the companion check passed and the six-fault patch applied in a dry run.
+Item 7 is advice only. None of those upstream changes went into the vendored tree.
+
+- The cutaway test now lifts a two-surface mesh, cancels one touch and lands with the next. Removing either workaround in
+  a temporary copy failed its own assertion. A static view returns byte for byte in Compatibility and Forward+.
+  The earlier listing captures have moving curtains and use a tolerance. Godot runs serially. Only emissive screens need a surface bounds lookup.
+- The ladder restores the visible walking scale. The upstream reproducer confirmed that adaptive timers can carry over
+  (fault 4) and a slow draw-bound phone can reach the density floor (fault 3). Neither changes the pixel limits.
+  The supplied patch covers the eight reported fields. A future sync should also test opening during a probe or retry
+  because the saved state omits the probe and retry origins (`ladder.gd:113–115, 130–132, 294–300`).
+- In Chrome 159 a real WebGL2 draw caught a sampler clash (1282) and the counter flagged unit 16. L6 now supplies
+  the player context explicitly and rejects a different pack on the second page. A two-context fixture verified both paths.
+  The renderer repairs change the counter page's shading. They add no samplers and run on neither the lighting page nor the visitor page.
+- P6 now reads the effective setting under `[application]`. A regression test puts a misleading setting under `[display]`
+  and checks the page and all three pack reads. No credits, licences or listing files changed.
+- The isolated ops run skips two app-dependent cases. All 15 ran in the existing checkout with dependencies after
+  confirming identical clean app and ops trees. No packages were installed in those directories.
