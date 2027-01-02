@@ -174,6 +174,7 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
                       hud: { eyebrow: copy.hud.eyebrow, jump_to_room_chip: copy.hud.jump_to_room_chip, mira_button_label: copy.hud.mira_button_label },
                       common: { close: copy.common.close, copied: copy.common.copied, cancel: copy.common.cancel },
                       tourReady: L.hero.tour_ready_badge,
+                      supplyCta: { label: L.supply_cta.page_banner_cta, shortLabel: P.nav_post },
                     }}
                   />
                 ) : (

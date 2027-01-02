@@ -12,7 +12,7 @@ import { ListingCard } from "@/components/home/ListingCard";
 import { proofExchanges } from "@/components/landing/MiraProof";
 import { MiraChatBox } from "@/components/tour/MiraChatBox";
 import { MiraRoot } from "@/components/tour/MiraContext";
-import { TourStage } from "@/components/tour/TourStage";
+import { TourStage, TourSupplyCta } from "@/components/tour/TourStage";
 import { DEFAULT_PROJECTION_CONFIG } from "@/lib/listings/config";
 import { getCopy } from "@/lib/listings/copy";
 import { describeListing, listingHeadline } from "@/lib/listings/describe";
@@ -240,6 +240,31 @@ describe("what may be called 3D", () => {
     expect(model(load(raw), "vi").view.tour!.still).toMatch(/tour-still\.jpg$/);
     raw.tour.still = "poster.jpg";
     expect(() => load(raw)).toThrow();
+  });
+});
+
+describe("the supply link in the tour window's top bar", () => {
+  const link = (href: string | null | undefined, copy?: { label: string; shortLabel?: string }) => renderToStaticMarkup(createElement(TourSupplyCta, { href, copy }));
+  const labels = (locale: Locale) => ({ label: getCopy(locale).listing.supply_cta.page_banner_cta, shortLabel: getCopy(locale).portal.nav_post });
+
+  it.each(LOCALES)("shows the short label on phones and the full one from sm up, and keeps the referral (%s)", (locale) => {
+    const { label, shortLabel } = labels(locale);
+    const html = link("/create?ref=MIRA-0123456789ABCDEF&lang=en", labels(locale));
+    expect(html).toContain('data-testid="tour-shell-supply-cta"');
+    expect(html).toContain('href="/create?ref=MIRA-0123456789ABCDEF&amp;lang=en"');
+    expect(html).toContain(`<span class="sm:hidden">${shortLabel}</span>`);
+    expect(html).toContain(`<span class="hidden sm:inline">${label}</span>`);
+    expect(link("/create", { label })).toContain(`>${label}</a>`);
+  });
+
+  it("opens only external targets in a new tab", () => {
+    for (const href of ["/create", "/r/MIRA-0123456789ABCDEF?next=%2Fcreate"]) expect(link(href, labels("vi"))).not.toMatch(/target=|rel=/);
+    for (const href of ["https://example.com/list", "HTTP://example.com/list"]) expect(link(href, labels("vi"))).toContain('target="_blank" rel="noopener noreferrer"');
+  });
+
+  it("is absent without a safe target or without copy", () => {
+    for (const href of [undefined, null, "", "//evil.test", "/\\evil.test", "javascript:alert(1)", "mailto:a@b.test"]) expect(link(href, labels("vi")), String(href)).toBe("");
+    expect(link("/create")).toBe("");
   });
 });
 

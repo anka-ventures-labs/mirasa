@@ -55,6 +55,7 @@ and every step can be completed through the structured cards.
 - **In-tour CTA.** Inside the tour, the HUD's `tour.ui {action:"cta_click"}` is honoured only when `host.ready` advertised `cta: true`. `TourStage` re-validates the href with `safeSupplyHref`, which accepts:
   - same-origin paths with no `//`, backslash or control characters;
   - http(s) URLs, which open with `noopener,noreferrer`.
+- **Tour window top bar.** The same href is always visible beside Close as `tour-shell-supply-cta` when the page passes `copy.supplyCta`. Phones show `portal.nav_post`, wider screens `listing.supply_cta.page_banner_cta`. It uses `safeSupplyHref` too. External targets open in a new tab.
 - **Signed-out `/create`.** The start link goes to `/r/<CODE>?next=%2Fcreate`. `/r` sets the first-touch cookie and sends the visitor to `/signin?mode=signup&next=/create`. With no ref, the link goes straight to `/signin?mode=signup&next=%2Fcreate`.
 - **Signed-in `/create`.** "Start" posts the draft. If the server reports `account_not_verified`, the panel runs `completeAccountSignup` once and retries. It then routes to `/intake/<id>`.
 
