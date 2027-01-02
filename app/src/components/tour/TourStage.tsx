@@ -36,6 +36,7 @@ export type TourStageProps = {
    * Supply CTA target (`/create?ref=…`, §8.4 C5). When set, the framed HUD may show
    * its CTA (`features.cta`) and a `tour.ui { event: "cta_click" }` opens it. When
    * absent the HUD shows no CTA; standalone tours never show one (bridge §1.2).
+   * With `copy.supplyCta` the tour window's own top bar links there too.
    */
   supplyCtaHref?: string | null;
   /** Start right away: the visitor chose "enter 3D" on the page they came from. */
@@ -48,6 +49,8 @@ export type TourStageProps = {
     hud: Pick<HudCopy, "eyebrow" | "jump_to_room_chip" | "mira_button_label">;
     common: Pick<CommonCopy, "close" | "copied" | "cancel">;
     tourReady: string;
+    /** Top bar link to `supplyCtaHref`; `shortLabel` replaces `label` on phones. No copy, no link. */
+    supplyCta?: { label: string; shortLabel?: string };
   };
 };
 
@@ -92,6 +95,28 @@ export function safeSupplyHref(href: string | null | undefined): string | null {
   if (!value || value.length > 512) return null;
   if (value.startsWith("/") && !value.startsWith("//") && !/[\u0000-\u001f\\]/.test(value)) return value;
   return /^https?:\/\/[^\s]+$/i.test(value) ? value : null;
+}
+
+/** The tour window's top bar link for visitors who want a 3D tour of their own home. */
+export function TourSupplyCta({ href, copy }: { href: string | null | undefined; copy: TourStageProps["copy"]["supplyCta"] }) {
+  const supplyHref = safeSupplyHref(href);
+  if (!supplyHref || !copy?.label) return null;
+  const external = /^https?:\/\//i.test(supplyHref) ? { target: "_blank", rel: "noopener noreferrer" } : {};
+  return (
+    <a
+      href={supplyHref}
+      {...external}
+      data-testid="tour-shell-supply-cta"
+      className="inline-flex h-11 shrink-0 items-center rounded-[10px] bg-lamp px-3 text-[14px] font-semibold whitespace-nowrap text-ink hover:bg-lamp/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lamp sm:px-4 sm:text-[15px]"
+    >
+      {copy.shortLabel ? (
+        <>
+          <span className="sm:hidden">{copy.shortLabel}</span>
+          <span className="hidden sm:inline">{copy.label}</span>
+        </>
+      ) : copy.label}
+    </a>
+  );
 }
 
 export function TourStage({ locale, tour, photos, toursOrigin, tourMode, initialView, title, supplyCtaHref, autoEnter = false, copy }: TourStageProps) {
@@ -350,22 +375,23 @@ export function TourStage({ locale, tour, photos, toursOrigin, tourMode, initial
         data-phase={phase}
         className="fixed inset-0 z-50 flex flex-col bg-[#17110e] outline-none"
       >
-        <div className="flex min-h-14 shrink-0 items-center gap-3 px-3 pt-[env(safe-area-inset-top)] text-paper min-[900px]:px-5">
+        <div className="flex min-h-14 shrink-0 items-center gap-2 px-3 pt-[env(safe-area-inset-top)] text-paper sm:gap-3 min-[900px]:px-5">
           <span className="min-w-0 flex-1 truncate text-sm text-paper/80">{title}</span>
           {mira && mira.drawer === "closed" && (!bridgeReady || tourMode === "mock") ? (
             <button
               type="button"
               onClick={() => mira.openDrawer()}
               data-testid="mira-launcher-tour"
-              className="inline-flex h-11 items-center gap-2 rounded-[10px] bg-paper px-4 text-[15px] font-semibold text-ink hover:bg-paper-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper"
+              className="inline-flex h-11 shrink-0 items-center gap-2 rounded-[10px] bg-paper px-3 text-[15px] font-semibold whitespace-nowrap text-ink hover:bg-paper-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper sm:px-4"
             >
               {copy.hud.mira_button_label}
             </button>
           ) : null}
+          <TourSupplyCta href={supplyHref} copy={copy.supplyCta} />
           <button
             type="button"
             onClick={exit}
-            className="inline-flex h-11 items-center rounded-[10px] border border-paper/40 px-4 text-[15px] font-semibold text-paper hover:bg-paper/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper"
+            className="inline-flex h-11 shrink-0 items-center rounded-[10px] border border-paper/40 px-3 text-[15px] font-semibold whitespace-nowrap text-paper hover:bg-paper/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper sm:px-4"
             data-testid="tour-exit"
           >
             {copy.common.close}

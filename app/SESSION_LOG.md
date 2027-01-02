@@ -129,3 +129,18 @@ Next step: owner review of the screenshots, then push and open one pull request.
 - Both publish handlers share `lib/storage/publish-bundle.ts`. `scripts/release-engine.mjs` releases an engine.
 - `compress` is off in Next; Caddy compresses the app host. New variable: `TRUSTED_CLIENT_ACCEPT_ENCODING_HEADER` (blank).
 - Details, checks and open items: `session-logs/2026-12-22-delivery-integration.md`.
+
+## 2027-01-02: Supply link in the 3D tour's top bar (Opus 5.6)
+
+Branch `t3/add-visible-supply-cta-pill-to-tourstage`. Not pushed, not deployed.
+
+- **What and why.** Inside the tour, the only way to start a listing was in the controls guide. `TourStage` now shows
+  a link beside Close, with the same referral-carrying href. The `supplyCta` copy is optional; without it nothing is
+  shown. All text comes from existing keys in `contracts/copy.json`.
+- **Spacing.** On phones the top bar's gaps and button padding are 4 px tighter, so "Ask Mira", the link and Close fit
+  at 320 px while the tour loads.
+- **Checked.** Typecheck, lint, build and `foundation/acceptance/bridge.mjs` pass. The built app with the mock tour was
+  measured in Chrome at 320, 360, 390, 640 and 1280 px in both languages: one 56 px row, no overflow. Focus, Escape and
+  the landing on `/create?ref=…` were checked at 1280 px.
+- **Known.** On this Mac three tests in `ops-publish.test.ts` fail with `EROFS`: they write to
+  `/Volumes/AtumRelease57`, which is mounted read-only. They pass from a copy that uses the system temp folder.
