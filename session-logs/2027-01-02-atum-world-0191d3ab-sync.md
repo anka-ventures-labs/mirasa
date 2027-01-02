@@ -161,6 +161,13 @@ Item 7 is advice only. None of those upstream changes went into the vendored tre
 - All 80 vendored files in `TAKES` are byte-identical (`FILES OK: 80 file(s) self-contained`,
   `SYNC_OK b35a4242ea70a4c7ea116dd98a8a2b9bc4cb3e9f`); no rebuild or republish needed.
 
+## Round 9 pin bump (`eff9bf2f`, 2 January 2027)
+
+- Advanced `foundation/atum/revision.json` from `b35a4242ea70a4c7ea116dd98a8a2b9bc4cb3e9f` to
+  `eff9bf2fbe385c3dc46f716c16b2a8613db5ba6e` (Atum World PR #159).
+- All 80 vendored files in `TAKES` are byte-identical (`FILES OK: 80 file(s) self-contained`,
+  `SYNC_OK eff9bf2fbe385c3dc46f716c16b2a8613db5ba6e`); no rebuild or republish needed.
+
 ## Round 5: Atum World 34d9923d
 
 Pinned to `34d9923d4fd6683813b33c97c72ba6a2bf8c4a84` (Atum World PR #153), which has the repairs for faults 1 to 6 above.
